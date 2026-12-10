@@ -1,0 +1,56 @@
+/* bays stack loudest first; strips flow into as many columns as fit */
+
+.board-wrap {
+  padding: var(--space-5);
+  max-inline-size: 120rem;
+  margin-inline: auto;
+}
+
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  transition: opacity 400ms var(--ease-out), filter 400ms var(--ease-out);
+}
+
+/* link down: keep the last known roster, but visibly as history */
+.app[data-link="down"] .board {
+  opacity: 0.55;
+  filter: saturate(0.3);
+}
+
+.bay-heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-block-end: var(--space-2);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--ink-3);
+}
+
+.bay-count {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.bay[data-bay="needs_you"] .bay-heading {
+  color: var(--needs-text);
+}
+
+.bay-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--strip-min)), 1fr));
+  gap: var(--space-3);
+}
+
+@media (max-width: 40rem) {
+  .board-wrap {
+    padding: var(--space-4) var(--space-3);
+  }
+
+  .board {
+    gap: var(--space-4);
+  }
+}

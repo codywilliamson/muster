@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>muster</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="stylesheet" href="app.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <!--
+      THESIS: a strip bay, not an admin grid. every session is a flight-progress strip racked by who needs you; you read the rack's top, not the cards.
+      OWN-WORLD: graphite ground, crisp low-radius strips, a solid state block at each strip's head. amber diamond = needs you, green check = your move, blue breathing ring = working, gray rest ring = standing by.
+      STORY: glance, see the amber block at the top, know which agent is waiting and for how long, walk over.
+      FIRST VIEWPORT: slim tally rail (glyph + count per bay, link status right), then bays loudest first, strips in a responsive grid.
+      FORM: ATC flight strip board, chosen from the brief (no concept roll: no PRODUCT.md in scope).
+    -->
+    <div id="app" class="app" data-loaded="false" data-link="connecting">
+      <header class="rail">
+        <h1 class="brand">
+          <svg class="brand-mark" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+            <rect x="2" y="3" width="16" height="3" rx="0.6" />
+            <rect x="2" y="8.5" width="12" height="3" rx="0.6" />
+            <rect x="2" y="14" width="8" height="3" rx="0.6" />
+          </svg>
+          <span>muster</span>
+        </h1>
+        <div id="header-status" class="rail-status"></div>
+      </header>
+
+      <main class="board-wrap">
+        <div id="board" class="board" hidden></div>
+
+        <section id="empty" class="empty" hidden aria-labelledby="empty-title">
+          <div class="empty-strip" aria-hidden="true">
+            <span class="empty-strip-head"></span>
+            <span class="empty-strip-line"></span>
+            <span class="empty-strip-line is-short"></span>
+          </div>
+          <h2 id="empty-title" class="empty-title">Nobody has answered the roll yet</h2>
+          <p class="empty-text">
+            Start a Claude Code, Codex, Antigravity or opencode session on this machine and it reports in here as a strip. Sessions waiting on
+            you rise to the top, the ones that just finished sit under them, and the quiet ones settle at the bottom.
+          </p>
+        </section>
+
+        <noscript><p class="empty-text">muster needs JavaScript to show live sessions.</p></noscript>
+      </main>
+
+      <p id="announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
+    </div>
+  </body>
+</html>

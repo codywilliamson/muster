@@ -1,0 +1,71 @@
+/* graphite strip bay. dark is the kiosk default scene (second monitor, dim room);
+   light is a daylight desk version, drawn on purpose rather than inverted. */
+
+:root {
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+
+  --radius-strip: 3px;
+  --rail-height: 3.25rem;
+  --strip-min: 36rem;
+  --state-col: 7.75rem;
+  --side-col: 10rem;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* dark scene */
+  --ground: oklch(0.185 0.011 255);
+  --rail: oklch(0.215 0.012 255);
+  --strip: oklch(0.245 0.013 255);
+  --strip-hover: oklch(0.275 0.014 255);
+  --edge: oklch(0.33 0.014 255);
+  --ink: oklch(0.96 0.004 255);
+  --ink-2: oklch(0.82 0.01 255);
+  --ink-3: oklch(0.7 0.012 255);
+  --focus: oklch(0.85 0.12 235);
+  --selection: oklch(0.45 0.08 235);
+
+  --needs: oklch(0.8 0.155 70);
+  --needs-ink: oklch(0.2 0.04 70);
+  --needs-text: var(--needs);
+  --move: oklch(0.79 0.135 160);
+  --move-tint: oklch(0.32 0.05 160);
+  --move-ink: oklch(0.88 0.1 160);
+  --work: oklch(0.76 0.11 240);
+  --work-tint: oklch(0.29 0.03 240);
+  --rest: oklch(0.62 0.012 255);
+  --warn: oklch(0.78 0.14 50);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --ground: oklch(0.945 0.005 255);
+    --rail: oklch(0.975 0.003 255);
+    --strip: oklch(0.995 0.001 255);
+    --strip-hover: oklch(0.97 0.004 255);
+    --edge: oklch(0.86 0.007 255);
+    --ink: oklch(0.2 0.015 255);
+    --ink-2: oklch(0.36 0.015 255);
+    --ink-3: oklch(0.46 0.015 255);
+    --focus: oklch(0.5 0.15 245);
+    --selection: oklch(0.85 0.06 240);
+
+    --needs: oklch(0.79 0.16 72);
+    --needs-ink: oklch(0.2 0.05 70);
+    --needs-text: oklch(0.5 0.12 60);
+    --move: oklch(0.52 0.12 160);
+    --move-tint: oklch(0.93 0.045 160);
+    --move-ink: oklch(0.38 0.09 160);
+    --work: oklch(0.52 0.14 245);
+    --work-tint: oklch(0.94 0.025 245);
+    --rest: oklch(0.55 0.012 255);
+    --warn: oklch(0.55 0.16 45);
+  }
+}
