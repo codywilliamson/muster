@@ -1,0 +1,28 @@
+# Changelog
+
+## 1.0.0 (2026-12-10)
+
+
+### Features
+
+* antigravity session source ([1f1b391](https://github.com/codywilliamson/muster/commit/1f1b3915ceb219022984be76feb5c40ed0b1c80a))
+* children in the roster mock ([bac8585](https://github.com/codywilliamson/muster/commit/bac8585a626e1482cf997b3983d81c9a746bf4db))
+* claude code session source ([ec642ad](https://github.com/codywilliamson/muster/commit/ec642adb4ecd54526868d9e3a1541ddaa4a4d2b0))
+* codex session source ([39012a3](https://github.com/codywilliamson/muster/commit/39012a333fac69eb71bc1baa8dcf1779c142a013))
+* dashboard frontend ([e8b543a](https://github.com/codywilliamson/muster/commit/e8b543a02063ee390fc2e311cc468123efd34a2a))
+* list each session's subagents and child threads ([df94e1a](https://github.com/codywilliamson/muster/commit/df94e1ac886e1942367732c8ce4413eb41c878d6))
+* ls, doctor and the dashboard server ([e1b171b](https://github.com/codywilliamson/muster/commit/e1b171befd6c94d9aac600601a2006abd2293f81))
+* opencode session source ([9d22c54](https://github.com/codywilliamson/muster/commit/9d22c543492fffb4ba647761864cd848fc62f4f4))
+* session contract, jsonl tail and shared text helpers ([080e1a0](https://github.com/codywilliamson/muster/commit/080e1a0a8bed16319c68393216d6f4c9960729cd))
+* show children in ls ([87634b1](https://github.com/codywilliamson/muster/commit/87634b1fb47c19bcd8180eb2d1167411c64df1f9))
+* **web:** connected fleet in the mock world ([ed5a72a](https://github.com/codywilliamson/muster/commit/ed5a72a27d34dd6981499016f3f206a2cc457339))
+* **web:** expandable subagent list on board strips ([7a08127](https://github.com/codywilliamson/muster/commit/7a08127e065da2050225f314b0f6bf4b300d41b4))
+* **web:** map view with fleet activity band and board/map switch ([7c42920](https://github.com/codywilliamson/muster/commit/7c429207327ea9be04c204bb973d5014116f6c58))
+* **web:** parse session children, missing means none ([7f2f6fa](https://github.com/codywilliamson/muster/commit/7f2f6fae9c27d8aa6bb2f494c2d2e390c85b6dff))
+* **web:** project clusters, computed map layout and pulse stacking ([c829c71](https://github.com/codywilliamson/muster/commit/c829c71321dfebdfb0688832c5b7c374da4c7133))
+
+
+### Bug Fixes
+
+* github-setup script constants follow the naming rule ([043747b](https://github.com/codywilliamson/muster/commit/043747be0d99dc5fbf64a39eecb6228763c8a6d6))
+* **web:** a plain parent folder no longer joins project clusters ([923c43f](https://github.com/codywilliamson/muster/commit/923c43fa120ab0443700d330b03a49a1a0be47f2))
