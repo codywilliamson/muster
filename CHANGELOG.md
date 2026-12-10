@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/codywilliamson/muster/compare/v1.0.0...v1.1.0) (2026-12-10)
+
+
+### Features
+
+* cursor and grok build sources, and immutable sqlite reads ([#4](https://github.com/codywilliamson/muster/issues/4)) ([700ea72](https://github.com/codywilliamson/muster/commit/700ea72d9a8d4bd579b4ac70872d1e61437e996f))
+
 ## 1.0.0 (2026-12-10)
 
 
