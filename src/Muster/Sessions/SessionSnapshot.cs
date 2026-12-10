@@ -6,6 +6,8 @@ public enum AgentKind
     Codex,
     Antigravity,
     Opencode,
+    Cursor,
+    Grok,
 }
 
 public enum SessionState
