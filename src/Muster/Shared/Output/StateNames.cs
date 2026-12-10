@@ -17,6 +17,8 @@ public static class StateNames
         AgentKind.Codex => "codex",
         AgentKind.Antigravity => "antigravity",
         AgentKind.Opencode => "opencode",
+        AgentKind.Cursor => "cursor",
+        AgentKind.Grok => "grok",
         _ => "claude",
     };
 

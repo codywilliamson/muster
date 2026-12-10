@@ -11,7 +11,7 @@ public static class SessionSources
     // agents without a live-process registry count as active when touched this recently
     static readonly TimeSpan ACTIVE_WINDOW = TimeSpan.FromHours(12);
 
-    public static IReadOnlyList<ISessionSource> ForMachine(Func<string, string?> getVariable, string homeDirectory) =>
+    public static IReadOnlyList<ISessionSource> ForMachine(Func<string, string?> getVariable, string homeDirectory, string appDataDirectory) =>
     [
         new ClaudeSessionSource(AgentDirs.Claude(getVariable, homeDirectory), ProcessProbe.IsAlive, ACTIVE_WINDOW),
         new CodexSessionSource(AgentDirs.Codex(getVariable, homeDirectory), ACTIVE_WINDOW),

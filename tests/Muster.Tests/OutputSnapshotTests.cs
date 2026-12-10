@@ -10,6 +10,9 @@ public class OutputSnapshotTests
     static readonly string SkippedCodex = Skipped("codex", "MUSTER_CODEX_DIR", ".codex");
     static readonly string SkippedAntigravity = Skipped("antigravity", "MUSTER_ANTIGRAVITY_DIR", ".gemini", "antigravity");
     static readonly string SkippedOpencode = Skipped("opencode", "MUSTER_OPENCODE_DIR", ".local", "share", "opencode");
+    static readonly string SkippedCursor = Skipped("cursor", "MUSTER_CURSOR_DIR", ".cursor");
+    static readonly string SkippedCursorApp = Skipped("cursor app", "MUSTER_CURSOR_APP_DIR", "appdata", "Cursor");
+    static readonly string SkippedGrok = Skipped("grok", "MUSTER_GROK_DIR", ".grok");
 
     [Test, NotInParallel(InProcess.CONSOLE)]
     public async Task Ls_plain_on_an_empty_machine()
@@ -93,6 +96,9 @@ public class OutputSnapshotTests
             {SkippedCodex}
             {SkippedAntigravity}
             {SkippedOpencode}
+            {SkippedCursor}
+            {SkippedCursorApp}
+            {SkippedGrok}
             ok sessions (<t>)  <version>
             done: all checks passed (<t>)
 
@@ -111,13 +117,16 @@ public class OutputSnapshotTests
             {SkippedCodex}
             {SkippedAntigravity}
             {SkippedOpencode}
+            {SkippedCursor}
+            {SkippedCursorApp}
+            {SkippedGrok}
             FAILED sessions (<t>)
             failed: 1 problem found (<t>)
 
             """.Lf());
         await Assert.That(run.Stderr.Lf()).IsEqualTo("""
             muster: found no agent directory to read
-              fix: set MUSTER_CLAUDE_DIR, MUSTER_CODEX_DIR, MUSTER_ANTIGRAVITY_DIR or MUSTER_OPENCODE_DIR to where your agent keeps its files
+              fix: set MUSTER_CLAUDE_DIR, MUSTER_CODEX_DIR, MUSTER_ANTIGRAVITY_DIR, MUSTER_OPENCODE_DIR, MUSTER_CURSOR_DIR or MUSTER_GROK_DIR to where your agent keeps its files
 
             """.Lf());
     }

@@ -7,6 +7,7 @@ namespace Muster.Cli;
 public sealed record CliEnvironment(
     string CurrentDirectory,
     string HomeDirectory,
+    string AppDataDirectory,
     bool StdoutRedirected,
     bool StdinRedirected,
     Func<string, string?> GetVariable,
@@ -17,6 +18,7 @@ public sealed record CliEnvironment(
     public static CliEnvironment FromProcess() => new(
         Environment.CurrentDirectory,
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         Console.IsOutputRedirected,
         Console.IsInputRedirected,
         Environment.GetEnvironmentVariable,

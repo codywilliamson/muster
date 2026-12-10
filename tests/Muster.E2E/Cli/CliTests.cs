@@ -73,7 +73,7 @@ public class CliTests
 
         await Assert.That(run.ExitCode).IsEqualTo(0);
         var lines = run.Lines.Select(line => JsonDocument.Parse(line).RootElement).ToArray();
-        await Assert.That(lines.Count(l => l.GetProperty("event").GetString() == "step" && l.GetProperty("status").GetString() == "ok")).IsEqualTo(5);
+        await Assert.That(lines.Count(l => l.GetProperty("event").GetString() == "step" && l.GetProperty("status").GetString() == "ok")).IsEqualTo(8);
         await Assert.That(lines[^1].GetProperty("ok").GetBoolean()).IsTrue();
     }
 
@@ -82,7 +82,7 @@ public class CliTests
     {
         using var home = FakeHome.Create();
         var empty = new Dictionary<string, string> { ["HOME"] = home.Root, ["USERPROFILE"] = home.Root };
-        foreach (var name in new[] { "MUSTER_CLAUDE_DIR", "MUSTER_CODEX_DIR", "MUSTER_ANTIGRAVITY_DIR", "MUSTER_OPENCODE_DIR" })
+        foreach (var name in new[] { "MUSTER_CLAUDE_DIR", "MUSTER_CODEX_DIR", "MUSTER_ANTIGRAVITY_DIR", "MUSTER_OPENCODE_DIR", "MUSTER_CURSOR_DIR", "MUSTER_CURSOR_APP_DIR", "MUSTER_GROK_DIR" })
         {
             empty[name] = Path.Combine(home.Root, "missing", name);
         }
