@@ -54,13 +54,15 @@ Antigravity is read from `~/.gemini/antigravity/conversation_summaries.db` only,
 
 opencode is read from `opencode.db`. A session is working while its newest assistant message has no completion time and something was written in the last 10 minutes. It shows needs you only while a `question` tool call is pending. Permission prompts are not detectable and show as working.
 
-Cursor and Grok Build: see source reports. (How their state is derived goes here once the sources land.)
+Cursor is read from the IDE's own store: `User/globalStorage/state.vscdb` under the Cursor app data folder, plus `User/workspaceStorage/<id>/workspace.json` for each chat's folder. Sessions are the chats in its `composerHeaders` table updated inside the window, leaving out archived chats and unsent drafts. A chat is working when its status is generating (or its header still marks an unfinished run) and it was written in the last 10 minutes. It needs you when Cursor's own blocking-pending-actions flag is set, held for up to 2 hours. Anything else is idle. Model, context tokens (newer chats only) and the activity line come from the chat and its last message, and subagent chats show as children. Working and needs you were worked out from Cursor's bundled code and haven't been seen live yet. The activity pulse starts empty when muster starts.
+
+Grok Build is read from `<grok home>/sessions/<encoded folder>/<session id>/`: `summary.json`, `signals.json` and `updates.jsonl`. Grok home is `GROK_HOME`, else `~/.grok`. A session is working when the agent wrote anything after its last `turn_completed` update and its files changed in the last 10 minutes, otherwise idle. Older Grok CLI versions don't write `turn_completed`, so their sessions read as working until that 10 minute cutoff. It never shows needs you, because Grok doesn't save a pending prompt anywhere. Title, branch, model, context tokens and window, activity and subagent sessions as children all come from those files. The format was taken from the session writer in xAI's open-source [grok-build](https://github.com/xai-org/grok-build) repo and hasn't been checked against a real session yet.
 
 The activity line ("Bash: dotnet test", "Edit: Program.cs") is the latest tool call, or a snippet of the latest assistant text. It can contain full command lines.
 
 ## Links between sessions
 
-Each session lists the subagents or child threads it started, one level deep (a grandchild is filed under the top session), active ones first, at most 24. Claude Code subagents come from the session's `subagents` folder: a subagent works while its parent's Agent call is still open, or, for a background subagent, while its meta file doesn't say `finished` and its transcript was written in the last 10 minutes. Codex child threads are rollouts with a `parent_thread_id`, named by their agent nickname and role. opencode children are sessions with a parent id. Antigravity children are subagent conversations, with a name and a state but no activity or start time.
+Each session lists the subagents or child threads it started, one level deep (a grandchild is filed under the top session), active ones first, at most 24. Claude Code subagents come from the session's `subagents` folder: a subagent works while its parent's Agent call is still open, or, for a background subagent, while its meta file doesn't say `finished` and its transcript was written in the last 10 minutes. Codex child threads are rollouts with a `parent_thread_id`, named by their agent nickname and role. opencode children are sessions with a parent id. Antigravity children are subagent conversations, with a name and a state but no activity or start time. Cursor children are subagent chats with a parent chat id. Grok Build children are subagent sessions.
 
 ## For scripts and agents
 
@@ -77,8 +79,11 @@ The full command, flag and output spec is in [docs/specs/cli.md](docs/specs/cli.
 
 - No auth. On the default 127.0.0.1 only your own machine can connect. `--host 0.0.0.0` exposes your session titles, folders and the command lines your agents run to your network, and muster warns when you do it.
 - Requests addressed to a host name muster doesn't know are refused with 421, on every bind, so a web page can't read the roster through DNS rebinding. `localhost`, ip addresses and the machine's own host name work. Add any other name, like a tailnet or proxy name, with `--allow-host <name>`.
-- Codex doesn't write a pending approval to its rollout file, so a Codex session waiting on you shows as working. The same goes for opencode permission prompts.
+- Codex doesn't write a pending approval to its rollout file, so a Codex session waiting on you shows as working. The same goes for opencode permission prompts and for anything Grok Build is waiting on.
 - The opencode reader was built from opencode's database schema and has not been checked against a live opencode session yet. Expect rough edges there.
+- Cursor is the IDE only. Chats from the `cursor-agent` CLI, cloud background agents, and Cursor builds older than the `composerHeaders` table don't show. Its working and needs you states haven't been observed live.
+- The Grok Build reader was built from xAI's source code, not from real session files. Grok Bot, the desktop app in `~/.grokbot`, is a different product and isn't read.
+- With Antigravity, opencode or Cursor closed, rows still in their database's WAL aren't seen until the app runs again (see What it reads).
 - The activity line can hold the command lines your agents run, including any secret typed into one. Anyone who can open the dashboard can read it.
 - States are as fresh as the files. An agent that crashes without writing anything stays in its last state until its process or file says otherwise.
 - It sees the machine it runs on. Agents on another machine or in a container need their folders mounted and pointed at with the overrides above.

@@ -21,7 +21,7 @@ Reads the session files that local coding agents already write and reports every
 - `working`: a turn is running.
 - `idle`: the turn ended and the next move is the human's. `state_since` says how long ago.
 
-Codex and Antigravity never report `needs_you`, and opencode reports it only for a pending question, so a session blocked on a permission prompt there shows as `working`. `activity` is the latest tool call or a snippet of assistant text and can contain command lines.
+Codex, Antigravity and Grok Build never report `needs_you`, and opencode reports it only for a pending question, so a session blocked on a permission prompt there shows as `working`. Cursor reports it from its own blocking-pending-actions flag; it covers the Cursor IDE only, not the `cursor-agent` CLI or cloud agents. Grok Build support was built from xAI's source and not yet checked against real sessions. `activity` is the latest tool call or a snippet of assistant text and can contain command lines.
 
 ## Flags
 
@@ -39,7 +39,7 @@ Codex and Antigravity never report `needs_you`, and opencode reports it only for
 {"generated_at":"2026-12-09T15:04:05Z","sessions":[{"id":"0b1c2d3e-0000-4000-8000-000000000002","agent":"claude","title":"fix flaky relay reconnect test","cwd":"/home/dev/src/relay","project":"relay","branch":"fix/relay-reconnect","model":"claude-sonnet-5-5","state":"needs_you","state_since":"2026-12-09T15:02:40Z","started_at":"2026-12-09T13:05:00Z","last_activity_at":"2026-12-09T15:02:40Z","activity":"Bash: git push origin fix/relay-reconnect","context_tokens":158000,"context_window":200000,"subagents":1,"pid":61640,"entrypoint":"cli","pulse":[0,0,3,1],"children":[{"id":"0b1c2d3e-0000-4000-8000-0000000000a1","title":"run the test suite","state":"working","activity":"Bash: dotnet test","started_at":"2026-12-09T15:00:10Z"}]}]}
 ```
 
-`agent` is one of `claude`, `codex`, `antigravity`, `opencode`, `cursor`, `grok`. `pulse` is transcript events per minute for the last 30 minutes, oldest first. `children` is the subagents and child threads the session started, one level deep (grandchildren are flattened in), working ones first, at most 24; each has `id`, `title`, `state`, `activity` (null unless working) and `started_at` (nullable). `subagents` counts the working children, also ones past the cap. Antigravity children have no activity or start time.
+`agent` is one of `claude`, `codex`, `antigravity`, `opencode`, `cursor`, `grok`. `pulse` is transcript events per minute for the last 30 minutes, oldest first. `children` is the subagents and child threads the session started, one level deep (grandchildren are flattened in), working ones first, at most 24; each has `id`, `title`, `state`, `activity` (null unless working) and `started_at` (nullable). `subagents` counts the working children, also ones past the cap. Antigravity children have no activity or start time. Cursor and Grok Build subagents show as children too.
 
 ## Where it reads
 

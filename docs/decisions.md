@@ -2,6 +2,22 @@
 
 Newest first. Each entry says what was decided, why, and the evidence. Superseded entries stay, marked as such.
 
+## 2026-12-10: Grok Build is read from its source code, without real data
+
+The Grok Build source follows the session writer in xAI's open-source [grok-build](https://github.com/xai-org/grok-build) repo: `<grok home>/sessions/<encoded cwd>/<session id>/` with `summary.json`, `signals.json` and `updates.jsonl`, grok home being `MUSTER_GROK_DIR`, else `GROK_HOME` (which Grok itself honors), else `~/.grok`. No machine available had a real Grok Build session, so the fixtures are written from that code, not copied from disk.
+
+A session is working when anything was written after its last `turn_completed` update and its files changed in the last 10 minutes. Older CLI versions don't write `turn_completed`, so their sessions read as working until the 10 minute cutoff; that was preferred over never showing them as working. Grok doesn't persist a pending permission or question, so there is no needs you. Grok Bot (`~/.grokbot`) is a separate desktop product and is not read.
+
+Evidence: the `Grok*Tests` suites on synthetic session dirs. Unchecked: a real session from a current Grok Build CLI.
+
+## 2026-12-10: Cursor is read from the IDE's store only
+
+The Cursor source reads `User/globalStorage/state.vscdb` under the Cursor app data dir (`%APPDATA%\Cursor`, `~/Library/Application Support/Cursor`, `~/.config/Cursor`) and `User/workspaceStorage/<id>/workspace.json` for folders. `~/.cursor` holds no chats, so it isn't read and there is one Cursor dir, `MUSTER_CURSOR_DIR`. The `cursor-agent` CLI keeps its chats elsewhere, cloud background agents live on Cursor's servers, and builds older than the `composerHeaders` table don't have the index the source queries; none of them are covered.
+
+The db can be hundreds of MB, so the source never scans `cursorDiskKV`. It lists recent, unarchived, non-draft rows from the small indexed `composerHeaders` table and then reads exact keys (`composerData:<id>`, `bubbleId:<id>:<bubble>`). Working is the composer status `generating` (or the header's unfinished-run marker) with a write in the last 10 minutes. Needs you is Cursor's own `hasBlockingPendingActions`, held up to 2 hours. Both come from reading Cursor's bundled code and have not been observed live.
+
+Evidence: the `Cursor*Tests` suites on a synthetic `state.vscdb` with the same tables.
+
 ## 2026-12-10: sqlite dbs open immutable unless their app is running
 
 `ReadOnlySqlite.Open(path, ownerRunning)` uses a plain read-only open only when the app that writes the db is running and both `-wal` and `-shm` exist. Everything else opens with `immutable=1`, which takes no locks and touches no files. Before this, both sidecars existing was taken to mean the app had the db open. That was wrong: an app that exits without a final checkpoint leaves both behind, and a plain read-only open then runs WAL recovery and rewrites the `-shm`.
