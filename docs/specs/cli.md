@@ -38,7 +38,7 @@ Reference for every command, flag, route and output mode. Behavior described her
 | `MUSTER_OPENCODE_DIR` | opencode data directory. Falls back to `$XDG_DATA_HOME/opencode`, then `~/.local/share/opencode`. |
 | `MUSTER_CURSOR_DIR` | Cursor directory. Falls back to `~/.cursor`. |
 | `MUSTER_CURSOR_APP_DIR` | Cursor app data directory. Falls back to `Cursor` under the OS app data folder: `%APPDATA%` on Windows, `~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME` or `~/.config` on Linux. |
-| `MUSTER_GROK_DIR` | Grok Build directory. Falls back to `~/.grok` (placeholder default). |
+| `MUSTER_GROK_DIR` | Grok Build directory. Falls back to `GROK_HOME`, then `~/.grok`. |
 
 ## Output modes
 

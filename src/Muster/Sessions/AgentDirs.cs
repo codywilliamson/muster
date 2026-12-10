@@ -16,6 +16,7 @@ public static class AgentDirs
     public const string GROK_OVERRIDE = "MUSTER_GROK_DIR";
     const string CLAUDE_CONFIG_DIR = "CLAUDE_CONFIG_DIR";
     const string CODEX_HOME = "CODEX_HOME";
+    const string GROK_HOME = "GROK_HOME";
     const string XDG_DATA_HOME = "XDG_DATA_HOME";
     const string OPENCODE_NAME = "opencode";
     const string CURSOR_APP_NAME = "Cursor";
@@ -43,9 +44,9 @@ public static class AgentDirs
     public static string CursorApp(Func<string, string?> getVariable, string appDataDirectory) =>
         FirstSet(getVariable, CURSOR_APP_OVERRIDE) ?? Path.Combine(appDataDirectory, CURSOR_APP_NAME);
 
-    // placeholder default until the grok source report confirms where grok build keeps its files
+    // grok build reads GROK_HOME itself, and uses ~/.grok on every os
     public static string Grok(Func<string, string?> getVariable, string homeDirectory) =>
-        FirstSet(getVariable, GROK_OVERRIDE) ?? Path.Combine(homeDirectory, ".grok");
+        FirstSet(getVariable, GROK_OVERRIDE, GROK_HOME) ?? Path.Combine(homeDirectory, ".grok");
 
     // the override variables worth naming in a "no agent dir found" hint
     public static IReadOnlyList<string> AgentOverrides(Func<string, string?> getVariable, string homeDirectory, string appDataDirectory) =>
