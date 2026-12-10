@@ -117,7 +117,7 @@ static class MessageReader
                 line.ToolActivity = ToolActivity.Format(name, inputs);
                 if (id is not null && ToolActivity.StartsSubagent(name))
                 {
-                    line.SubagentToolUseIds.Add(id);
+                    line.SubagentCalls.Add(new SubagentCall(id, inputs[ToolActivity.DESCRIPTION_INDEX]));
                 }
 
                 break;

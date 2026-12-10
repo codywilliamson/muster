@@ -11,7 +11,8 @@ public sealed class TranscriptState
     static readonly TimeSpan PulseSpan = TimeSpan.FromMinutes(SessionSnapshot.PULSE_MINUTES);
 
     readonly List<DateTimeOffset> _eventTimes = [];
-    readonly HashSet<string> _pendingSubagents = new(StringComparer.Ordinal);
+    // tool_use id -> the call's description
+    readonly Dictionary<string, string?> _pendingSubagents = new(StringComparer.Ordinal);
     string? _customTitle;
     string? _lastPrompt;
     string? _activity;
@@ -21,8 +22,9 @@ public sealed class TranscriptState
     public string? Model { get; private set; }
     public long? ContextTokens { get; private set; }
     public DateTimeOffset? LastLineAt { get; private set; }
-    // tool_use blocks named Agent/Task still waiting for their tool_result
-    public int Subagents => _pendingSubagents.Count;
+    // tool_use blocks named Agent/Task still waiting for their tool_result, by tool_use id.
+    // a background subagent's call returns at once, so it is never in here
+    public IReadOnlyDictionary<string, string?> PendingSubagents => _pendingSubagents;
 
     public string? CustomTitle => _customTitle;
 
@@ -110,9 +112,9 @@ public sealed class TranscriptState
             _activityIsTool = false;
         }
 
-        foreach (var id in line.SubagentToolUseIds)
+        foreach (var call in line.SubagentCalls)
         {
-            _pendingSubagents.Add(id);
+            _pendingSubagents[call.ToolUseId] = call.Description;
         }
     }
 

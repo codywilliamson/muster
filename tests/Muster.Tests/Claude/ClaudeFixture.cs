@@ -56,6 +56,23 @@ sealed class ClaudeFixture : IDisposable
 
     public SessionSnapshot ScanOne() => Source().Scan(Now).Single();
 
+    public string SubagentsFolder => Path.Combine(Path.ChangeExtension(TranscriptPath(), null), "subagents");
+
+    // a synthetic subagent: meta.json plus a transcript of the given lines, both last written at writtenAt
+    public void Subagent(string agentId, string description, string toolUseId, DateTimeOffset writtenAt, bool finished = false,
+        string shape = "background", params string[] lines)
+    {
+        Directory.CreateDirectory(SubagentsFolder);
+        var finishedField = finished ? ",\"finished\":true" : "";
+        var meta = $$$"""{"agentType":"general-purpose","description":{{{Str(description)}}},"toolUseId":"{{{toolUseId}}}","spawnDepth":1,"requestShape":"{{{shape}}}"{{{finishedField}}}}""";
+        var metaPath = Path.Combine(SubagentsFolder, $"agent-{agentId}.meta.json");
+        var transcriptPath = Path.Combine(SubagentsFolder, $"agent-{agentId}.jsonl");
+        File.WriteAllText(metaPath, meta);
+        File.WriteAllText(transcriptPath, string.Concat(lines.Select(l => l + "\n")));
+        File.SetLastWriteTimeUtc(metaPath, writtenAt.UtcDateTime);
+        File.SetLastWriteTimeUtc(transcriptPath, writtenAt.UtcDateTime);
+    }
+
     public static string Str(string value) => $"\"{JsonEncodedText.Encode(value)}\"";
 
     public static long Ms(DateTimeOffset at) => at.ToUnixTimeMilliseconds();
