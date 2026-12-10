@@ -1,0 +1,52 @@
+namespace Muster.Sessions.Opencode;
+
+// reads opencode's sqlite db under its data directory. read-only
+public sealed class OpencodeSessionSource : ISessionSource
+{
+    const string DATABASE_FILE = "opencode.db";
+
+    readonly string _databasePath;
+    readonly TimeSpan _activeWindow;
+    readonly OpencodeDatabase _database;
+    IReadOnlyDictionary<string, OpencodeSessionData> _cache = new Dictionary<string, OpencodeSessionData>();
+    OpencodeFileStamp? _loadedStamp;
+
+    public OpencodeSessionSource(string dataDirectory, TimeSpan activeWindow)
+    {
+        _databasePath = Path.Combine(dataDirectory, DATABASE_FILE);
+        _activeWindow = activeWindow;
+        _database = new OpencodeDatabase(_databasePath);
+    }
+
+    public AgentKind Agent => AgentKind.Opencode;
+
+    public IReadOnlyList<SessionSnapshot> Scan(DateTimeOffset now)
+    {
+        var stamp = OpencodeFileStamp.Of(_databasePath);
+        if (!stamp.DbExists)
+        {
+            _cache = new Dictionary<string, OpencodeSessionData>();
+            _loadedStamp = null;
+            return [];
+        }
+
+        if (_loadedStamp != stamp)
+        {
+            var result = _database.Read(now, _activeWindow, _cache);
+            switch (result.Status)
+            {
+                case OpencodeReadStatus.Ok:
+                    _cache = result.Sessions.ToDictionary(s => s.Row.Id);
+                    _loadedStamp = stamp;
+                    break;
+                case OpencodeReadStatus.Broken:
+                    _cache = new Dictionary<string, OpencodeSessionData>();
+                    _loadedStamp = stamp;
+                    break;
+                // busy: keep the last good cache and look again next scan
+            }
+        }
+
+        return OpencodeSnapshotBuilder.Build([.. _cache.Values], now, _activeWindow);
+    }
+}
