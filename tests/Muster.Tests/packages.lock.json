@@ -166,9 +166,9 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Data.Sqlite": "[11.0.1, )",
-          "XenoAtom.CommandLine": "[2.0.3, )",
-          "XenoAtom.Terminal": "[2.2.0, )",
-          "XenoAtom.Terminal.UI": "[3.10.0, )"
+          "XenoAtom.CommandLine": "[2.1.0, )",
+          "XenoAtom.Terminal": "[2.5.0, )",
+          "XenoAtom.Terminal.UI": "[3.12.0, )"
         }
       },
       "Microsoft.Data.Sqlite": {
@@ -184,27 +184,27 @@
       },
       "XenoAtom.CommandLine": {
         "type": "CentralTransitive",
-        "requested": "[2.0.3, )",
-        "resolved": "2.0.3",
-        "contentHash": "LLYJ7/U+03yHUq6njRl5EEYZpvPCepXNU5/jLyem4zDMK7PDFzQuWEk+9Cae5UTd8SuOVl2QOCPVZ4RG6lx3ag=="
+        "requested": "[2.1.0, )",
+        "resolved": "2.1.0",
+        "contentHash": "/A3Sn+n8ld+vAFmWJniCcqRlPM0e+bF9yxb+NAfIM2Fun1XEVXWKpsZXXjYBn2XkNvcTvl6waerEFmRn6odmGg=="
       },
       "XenoAtom.Terminal": {
         "type": "CentralTransitive",
-        "requested": "[2.2.0, )",
-        "resolved": "2.2.0",
-        "contentHash": "J3oOWIoJm24pAN2zsSesy8eyv6nUQyjmW6OFqmbH596HyaEOErQPKdQMEIPNqQT7QymipcbHm6qEAfREuomfkA==",
+        "requested": "[2.5.0, )",
+        "resolved": "2.5.0",
+        "contentHash": "Y4Ty4VLsz5G52ovVdI9IDzLVg0hC3Qp/3YPaDg0CjQxbWSMnl4Fpy9NRucMPM7okjwZFqcxyQ3WiTbfeQP+PWg==",
         "dependencies": {
-          "XenoAtom.Ansi": "1.7.0"
+          "XenoAtom.Ansi": "1.7.1"
         }
       },
       "XenoAtom.Terminal.UI": {
         "type": "CentralTransitive",
-        "requested": "[3.10.0, )",
-        "resolved": "3.10.0",
-        "contentHash": "Dvdgw2EyoSdL9NoXsuVKHfl9Ebz6tCpikv7lyzqgyLa7TNhOosR63cIus3EAaerDjWG891ujAvge2S5Tkse2pw==",
+        "requested": "[3.12.0, )",
+        "resolved": "3.12.0",
+        "contentHash": "xYATFMVpCZQT+yGxuwx4AU8ZYFqP4kS5SIbl2jCwfQbps/TbiD/NDDghMSZ1fBY1D1KSM3jzjDAIsFYzofoGeA==",
         "dependencies": {
           "XenoAtom.Ansi": "1.7.1",
-          "XenoAtom.Terminal": "2.2.0"
+          "XenoAtom.Terminal": "2.5.0"
         }
       }
     }
