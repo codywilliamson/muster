@@ -1,0 +1,121 @@
+namespace Muster.Sessions.Antigravity;
+
+// reads google antigravity conversations from ~/.gemini/antigravity/conversation_summaries.db. read-only.
+// the app and the agy cli both write there (the cli also mirrors into ~/.gemini/antigravity-cli)
+public sealed class AntigravitySessionSource : ISessionSource
+{
+    // a busy status with no write for this long is treated as a crash, not as work
+    public static readonly TimeSpan WORKING_STALE_AFTER = TimeSpan.FromMinutes(10);
+    // with no recognised status, only a write this recent counts as work
+    public static readonly TimeSpan UNKNOWN_STATUS_WORKING_WINDOW = TimeSpan.FromSeconds(30);
+    // used as the project name when the conversation has no workspace folder
+    public const string NO_WORKSPACE_PROJECT = "antigravity";
+    const string SUMMARY_DB = "conversation_summaries.db";
+    const string SOURCE_PREFIX = "CORTEX_TRAJECTORY_SOURCE_";
+
+    readonly TimeSpan _activeWindow;
+    readonly AntigravitySummaryDb _db;
+    readonly Dictionary<string, AntigravityStepPulse> _pulses = [];
+
+    public AntigravitySessionSource(string antigravityDirectory, TimeSpan activeWindow)
+    {
+        _activeWindow = activeWindow;
+        _db = new AntigravitySummaryDb(Path.Combine(antigravityDirectory, SUMMARY_DB));
+    }
+
+    public AgentKind Agent => AgentKind.Antigravity;
+
+    public IReadOnlyList<SessionSnapshot> Scan(DateTimeOffset now)
+    {
+        var cutoff = now - _activeWindow;
+        var live = _db.Read().Where(r => r.LastModifiedAt >= cutoff).ToList();
+        TrackPulses(live);
+
+        // subagent conversations fold into their parent's Subagents count
+        var workingChildren = live
+            .Where(r => r.ParentId.Length > 0 && IsWorking(r, now))
+            .GroupBy(r => r.ParentId)
+            .ToDictionary(g => g.Key, g => g.Count());
+
+        return live
+            .Where(r => r.ParentId.Length == 0)
+            .Select(r => Build(r, now, workingChildren.GetValueOrDefault(r.Id)))
+            .OrderByDescending(s => s.LastActivityAt)
+            .ToList();
+    }
+
+    void TrackPulses(List<AntigravitySummary> live)
+    {
+        var ids = live.Select(r => r.Id).ToHashSet();
+        foreach (var gone in _pulses.Keys.Where(id => !ids.Contains(id)).ToList())
+        {
+            _pulses.Remove(gone);
+        }
+
+        foreach (var row in live)
+        {
+            if (!_pulses.TryGetValue(row.Id, out var pulse))
+            {
+                _pulses[row.Id] = pulse = new AntigravityStepPulse();
+            }
+
+            pulse.Observe(row.StepCount, row.LastModifiedAt);
+        }
+    }
+
+    static bool IsWorking(AntigravitySummary row, DateTimeOffset now)
+    {
+        if (row.Killed)
+        {
+            return false;
+        }
+
+        var quiet = now - row.LastModifiedAt;
+        return AntigravityRunStatusParser.Parse(row.Status) switch
+        {
+            AntigravityRunStatus.Busy => quiet <= WORKING_STALE_AFTER,
+            AntigravityRunStatus.Unknown => quiet <= UNKNOWN_STATUS_WORKING_WINDOW,
+            _ => false,
+        };
+    }
+
+    SessionSnapshot Build(AntigravitySummary row, DateTimeOffset now, int subagents)
+    {
+        var working = IsWorking(row, now);
+        // a working turn started at the last prompt; anything else went quiet at the last write
+        var since = working && row.LastUserInputAt is { } input && input <= row.LastModifiedAt ? input : row.LastModifiedAt;
+        return new SessionSnapshot(
+            Id: row.Id,
+            Agent: AgentKind.Antigravity,
+            Title: AntigravityTitle.Pick(row.Title, row.Preview, row.AgentName),
+            Cwd: row.Cwd,
+            Project: ProjectName(row.Cwd),
+            Branch: null,
+            Model: null,
+            State: working ? SessionState.Working : SessionState.Idle,
+            StateSince: since,
+            StartedAt: null,
+            LastActivityAt: row.LastModifiedAt,
+            Activity: null,
+            ContextTokens: null,
+            ContextWindow: null,
+            Subagents: subagents,
+            Pid: null,
+            Entrypoint: Entrypoint(row.Source),
+            Pulse: _pulses[row.Id].Build(now));
+    }
+
+    // cwd may be a windows or posix path whatever machine runs the code
+    static string ProjectName(string cwd)
+    {
+        var trimmed = cwd.TrimEnd('/', '\\');
+        var leaf = trimmed[(trimmed.LastIndexOfAny(['/', '\\']) + 1)..];
+        return leaf.Length > 0 ? leaf : NO_WORKSPACE_PROJECT;
+    }
+
+    // CORTEX_TRAJECTORY_SOURCE_CLI -> "cli". the app leaves the column empty, which stays null
+    static string? Entrypoint(string source) =>
+        source.StartsWith(SOURCE_PREFIX, StringComparison.Ordinal) && source.Length > SOURCE_PREFIX.Length
+            ? source[SOURCE_PREFIX.Length..].ToLowerInvariant()
+            : null;
+}
