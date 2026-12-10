@@ -300,18 +300,18 @@ sealed class RepoSteps(Gh gh, StepReport report, SetupApp.SetupOptions options)
 
     public void PrivateVulnerabilityReporting()
     {
-        const string step = "private vulnerability reporting";
+        const string STEP = "private vulnerability reporting";
         var path = $"repos/{repo}/private-vulnerability-reporting";
         if (!gh.DryRun)
         {
             var state = gh.Run(["api", path]);
             if (state.Success && ReadBool(state.Output, "enabled"))
             {
-                report.Ok(step);
+                report.Ok(STEP);
                 return;
             }
         }
-        Finish(step, gh.Mutate(["api", "--method", "PUT", path]));
+        Finish(STEP, gh.Mutate(["api", "--method", "PUT", path]));
     }
 
     public void SecretScanning()
@@ -363,31 +363,31 @@ sealed class RepoSteps(Gh gh, StepReport report, SetupApp.SetupOptions options)
 
     public void DependabotAlerts()
     {
-        const string step = "dependabot alerts";
+        const string STEP = "dependabot alerts";
         var path = $"repos/{repo}/vulnerability-alerts";
         // 204 when on, 404 when off
         if (!gh.DryRun && gh.Run(["api", path]).Success)
         {
-            report.Ok(step);
+            report.Ok(STEP);
             return;
         }
-        Finish(step, gh.Mutate(["api", "--method", "PUT", path]));
+        Finish(STEP, gh.Mutate(["api", "--method", "PUT", path]));
     }
 
     public void DependabotSecurityUpdates()
     {
-        const string step = "dependabot security updates";
+        const string STEP = "dependabot security updates";
         var path = $"repos/{repo}/automated-security-fixes";
         if (!gh.DryRun)
         {
             var state = gh.Run(["api", path]);
             if (state.Success && ReadBool(state.Output, "enabled"))
             {
-                report.Ok(step);
+                report.Ok(STEP);
                 return;
             }
         }
-        Finish(step, gh.Mutate(["api", "--method", "PUT", path]));
+        Finish(STEP, gh.Mutate(["api", "--method", "PUT", path]));
     }
 
     public void BranchRuleset()
