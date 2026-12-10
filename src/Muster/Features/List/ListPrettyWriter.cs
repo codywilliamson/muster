@@ -39,13 +39,14 @@ sealed class ListPrettyWriter(TimeProvider clock) : IResultWriter<Roster>
             var cells = Cells(StateNames.Human(s.State), STATE_WIDTH - 2, Fit(s.Project, project), project, Fit(s.Branch ?? NO_BRANCH, branch), branch,
                 StateNames.Wire(s.Agent), agent, Durations.Short(now - s.StateSince));
             Line($"{Glyph(s.State)} {cells}{GAP}{Activity(s, activity)}");
+            ListChildLines.Write(s.Children, Terminal.Size.Columns - 1);
         }
     }
 
     static string Cells(string state, int stateWidth, string project, int projectWidth, string branch, int branchWidth, string agent, int agentWidth, string age) =>
         MarkupText.Escape($"{state.PadRight(stateWidth)}{GAP}{project.PadRight(projectWidth)}{GAP}{branch.PadRight(branchWidth)}{GAP}{agent.PadRight(agentWidth)}{GAP}{age,AGE_WIDTH}");
 
-    static string Glyph(SessionState state) => state switch
+    public static string Glyph(SessionState state) => state switch
     {
         SessionState.NeedsYou => "[bold yellow]●[/]",
         SessionState.Working => "[green]●[/]",
@@ -62,7 +63,7 @@ sealed class ListPrettyWriter(TimeProvider clock) : IResultWriter<Roster>
     }
 
     // the string overload, so holes are markup we already escaped rather than auto-escaped text
-    static void Line(string markup) => Terminal.WriteMarkupLine(markup);
+    public static void Line(string markup) => Terminal.WriteMarkupLine(markup);
 
     static string Fit(string text, int width) => TextFit.KeepStart(text, width);
 }
