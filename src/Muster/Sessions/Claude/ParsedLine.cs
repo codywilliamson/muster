@@ -18,6 +18,6 @@ public sealed class ParsedLine
     public string? Text { get; set; }
     // "Bash: dotnet test", set when the line holds a tool_use
     public string? ToolActivity { get; set; }
-    public List<string> SubagentToolUseIds { get; } = [];
+    public List<SubagentCall> SubagentCalls { get; } = [];
     public List<string> ToolResultIds { get; } = [];
 }

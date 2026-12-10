@@ -123,6 +123,35 @@ public class OpencodeStateTests
     }
 
     [Test]
+    public async Task Child_sessions_are_listed_under_the_parent_with_their_own_title()
+    {
+        using var dir = TempDir.Create();
+        var db = OpencodeDb.Create(dir);
+        db.Session("parent", Ago(5));
+        db.Assistant("parent", Ago(5), completed: null);
+        db.Session("busy-child", Ago(4), parent: "parent", title: "scan the repo (@explore subagent)");
+        var reply = db.Assistant("busy-child", Ago(4), completed: null);
+        db.ToolPart("busy-child", reply, Ago(4), "grep", "running", """{"pattern":"todo"}""");
+        db.Session("done-child", Ago(30), parent: "parent", title: "write the notes");
+        db.Assistant("done-child", Ago(30), completed: Ago(30));
+        db.Session("grandchild", Ago(3), parent: "busy-child", title: "nested look");
+        db.Assistant("grandchild", Ago(3), completed: Ago(3));
+
+        var parent = Source(dir).Scan(NOW).Single();
+
+        await Assert.That(parent.Children.Select(c => c.Id)).IsEquivalentTo(
+            ["busy-child", "grandchild", "done-child"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        var busy = parent.Children[0];
+        await Assert.That(busy.Title).IsEqualTo("scan the repo (@explore subagent)");
+        await Assert.That(busy.State).IsEqualTo(SessionState.Working);
+        await Assert.That(busy.Activity).IsNotNull();
+        await Assert.That(busy.StartedAt).IsEqualTo(Ago(4).AddMinutes(-1));
+        await Assert.That(parent.Children[2].State).IsEqualTo(SessionState.Idle);
+        await Assert.That(parent.Children[2].Activity).IsNull();
+        await Assert.That(parent.Subagents).IsEqualTo(1);
+    }
+
+    [Test]
     public async Task Session_fields_come_from_the_session_row_and_workspace()
     {
         using var dir = TempDir.Create();

@@ -24,7 +24,8 @@ public class RosterJsonTests
     public async Task A_roster_serializes_to_the_mock_field_names()
     {
         using var mock = JsonDocument.Parse(Mock());
-        var roster = new Roster(Sessions.T0, [Sessions.Make("a", SessionState.NeedsYou) with { Branch = null, Activity = null }]);
+        var child = new ChildSession("k", "child", SessionState.Working, null, null);
+        var roster = new Roster(Sessions.T0, [Sessions.Make("a", SessionState.NeedsYou) with { Branch = null, Activity = null, Children = [child] }]);
 
         using var written = JsonDocument.Parse(RosterJson.Serialize(roster));
 
@@ -32,6 +33,22 @@ public class RosterJsonTests
         var session = written.RootElement.GetProperty("sessions")[0];
         await Assert.That(Names(session)).IsEquivalentTo(Names(mock.RootElement.GetProperty("sessions")[0]));
         await Assert.That(session.GetProperty("branch").ValueKind).IsEqualTo(JsonValueKind.Null);
+        var mockChild = mock.RootElement.GetProperty("sessions")[0].GetProperty("children")[0];
+        var writtenChild = session.GetProperty("children")[0];
+        await Assert.That(Names(writtenChild)).IsEquivalentTo(Names(mockChild));
+        await Assert.That(writtenChild.GetProperty("state").GetString()).IsEqualTo("working");
+        await Assert.That(writtenChild.GetProperty("started_at").ValueKind).IsEqualTo(JsonValueKind.Null);
+    }
+
+    [Test]
+    public async Task Every_mock_session_carries_a_children_array()
+    {
+        using var mock = JsonDocument.Parse(Mock());
+
+        foreach (var session in mock.RootElement.GetProperty("sessions").EnumerateArray())
+        {
+            await Assert.That(session.GetProperty("children").ValueKind).IsEqualTo(JsonValueKind.Array);
+        }
     }
 
     [Test]

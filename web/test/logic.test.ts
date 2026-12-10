@@ -35,6 +35,7 @@ function session(overrides: Partial<Session>): Session {
     pid: null,
     entrypoint: null,
     pulse: [],
+    children: [],
     ...overrides,
   };
 }

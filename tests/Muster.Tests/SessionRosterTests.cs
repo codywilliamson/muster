@@ -146,6 +146,32 @@ public class SessionRosterTests
     }
 
     [Test]
+    public async Task A_child_change_counts_as_a_change()
+    {
+        var (roster, claude, _) = Create();
+        claude.Sessions.Add(Sessions.Make("c1") with { Children = [Child("k1", SessionState.Working)] });
+        roster.Poll();
+
+        claude.Sessions[0] = claude.Sessions[0] with { Children = [Child("k1", SessionState.Idle)] };
+
+        await Assert.That(roster.Poll()).IsTrue();
+    }
+
+    [Test]
+    public async Task Equal_children_in_a_fresh_list_are_not_a_change()
+    {
+        var (roster, claude, _) = Create();
+        claude.Sessions.Add(Sessions.Make("c1") with { Children = [Child("k1", SessionState.Working)] });
+        roster.Poll();
+
+        claude.Sessions[0] = claude.Sessions[0] with { Children = [Child("k1", SessionState.Working)] };
+
+        await Assert.That(roster.Poll()).IsFalse();
+    }
+
+    static ChildSession Child(string id, SessionState state) => new(id, $"child {id}", state, null, Sessions.T0);
+
+    [Test]
     public async Task Generated_at_follows_every_poll_even_without_a_change()
     {
         var claude = new FakeSource(AgentKind.Claude);

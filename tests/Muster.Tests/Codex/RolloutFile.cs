@@ -12,7 +12,8 @@ sealed class RolloutFile
     readonly string _path;
 
     public RolloutFile(TempDir codex, DateTimeOffset startedAt, string id, string? parentId = null,
-        string cwd = DEFAULT_CWD, string? branch = "feat/demo", string originator = "codex_cli_rs", TimeSpan localOffset = default)
+        string cwd = DEFAULT_CWD, string? branch = "feat/demo", string originator = "codex_cli_rs", TimeSpan localOffset = default,
+        string? nickname = null, string? role = null)
     {
         var local = startedAt.ToOffset(localOffset);
         var folder = Path.Combine("sessions", local.ToString("yyyy"), local.ToString("MM"), local.ToString("dd"));
@@ -21,6 +22,8 @@ sealed class RolloutFile
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         var git = branch is null ? "{}" : $$"""{"branch":{{Quote(branch)}}}""";
         var parent = parentId is null ? "" : $$""","parent_thread_id":{{Quote(parentId)}}""";
+        parent += nickname is null ? "" : $$""","agent_nickname":{{Quote(nickname)}}""";
+        parent += role is null ? "" : $$""","agent_role":{{Quote(role)}}""";
         Line(startedAt, "session_meta",
             $$"""{"id":{{Quote(id)}},"cwd":{{Quote(cwd)}},"originator":{{Quote(originator)}},"git":{{git}}{{parent}}}""");
     }

@@ -6,11 +6,13 @@ import { pulsePaths, pulseTotal } from "../pulse.ts";
 import type { Session } from "../roster.ts";
 import { elapsedSince, formatDuration } from "../time.ts";
 import { el, setAttr, setHidden, setText, svgEl } from "./dom.ts";
+import { createStripChildren } from "./strip-children.ts";
 
 const PULSE_WIDTH = 120;
 const PULSE_HEIGHT = 28;
 const CONTEXT_WARN_RATIO = 0.8;
 const COPIED_FLASH_MS = 1600;
+let stripCount = 0;
 
 // what the activity line says when the agent reported nothing
 const QUIET_ACTIVITY: Record<Bay, string> = {
@@ -53,7 +55,14 @@ export function createStrip(onCopy: (cwd: string) => Promise<boolean>): StripVie
   const crew = el("p", "strip-crew");
   const agent = el("span", "strip-agent");
   const model = el("span", "strip-model");
-  const subagents = el("span", "strip-subagents");
+  // a disclosure when the server sends children, a plain count when it doesn't
+  const subagents = el("button", "strip-subagents");
+  subagents.type = "button";
+  const childrenId = `strip-children-${++stripCount}`;
+  const childList = createStripChildren(childrenId);
+  setHidden(childList.root, true);
+  let expanded = false;
+  let listed = 0;
   crew.append(agent, model, subagents);
 
   const pulse = svgEl("svg", "strip-pulse");
@@ -77,7 +86,26 @@ export function createStrip(onCopy: (cwd: string) => Promise<boolean>): StripVie
   copied.setAttribute("role", "status");
   setHidden(copied, true);
 
-  root.append(state, body, side, copied);
+  root.append(state, body, side, childList.root, copied);
+
+  function setExpanded(next: boolean): void {
+    expanded = next;
+    setHidden(childList.root, !next);
+    root.classList.toggle("is-expanded", next);
+    describeToggle();
+  }
+
+  function describeToggle(): void {
+    const hasList = listed > 0;
+    setAttr(subagents, "aria-controls", hasList ? childrenId : null);
+    setAttr(subagents, "aria-expanded", hasList ? String(expanded) : null);
+    setAttr(subagents, "aria-label", hasList ? `${expanded ? "hide" : "show"} ${listed} subagents` : null);
+  }
+
+  subagents.addEventListener("click", (event) => {
+    event.stopPropagation();
+    if (!subagents.disabled) setExpanded(!expanded);
+  });
 
   let current: Session | null = null;
   let copiedTimer = 0;
@@ -93,6 +121,7 @@ export function createStrip(onCopy: (cwd: string) => Promise<boolean>): StripVie
 
   root.addEventListener("click", () => void copyPath());
   root.addEventListener("keydown", (event) => {
+    if (event.target !== root) return;
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       void copyPath();
@@ -133,9 +162,17 @@ export function createStrip(onCopy: (cwd: string) => Promise<boolean>): StripVie
       setText(model, modelText ?? "");
       setHidden(model, modelText === null);
       setAttr(model, "title", session.model);
-      setText(subagents, `+${session.subagents} sub`);
-      setAttr(subagents, "title", `${session.subagents} subagents running`);
-      setHidden(subagents, session.subagents <= 0);
+      const kids = session.children;
+      const hasList = kids.length > 0;
+      setText(subagents, session.subagents > 0 ? `+${session.subagents} sub` : `${kids.length} sub`);
+      setAttr(subagents, "title", `${session.subagents} subagents running, ${kids.length} listed`);
+      setHidden(subagents, session.subagents <= 0 && !hasList);
+      subagents.disabled = !hasList;
+      subagents.classList.toggle("is-idle", session.subagents <= 0);
+      listed = kids.length;
+      if (!hasList && expanded) setExpanded(false);
+      describeToggle();
+      childList.update(kids);
 
       const paths = pulsePaths(session.pulse, PULSE_WIDTH, PULSE_HEIGHT);
       setAttr(pulseLine, "d", paths.line);

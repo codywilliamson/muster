@@ -31,18 +31,32 @@ public sealed class AntigravitySessionSource : ISessionSource
         var live = _db.Read().Where(r => r.LastModifiedAt >= cutoff).ToList();
         TrackPulses(live);
 
-        // subagent conversations fold into their parent's Subagents count
-        var workingChildren = live
-            .Where(r => r.ParentId.Length > 0 && IsWorking(r, now))
-            .GroupBy(r => r.ParentId)
-            .ToDictionary(g => g.Key, g => g.Count());
+        var parentOf = new Dictionary<string, string?>();
+        foreach (var row in live)
+        {
+            parentOf[row.Id] = row.ParentId.Length > 0 ? row.ParentId : null;
+        }
+
+        // subagent conversations are listed under the top of their parent chain
+        var children = live
+            .Where(r => r.ParentId.Length > 0)
+            .GroupBy(r => ParentChain.Root(r.ParentId, parentOf))
+            .ToDictionary(g => g.Key, g => ChildList.From(g.Select(r => (Child(r, now), r.LastModifiedAt))));
 
         return live
             .Where(r => r.ParentId.Length == 0)
-            .Select(r => Build(r, now, workingChildren.GetValueOrDefault(r.Id)))
+            .Select(r => Build(r, now, children.GetValueOrDefault(r.Id) ?? ChildList.Empty))
             .OrderByDescending(s => s.LastActivityAt)
             .ToList();
     }
+
+    // the summary db has no tool calls or start time, so a child is a name and a state
+    static ChildSession Child(AntigravitySummary row, DateTimeOffset now) => new(
+        Id: row.Id,
+        Title: AntigravityTitle.ForChild(row.AgentName, row.Title, row.Preview),
+        State: IsWorking(row, now) ? SessionState.Working : SessionState.Idle,
+        Activity: null,
+        StartedAt: null);
 
     void TrackPulses(List<AntigravitySummary> live)
     {
@@ -79,7 +93,7 @@ public sealed class AntigravitySessionSource : ISessionSource
         };
     }
 
-    SessionSnapshot Build(AntigravitySummary row, DateTimeOffset now, int subagents)
+    SessionSnapshot Build(AntigravitySummary row, DateTimeOffset now, ChildList children)
     {
         var working = IsWorking(row, now);
         // a working turn started at the last prompt; anything else went quiet at the last write
@@ -99,10 +113,11 @@ public sealed class AntigravitySessionSource : ISessionSource
             Activity: null,
             ContextTokens: null,
             ContextWindow: null,
-            Subagents: subagents,
+            Subagents: children.Working,
             Pid: null,
             Entrypoint: Entrypoint(row.Source),
-            Pulse: _pulses[row.Id].Build(now));
+            Pulse: _pulses[row.Id].Build(now),
+            Children: children.Children);
     }
 
     // cwd may be a windows or posix path whatever machine runs the code

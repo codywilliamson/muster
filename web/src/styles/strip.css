@@ -173,10 +173,113 @@
 
 .strip-subagents {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
   margin-inline-start: auto;
+  padding: 0 0.3rem;
+  border: 1px solid var(--edge);
+  border-radius: 2px;
+  background: transparent;
   font-family: var(--font-mono);
+  font-size: inherit;
   font-variant-numeric: tabular-nums;
+  line-height: 1.4;
   color: var(--ink-2);
+  cursor: pointer;
+}
+
+.strip-subagents:disabled {
+  border-color: transparent;
+  padding: 0;
+  cursor: inherit;
+}
+
+.strip-subagents.is-idle {
+  color: var(--ink-3);
+}
+
+/* a small caret that turns when the list is open */
+.strip-subagents:not(:disabled)::after {
+  content: "";
+  inline-size: 0.35rem;
+  block-size: 0.35rem;
+  border-inline-end: 1.5px solid currentColor;
+  border-block-end: 1.5px solid currentColor;
+  transform: translateY(-0.1rem) rotate(45deg);
+  transition: transform 160ms var(--ease-out);
+}
+
+.strip-subagents[aria-expanded="true"]::after {
+  transform: translateY(0.1rem) rotate(-135deg);
+}
+
+.strip-subagents:not(:disabled):hover {
+  color: var(--ink);
+  border-color: var(--ink-3);
+}
+
+/* the expanded children: indented under the body column, one line each */
+
+.strip-children {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: var(--space-2) var(--space-3) var(--space-3) calc(var(--state-col) + var(--space-4));
+  border-block-start: 1px dashed var(--edge);
+  list-style: none;
+  cursor: default;
+}
+
+.strip-child {
+  display: grid;
+  grid-template-columns: 0.9rem minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.8125rem;
+}
+
+.strip-child-glyph {
+  inline-size: 0.9rem;
+  block-size: 0.9rem;
+}
+
+.strip-child-title,
+.strip-child-activity {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.strip-child-title {
+  font-weight: 600;
+}
+
+.strip-child-activity {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--ink-2);
+}
+
+.strip-child-activity.is-quiet {
+  font-family: var(--font-ui);
+  font-style: italic;
+  color: var(--ink-3);
+}
+
+.strip-child[data-state="working"] .strip-child-glyph { color: var(--work); }
+.strip-child[data-state="needs_you"] .strip-child-glyph { color: var(--needs); }
+.strip-child[data-state="needs_you"] .strip-child-title { color: var(--needs-text); }
+.strip-child[data-state="idle"] { color: var(--ink-3); }
+.strip-child[data-state="idle"] .strip-child-glyph { color: var(--rest); }
+/* the strip's own bay colors its glyph; children keep their own */
+.strip .strip-children .strip-child .glyph-fill { fill: currentColor; }
+.strip .strip-children .strip-child .glyph-cut { stroke: var(--strip); }
+
+.strip-child[data-state="working"] .glyph-core {
+  transform-origin: 12px 12px;
+  animation: breathe 2.8s ease-in-out infinite;
 }
 
 .strip-pulse {
@@ -375,7 +478,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .strip[data-bay="working"] .glyph-core {
+  .strip[data-bay="working"] .glyph-core,
+  .strip-child[data-state="working"] .glyph-core {
     animation: none;
   }
 
@@ -449,4 +553,16 @@
   .strip-crew { grid-area: crew; }
   .strip-pulse { grid-area: pulse; align-self: center; }
   .strip-context { grid-area: context; }
+
+  .strip-children {
+    padding-inline-start: var(--space-5);
+  }
+
+  .strip-child {
+    grid-template-columns: 0.9rem minmax(0, 1fr);
+  }
+
+  .strip-child-activity {
+    grid-column: 2;
+  }
 }

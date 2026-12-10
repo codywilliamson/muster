@@ -32,6 +32,30 @@ public class PrettyOutputTests
     }
 
     [Test, NotInParallel(InProcess.CONSOLE)]
+    public async Task Ls_lists_working_children_under_their_parent_and_counts_the_finished()
+    {
+        using var terminal = FakeTerminal.Open(80);
+        var children = new ChildSession[]
+        {
+            new("k1", "scan the repo", SessionState.Working, "Grep: todo", Sessions.T0.AddMinutes(-3)),
+            new("k2", "write notes", SessionState.Idle, null, null),
+            new("k3", "review", SessionState.Idle, null, null),
+        };
+        var roster = Sample with { Sessions = [Sample.Sessions[1] with { Children = children }, Sample.Sessions[2]] };
+
+        Write(roster);
+
+        await Assert.That(string.Join('\n', terminal.Out.Split('\n').Select(l => l.TrimEnd()))).IsEqualTo("""
+            state        project  branch      agent    age  activity
+            ● working    ranker   perf/bench  codex     0s  Edit: Ranker.cs
+              └ ● scan the repo  Grep: todo
+              └ +2 finished
+            ○ idle       infra    -           claude    3h  tidy dns records
+
+            """.Lf());
+    }
+
+    [Test, NotInParallel(InProcess.CONSOLE)]
     public async Task Ls_widens_the_agent_column_for_long_names()
     {
         using var terminal = FakeTerminal.Open(80);

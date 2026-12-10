@@ -5,6 +5,9 @@ sealed class CodexRolloutState
 {
     public string? Id { get; set; }
     public string? ParentId { get; set; }
+    // set on child threads: the name codex gave the spawned agent and its role
+    public string? AgentNickname { get; set; }
+    public string? AgentRole { get; set; }
     public string Cwd { get; set; } = "";
     public string? Branch { get; set; }
     public string? Originator { get; set; }

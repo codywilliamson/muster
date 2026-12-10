@@ -14,7 +14,8 @@
 }
 
 /* link down: keep the last known roster, but visibly as history */
-.app[data-link="down"] .board {
+.app[data-link="down"] .board,
+.app[data-link="down"] .map {
   opacity: 0.55;
   filter: saturate(0.3);
 }
@@ -43,6 +44,8 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--strip-min)), 1fr));
   gap: var(--space-3);
+  /* an expanded strip grows alone instead of stretching its row neighbour */
+  align-items: start;
 }
 
 @media (max-width: 40rem) {

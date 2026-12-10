@@ -109,6 +109,29 @@ public class AntigravityStateTests
     }
 
     [Test]
+    public async Task Subagents_are_listed_by_agent_name_with_killed_ones_idle()
+    {
+        using var dir = TempDir.Create();
+        new SummaryDbFile(dir)
+            .Row("parent", Ago(30), SummaryDbFile.RUNNING)
+            .Row("child-a", Ago(5), SummaryDbFile.RUNNING, agentName: "browser check", parentId: "parent")
+            .Row("child-k", Ago(4), SummaryDbFile.RUNNING, agentName: "killed one", parentId: "parent", killed: true)
+            .Row("child-t", Ago(200), title: "titled helper", parentId: "parent")
+            .Row("grandchild", Ago(6), SummaryDbFile.RUNNING, agentName: "nested", parentId: "child-a");
+
+        var session = ScanOne(dir);
+
+        await Assert.That(session.Children.Select(c => c.Id)).IsEquivalentTo(
+            ["child-a", "grandchild", "child-k", "child-t"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(session.Children[0].Title).IsEqualTo("browser check");
+        await Assert.That(session.Children[0].State).IsEqualTo(SessionState.Working);
+        await Assert.That(session.Children[2].State).IsEqualTo(SessionState.Idle);
+        await Assert.That(session.Children[3].Title).IsEqualTo("titled helper");
+        await Assert.That(session.Children.All(c => c.Activity is null && c.StartedAt is null)).IsTrue();
+        await Assert.That(session.Subagents).IsEqualTo(2);
+    }
+
+    [Test]
     public async Task Unknown_fields_are_null()
     {
         using var dir = TempDir.Create();

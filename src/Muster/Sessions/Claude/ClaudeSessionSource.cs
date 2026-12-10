@@ -17,6 +17,8 @@ public sealed class ClaudeSessionSource : ISessionSource
     // (pid, registry startedAt) -> still the process that wrote the entry
     readonly Func<int, DateTimeOffset?, bool> _isProcessAlive;
     readonly Dictionary<string, TranscriptFollower> _followers = new(StringComparer.Ordinal);
+    readonly Dictionary<string, SubagentFolder> _subagents = new(StringComparer.Ordinal);
+    static readonly IReadOnlyDictionary<string, string?> NoOpenCalls = new Dictionary<string, string?>();
 
     // activeWindow is accepted for the caller's wiring; only registry-live sessions are listed so it has no job here
     public ClaudeSessionSource(string claudeDirectory, Func<int, DateTimeOffset?, bool> isProcessAlive, TimeSpan activeWindow)
@@ -59,6 +61,7 @@ public sealed class ClaudeSessionSource : ISessionSource
         foreach (var gone in _followers.Keys.Where(id => !live.Contains(id)).ToList())
         {
             _followers.Remove(gone);
+            _subagents.Remove(gone);
         }
 
         snapshots.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
@@ -79,6 +82,13 @@ public sealed class ClaudeSessionSource : ISessionSource
         var stateSince = entry.StatusUpdatedAt ?? entry.UpdatedAt ?? entry.StartedAt ?? now;
         var lastActivity = Latest(entry.UpdatedAt, transcript.LastLineAt) ?? stateSince;
         var title = DisplayText.Title(entry.Name ?? transcript.CustomTitle ?? transcript.LastPrompt);
+        if (!_subagents.TryGetValue(entry.SessionId, out var subagents))
+        {
+            _subagents[entry.SessionId] = subagents = new SubagentFolder();
+        }
+
+        // an idle parent has no turn running, so its unanswered calls aren't running either
+        var children = subagents.Scan(follower.TranscriptPath, state == SessionState.Idle ? NoOpenCalls : transcript.PendingSubagents, now);
 
         return new SessionSnapshot(
             entry.SessionId,
@@ -95,10 +105,11 @@ public sealed class ClaudeSessionSource : ISessionSource
             transcript.ActivityFor(state),
             transcript.ContextTokens,
             null,
-            state == SessionState.Idle ? 0 : transcript.Subagents,
+            children.Working,
             entry.Pid,
             entry.Entrypoint,
-            transcript.Pulse(now));
+            transcript.Pulse(now),
+            children.Children);
     }
 
     // an unknown or missing status counts as idle: never claim work or a need we cannot see

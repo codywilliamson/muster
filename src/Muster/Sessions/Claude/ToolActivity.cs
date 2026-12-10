@@ -9,6 +9,9 @@ public static class ToolActivity
         "command", "file_path", "notebook_path", "pattern", "path", "query", "url", "description", "prompt", "skill",
     ];
 
+    // an Agent/Task call's description names the subagent
+    public static readonly int DESCRIPTION_INDEX = Array.IndexOf(INPUT_KEYS, "description");
+
     static readonly HashSet<string> PathKeys = ["file_path", "notebook_path", "path"];
     static readonly HashSet<string> SubagentTools = ["Agent", "Task"];
 

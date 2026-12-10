@@ -16,6 +16,9 @@
       STORY: glance, see the amber block at the top, know which agent is waiting and for how long, walk over.
       FIRST VIEWPORT: slim tally rail (glyph + count per bay, link status right), then bays loudest first, strips in a responsive grid.
       FORM: ATC flight strip board, chosen from the brief (no concept roll: no PRODUCT.md in scope).
+      MAP (#map): the same roster as a sector chart. one cluster per project, a hub mark, sessions hung off a quiet bus,
+      shared folders drawn as a lane, children as small satellites beneath. nodes carry glyph + label + color exactly
+      like the strips; links stay hairline. a fleet activity band on top stacks every pulse by agent.
     -->
     <div id="app" class="app" data-loaded="false" data-link="connecting">
       <header class="rail">
@@ -32,6 +35,23 @@
 
       <main class="board-wrap">
         <div id="board" class="board" hidden></div>
+        <section id="map" class="map" hidden aria-label="session map"></section>
+
+        <section id="map-empty" class="empty" hidden aria-labelledby="map-empty-title">
+          <svg class="empty-map" viewBox="0 0 220 96" aria-hidden="true" focusable="false">
+            <rect x="2" y="6" width="10" height="10" rx="1" />
+            <path d="M7 16v18h178M60 34v12M150 34v12" />
+            <rect x="20" y="46" width="80" height="26" rx="3" />
+            <rect x="110" y="46" width="80" height="26" rx="3" />
+            <path d="M30 72v16h12" />
+            <rect x="44" y="82" width="48" height="12" rx="6" />
+          </svg>
+          <h2 id="map-empty-title" class="empty-title">Nothing on the map yet</h2>
+          <p class="empty-text">
+            When sessions report in, each project gets a cluster here: its sessions hang off one hub, agents sharing a folder sit in a
+            lane together, and every subagent shows up as a small node under the session that started it.
+          </p>
+        </section>
 
         <section id="empty" class="empty" hidden aria-labelledby="empty-title">
           <div class="empty-strip" aria-hidden="true">

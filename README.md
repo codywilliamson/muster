@@ -44,15 +44,19 @@ One honest caveat for the two agents that keep a SQLite database (Antigravity an
 
 Every session is in one of three states. `needs you` means the agent stopped mid-turn to wait on you. `working` means a turn is running. `idle` means the turn ended and the next move is yours, and the age next to it says how long it has been waiting. Each agent reports this differently.
 
-Claude Code writes a status for every live session to `~/.claude/sessions/<pid>.json`. `busy` and `shell` read as working, `waiting` as needs you, `idle` as idle. Only foreground subagents are counted; background ones are not.
+Claude Code writes a status for every live session to `~/.claude/sessions/<pid>.json`. `busy` and `shell` read as working, `waiting` as needs you, `idle` as idle.
 
 Codex has no status file. A turn that started in the rollout file and hasn't ended is working, unless the file has been quiet for 10 minutes, which reads as idle. Codex never shows needs you, because it doesn't write a pending approval anywhere muster can see.
 
-Antigravity is read from `~/.gemini/antigravity/conversation_summaries.db` only, one row per conversation, which covers both the app and the `agy` CLI. A conversation is working when its run status is running, busy or canceling and the row was written in the last 10 minutes, otherwise idle. It never shows needs you. The database has no model, branch, activity or token data, so those stay empty. Subagent conversations are folded into their parent's count. Step times aren't readable either, so the activity pulse starts empty when muster starts.
+Antigravity is read from `~/.gemini/antigravity/conversation_summaries.db` only, one row per conversation, which covers both the app and the `agy` CLI. A conversation is working when its run status is running, busy or canceling and the row was written in the last 10 minutes, otherwise idle. It never shows needs you. The database has no model, branch, activity or token data, so those stay empty. Step times aren't readable either, so the activity pulse starts empty when muster starts.
 
 opencode is read from `opencode.db`. A session is working while its newest assistant message has no completion time and something was written in the last 10 minutes. It shows needs you only while a `question` tool call is pending. Permission prompts are not detectable and show as working.
 
 The activity line ("Bash: dotnet test", "Edit: Program.cs") is the latest tool call, or a snippet of the latest assistant text. It can contain full command lines.
+
+## Links between sessions
+
+Each session lists the subagents or child threads it started, one level deep (a grandchild is filed under the top session), active ones first, at most 24. Claude Code subagents come from the session's `subagents` folder: a subagent works while its parent's Agent call is still open, or, for a background subagent, while its meta file doesn't say `finished` and its transcript was written in the last 10 minutes. Codex child threads are rollouts with a `parent_thread_id`, named by their agent nickname and role. opencode children are sessions with a parent id. Antigravity children are subagent conversations, with a name and a state but no activity or start time.
 
 ## For scripts and agents
 

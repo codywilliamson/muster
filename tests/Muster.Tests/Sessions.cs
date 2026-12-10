@@ -25,5 +25,6 @@ static class Sessions
         Subagents: 0,
         Pid: 1234,
         Entrypoint: "cli",
-        Pulse: [.. new int[SessionSnapshot.PULSE_MINUTES]]);
+        Pulse: [.. new int[SessionSnapshot.PULSE_MINUTES]],
+        Children: []);
 }

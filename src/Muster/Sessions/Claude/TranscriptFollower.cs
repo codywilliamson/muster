@@ -12,6 +12,9 @@ public sealed class TranscriptFollower(string projectsDirectory, string sessionI
 
     public TranscriptState State { get; private set; } = new();
 
+    // null until the transcript is found
+    public string? TranscriptPath => _tail?.Path;
+
     public void Refresh(string cwd, DateTimeOffset now)
     {
         if (_tail is null)

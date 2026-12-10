@@ -12,14 +12,20 @@ static class OpencodeSnapshotBuilder
     {
         var cutoffMs = (now - window).ToUnixTimeMilliseconds();
         var live = sessions.Where(s => s.Row.UpdatedMs >= cutoffMs).ToList();
-        var workingChildren = live
-            .Where(s => s.Row.ParentId is not null && IsWorking(s.Turn, now))
-            .GroupBy(s => s.Row.ParentId!)
-            .ToDictionary(g => g.Key, g => g.Count());
+        var parentOf = new Dictionary<string, string?>();
+        foreach (var s in live)
+        {
+            parentOf[s.Row.Id] = s.Row.ParentId;
+        }
+
+        var children = live
+            .Where(s => s.Row.ParentId is not null)
+            .GroupBy(s => ParentChain.Root(s.Row.ParentId!, parentOf))
+            .ToDictionary(g => g.Key, g => ChildList.From(g.Select(s => (Child(s, now), FromMs(s.Turn.TouchedMs)))));
 
         return live
             .Where(s => s.Row.ParentId is null)
-            .Select(s => Build(s, now, workingChildren.GetValueOrDefault(s.Row.Id)))
+            .Select(s => Build(s, now, children.GetValueOrDefault(s.Row.Id) ?? ChildList.Empty))
             .OrderByDescending(s => s.LastActivityAt)
             .ToList();
     }
@@ -30,11 +36,26 @@ static class OpencodeSnapshotBuilder
     static bool IsAsking(OpencodeTurn turn, DateTimeOffset now) =>
         turn.InProgress && turn.AsksQuestion && now - FromMs(turn.TouchedMs) <= QUESTION_STALE_AFTER;
 
-    static SessionSnapshot Build(OpencodeSessionData data, DateTimeOffset now, int subagents)
+    static SessionState StateOf(OpencodeTurn turn, DateTimeOffset now) =>
+        IsAsking(turn, now) ? SessionState.NeedsYou : IsWorking(turn, now) ? SessionState.Working : SessionState.Idle;
+
+    // a child session (parent_id set), titled by its own session title
+    static ChildSession Child(OpencodeSessionData data, DateTimeOffset now)
+    {
+        var state = StateOf(data.Turn, now);
+        return new ChildSession(
+            Id: data.Row.Id,
+            Title: DisplayText.Title(data.Row.Title),
+            State: state,
+            Activity: state == SessionState.Idle ? null : data.Turn.Activity,
+            StartedAt: FromMs(data.Row.CreatedMs));
+    }
+
+    static SessionSnapshot Build(OpencodeSessionData data, DateTimeOffset now, ChildList children)
     {
         var turn = data.Turn;
         var row = data.Row;
-        var state = IsAsking(turn, now) ? SessionState.NeedsYou : IsWorking(turn, now) ? SessionState.Working : SessionState.Idle;
+        var state = StateOf(turn, now);
         var touched = FromMs(turn.TouchedMs);
         var since = state == SessionState.Idle
             ? FromMs(turn.InProgress ? turn.TouchedMs : turn.CompletedMs ?? turn.TouchedMs)
@@ -55,10 +76,11 @@ static class OpencodeSnapshotBuilder
             Activity: turn.Activity,
             ContextTokens: turn.ContextTokens,
             ContextWindow: null,
-            Subagents: subagents,
+            Subagents: children.Working,
             Pid: null,
             Entrypoint: null,
-            Pulse: OpencodePulse.Build(data.PartMs, now));
+            Pulse: OpencodePulse.Build(data.PartMs, now),
+            Children: children.Children);
     }
 
     static DateTimeOffset FromMs(long ms) => DateTimeOffset.FromUnixTimeMilliseconds(ms);

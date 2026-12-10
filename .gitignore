@@ -12,3 +12,6 @@ TestResults/
 # web dashboard
 web/node_modules/
 web/dist/
+
+# lock file a run of eng/github-setup.cs leaves behind
+eng/packages.lock.json

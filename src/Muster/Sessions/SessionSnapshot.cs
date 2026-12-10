@@ -35,11 +35,14 @@ public sealed record SessionSnapshot(
     string? Activity,
     long? ContextTokens,
     long? ContextWindow,
+    // how many children are working right now, also ones cut from Children by the cap
     int Subagents,
     int? Pid,
     string? Entrypoint,
     // transcript events per minute, oldest first, PULSE_MINUTES buckets ending at the scan time
-    IReadOnlyList<int> Pulse)
+    IReadOnlyList<int> Pulse,
+    // subagents and child threads, active first then most recent, at most ChildList.MAX_CHILDREN
+    IReadOnlyList<ChildSession> Children)
 {
     public const int ACTIVITY_MAX_LENGTH = 80;
     public const int PULSE_MINUTES = 30;

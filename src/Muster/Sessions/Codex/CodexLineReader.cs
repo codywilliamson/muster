@@ -179,6 +179,8 @@ static class CodexLineReader
     {
         state.Id = CodexJson.String(payload, "id");
         state.ParentId = CodexJson.String(payload, "parent_thread_id");
+        state.AgentNickname = CodexJson.String(payload, "agent_nickname");
+        state.AgentRole = CodexJson.String(payload, "agent_role");
         state.Cwd = CodexJson.String(payload, "cwd") ?? "";
         state.Originator = CodexJson.String(payload, "originator");
         state.StartedAt = CodexJson.Time(payload, "timestamp") ?? CodexJson.Time(root, "timestamp");

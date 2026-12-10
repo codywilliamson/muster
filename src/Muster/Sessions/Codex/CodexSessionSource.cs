@@ -61,22 +61,28 @@ public sealed class CodexSessionSource : ISessionSource
 
     List<SessionSnapshot> Snapshots(List<(CodexRolloutState State, DateTimeOffset WrittenAt)> live, DateTimeOffset now)
     {
-        var workingChildren = live
-            .Where(s => s.State.ParentId is not null && IsWorking(s.State, s.WrittenAt, now))
-            .GroupBy(s => s.State.ParentId!)
-            .ToDictionary(g => g.Key, g => g.Count());
+        var parentOf = new Dictionary<string, string?>();
+        foreach (var (state, _) in live)
+        {
+            parentOf[state.Id!] = state.ParentId;
+        }
+
+        var children = live
+            .Where(s => s.State.ParentId is not null)
+            .GroupBy(s => ParentChain.Root(s.State.ParentId!, parentOf))
+            .ToDictionary(g => g.Key, g => ChildList.From(g.Select(s => (CodexChild.Build(s.State, s.WrittenAt, now), s.WrittenAt))));
 
         return live
             .Where(s => s.State.ParentId is null)
-            .Select(s => Build(s.State, s.WrittenAt, now, workingChildren.GetValueOrDefault(s.State.Id!)))
+            .Select(s => Build(s.State, s.WrittenAt, now, children.GetValueOrDefault(s.State.Id!) ?? ChildList.Empty))
             .OrderByDescending(s => s.LastActivityAt)
             .ToList();
     }
 
-    static bool IsWorking(CodexRolloutState state, DateTimeOffset writtenAt, DateTimeOffset now) =>
+    internal static bool IsWorking(CodexRolloutState state, DateTimeOffset writtenAt, DateTimeOffset now) =>
         state.TurnActive && now - writtenAt <= WORKING_STALE_AFTER;
 
-    SessionSnapshot Build(CodexRolloutState state, DateTimeOffset writtenAt, DateTimeOffset now, int subagents)
+    SessionSnapshot Build(CodexRolloutState state, DateTimeOffset writtenAt, DateTimeOffset now, ChildList children)
     {
         var working = IsWorking(state, writtenAt, now);
         // a stale turn went quiet when the file last changed
@@ -97,10 +103,11 @@ public sealed class CodexSessionSource : ISessionSource
             Activity: activity,
             ContextTokens: state.ContextTokens,
             ContextWindow: state.ContextWindow,
-            Subagents: subagents,
+            Subagents: children.Working,
             Pid: null,
             Entrypoint: state.Originator,
-            Pulse: PulseBuckets.FromSeconds(state.LineSeconds, now));
+            Pulse: PulseBuckets.FromSeconds(state.LineSeconds, now),
+            Children: children.Children);
     }
 
     // cwd may be a windows or posix path whatever machine runs the code

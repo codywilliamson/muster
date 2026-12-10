@@ -2,6 +2,16 @@
 
 Newest first. Each entry says what was decided, why, and the evidence. Superseded entries stay, marked as such.
 
+## 2026-12-09: children are embedded in each session, not a separate edges list
+
+The dashboard's map needs to know which sessions started which. Every link any of the four agents records is a parent starting a subagent or child thread, and muster shows nesting one level deep (a grandchild is filed under the top session through `ParentChain`). A tree that shallow is exactly a list per parent, so each session carries `children` and there is no top-level `edges` array. An edges list would make every consumer join ids back to sessions, and would carry child nodes that aren't sessions at all (children never appear as rows of their own). `subagents` stays, now meaning the working children, so older consumers keep their number.
+
+Children are capped at `ChildList.MAX_CHILDREN` (24), active first then most recently written, because a long Claude session can hold hundreds of finished subagents and the roster is resent on every change.
+
+Claude subagents come from `projects/<slug>/<session>/subagents/agent-<id>.meta.json` and `.jsonl`, listed once per scan only for registry-live sessions. The meta carries `description`, `agentType`, `toolUseId`, `requestShape` (`background` or `foreground`) and, in newer Claude versions, `finished: true` once the subagent ends. That flag is what makes background subagents visible: their Agent call returns a tool_result at once, so the old open-call count never saw them. A subagent is working when its meta isn't finished and either its parent call is still open or, for a background one, its transcript was written in the last 10 minutes. Grandchildren (`spawnDepth` 2, with `parentAgentId`) sit in the same folder, so they come out flat. The `subagents/workflows/` folder is not read.
+
+Evidence: a read-only survey of one machine's `~/.claude/projects` found 842 meta files; 710 of the 752 with a `requestShape` were `background`. Of the 205 written since `finished` first appeared, 200 had it, the 3 written in the last few minutes (live subagents) didn't, and the other 2 had stopped writing weeks earlier (crashed or killed, which the 10 minute cutoff turns idle). Tests: `ClaudeSubagentTests`, `ChildListTests`, the per-source children tests, `SessionRosterTests.A_child_change_counts_as_a_change` and the mock round trip.
+
 ## 2026-12-09: the Host check runs on every bind (amends the next entry)
 
 The first guard only ran on a loopback bind. A `0.0.0.0` or `::` bind still answers on 127.0.0.1, so a rebinding page could read the roster anyway, and that is exactly the bind where someone has already chosen to expose it. The guard now runs on every bind and allows `localhost`, any ip literal (a browser only sends one when the user typed it, so no other site can be behind it), the machine's own host name (`Dns.GetHostName()`, so `http://mybox:4590` works on a lan), and names passed with `--allow-host` for tailnet or proxy names. Everything else gets 421. Matching is exact, never a suffix, so `mybox.evil.example` is refused.
