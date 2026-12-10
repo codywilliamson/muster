@@ -21,6 +21,12 @@ export function compactModel(model: string | null): string | null {
     const [, family = "", major = "", minor] = claude;
     return minor ? `${family} ${major}.${minor}` : `${family} ${major}`;
   }
+  // cursor-style "claude-4.5-sonnet-thinking" and "claude-3-5-sonnet-20241022"
+  const claudeFirst = /^claude-(\d+)(?:[-.](\d{1,2}))?-([a-z]+)/i.exec(bare);
+  if (claudeFirst) {
+    const [, major = "", minor, family = ""] = claudeFirst;
+    return minor ? `${family} ${major}.${minor}` : `${family} ${major}`;
+  }
   return bare;
 }
 

@@ -86,6 +86,8 @@
 [data-series="codex"] { fill: var(--agent-codex); background: var(--agent-codex); }
 [data-series="antigravity"] { fill: var(--agent-antigravity); background: var(--agent-antigravity); }
 [data-series="opencode"] { fill: var(--agent-opencode); background: var(--agent-opencode); }
+[data-series="grok"] { fill: var(--agent-grok); background: var(--agent-grok); }
+[data-series="cursor"] { fill: var(--agent-cursor); background: var(--agent-cursor); }
 [data-series="other"] { fill: var(--agent-other); background: var(--agent-other); }
 
 .fleet-axis {
