@@ -1,0 +1,77 @@
+using System.Text.Json;
+
+namespace Muster.Sessions.Claude;
+
+// reads one registry file with Utf8JsonReader. unknown fields are skipped, bad json gives null
+public static class RegistryParser
+{
+    const string KIND_DAEMON = "daemon";
+    const string KIND_DAEMON_WORKER = "daemon-worker";
+
+    public static RegistryEntry? Parse(ReadOnlySpan<byte> json)
+    {
+        try
+        {
+            return ParseCore(json);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    static RegistryEntry? ParseCore(ReadOnlySpan<byte> json)
+    {
+        var reader = new Utf8JsonReader(json);
+        if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+        {
+            return null;
+        }
+
+        long pid = 0;
+        string? sessionId = null, cwd = null, name = null, status = null, entrypoint = null, kind = null;
+        long? startedAt = null, updatedAt = null, statusUpdatedAt = null;
+        var spare = false;
+        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+        {
+            var key = reader.GetString();
+            reader.Read();
+            switch (key)
+            {
+                case "pid": pid = JsonValues.Long(ref reader) ?? 0; break;
+                case "sessionId": sessionId = JsonValues.Text(ref reader); break;
+                case "cwd": cwd = JsonValues.Text(ref reader); break;
+                case "name": name = JsonValues.Text(ref reader); break;
+                case "status": status = JsonValues.Text(ref reader); break;
+                case "entrypoint": entrypoint = JsonValues.Text(ref reader); break;
+                case "kind": kind = JsonValues.Text(ref reader); break;
+                case "startedAt": startedAt = JsonValues.Long(ref reader); break;
+                case "updatedAt": updatedAt = JsonValues.Long(ref reader); break;
+                case "statusUpdatedAt": statusUpdatedAt = JsonValues.Long(ref reader); break;
+                case "spare": spare = reader.TokenType == JsonTokenType.True; break;
+                default: reader.Skip(); break;
+            }
+        }
+
+        // spares are prewarmed idle processes and daemons are not a person's session
+        if (pid <= 0 || string.IsNullOrEmpty(sessionId) || spare || kind is KIND_DAEMON or KIND_DAEMON_WORKER)
+        {
+            return null;
+        }
+
+        return new RegistryEntry(
+            (int)pid,
+            sessionId,
+            cwd ?? "",
+            string.IsNullOrWhiteSpace(name) ? null : name,
+            status,
+            entrypoint,
+            JsonValues.EpochMillis(startedAt),
+            JsonValues.EpochMillis(updatedAt),
+            JsonValues.EpochMillis(statusUpdatedAt));
+    }
+}
