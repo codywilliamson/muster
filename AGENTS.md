@@ -36,6 +36,7 @@ Commands: `serve` (the default, a Kestrel server with the embedded dashboard), `
 - Any new dependency must publish under NativeAOT with zero IL2xxx/IL3xxx warnings. Check before adding it.
 - Sources never write under an agent's directory and never throw out of `Scan`. `SessionRoster` still catches, keeps that source's last good result for up to `FAILED_POLLS_BEFORE_DROP` failed polls in a row, then drops it.
 - `MapFallback` without a pattern skips paths with a file extension. The asset route passes `/{**path}`.
+- Tests only bind loopback. A wildcard bind (`IPAddress.Any`) makes Windows Firewall ask for permission on every new test exe path. The host guard takes no address, so a loopback test covers every bind.
 - Tests never read the real agent dirs: `TestEnv` uses a home that doesn't exist and the e2e `FakeHome` sets every `MUSTER_*_DIR`.
 - Lock files are on, except for the exe project: `PublishAot` adds a host-RID ILCompiler pack, so its lock file would differ per OS. Refresh the others after an SDK bump.
 
