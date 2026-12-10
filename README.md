@@ -41,7 +41,7 @@ Each archive has a `.sha256` file and a build provenance attestation, checked wi
 
 Muster opens these files read-only and shared. It polls about once a second and only reads what grew since the last look. It never modifies agent data, never creates files in agent folders, never sends anything anywhere, and never stores anything of its own.
 
-One honest caveat for the two agents that keep a SQLite database (Antigravity and opencode). When the agent has the database open in WAL mode, any reader has to take a lock in the `-shm` file the agent already created next to it, so muster does touch that shared lock file. If the agent closes the database at the exact moment muster opens it, there is a tiny window where SQLite can do its own cleanup from muster's side instead of the agent's.
+Three agents keep a SQLite database: Antigravity, opencode and Cursor. While the app that owns it runs and has its `-wal` and `-shm` files open, muster reads like any other reader, which means taking a lock in the `-shm` file the app already created. When the app isn't running, muster opens the database immutable and touches nothing, even when the app left `-wal` and `-shm` behind. The cost is that rows still sitting in the WAL aren't seen until the app runs again. "Running" means a process named `opencode`, `Antigravity` or `agy`, or `Cursor`, checked at most every 3 seconds. If the app quits inside that window, or closes the database the moment muster opens it, SQLite can still do its own cleanup from muster's side.
 
 ## How it decides the state
 

@@ -7,14 +7,14 @@ namespace Muster.Tests.Antigravity;
 
 public class AntigravityScanTests
 {
-    static AntigravitySessionSource Source(TempDir dir) => new(dir.Path, WINDOW);
+    static AntigravitySessionSource Source(TempDir dir) => new(dir.Path, WINDOW, Owner.RUNNING);
 
     [Test]
     public async Task Missing_directory_gives_an_empty_list()
     {
         using var dir = TempDir.Create();
 
-        await Assert.That(new AntigravitySessionSource(Path.Combine(dir.Path, "nope"), WINDOW).Scan(NOW)).IsEmpty();
+        await Assert.That(new AntigravitySessionSource(Path.Combine(dir.Path, "nope"), WINDOW, Owner.RUNNING).Scan(NOW)).IsEmpty();
     }
 
     [Test]

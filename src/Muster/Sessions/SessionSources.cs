@@ -17,9 +17,12 @@ public static class SessionSources
     [
         new ClaudeSessionSource(AgentDirs.Claude(getVariable, homeDirectory), ProcessProbe.IsAlive, ACTIVE_WINDOW),
         new CodexSessionSource(AgentDirs.Codex(getVariable, homeDirectory), ACTIVE_WINDOW),
-        new AntigravitySessionSource(AgentDirs.Antigravity(getVariable, homeDirectory), ACTIVE_WINDOW),
-        new OpencodeSessionSource(AgentDirs.Opencode(getVariable, homeDirectory), ACTIVE_WINDOW),
-        new CursorSessionSource(AgentDirs.CursorApp(getVariable, appDataDirectory), ACTIVE_WINDOW),
+        new AntigravitySessionSource(
+            AgentDirs.Antigravity(getVariable, homeDirectory), ACTIVE_WINDOW, OwnerProcess.Named(AntigravitySessionSource.OWNER_PROCESS_NAMES)),
+        new OpencodeSessionSource(
+            AgentDirs.Opencode(getVariable, homeDirectory), ACTIVE_WINDOW, OwnerProcess.Named(OpencodeSessionSource.OWNER_PROCESS_NAMES)),
+        new CursorSessionSource(
+            AgentDirs.CursorApp(getVariable, appDataDirectory), ACTIVE_WINDOW, OwnerProcess.Named(CursorSessionSource.OWNER_PROCESS_NAMES)),
         new GrokSessionSource(AgentDirs.Grok(getVariable, homeDirectory), ACTIVE_WINDOW),
     ];
 }

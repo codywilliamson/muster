@@ -11,7 +11,7 @@ public class CursorChildTests
         using var dir = TempDir.Create();
         var data = CursorUserData.Create(dir);
         arrange(data);
-        return new CursorSessionSource(data.Root, WINDOW).Scan(NOW);
+        return new CursorSessionSource(data.Root, WINDOW, Owner.RUNNING).Scan(NOW);
     }
 
     [Test]

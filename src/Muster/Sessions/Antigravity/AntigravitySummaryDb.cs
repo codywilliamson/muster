@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 namespace Muster.Sessions.Antigravity;
 
 // reads conversation_summaries.db, re-querying only when the db or its wal changed on disk
-sealed class AntigravitySummaryDb(string path)
+sealed class AntigravitySummaryDb(string path, Func<bool> ownerRunning)
 {
     const int MAX_ROWS = 200;
     const int BUSY_TIMEOUT_SECONDS = 1;
@@ -50,7 +50,7 @@ sealed class AntigravitySummaryDb(string path)
 
     List<AntigravitySummary> Query()
     {
-        using var connection = ReadOnlySqlite.Open(path);
+        using var connection = ReadOnlySqlite.Open(path, ownerRunning());
         using var command = connection.CreateCommand();
         command.CommandTimeout = BUSY_TIMEOUT_SECONDS;
         command.CommandText = QUERY;

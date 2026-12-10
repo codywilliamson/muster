@@ -11,14 +11,17 @@ public sealed class CursorSessionSource : ISessionSource
     IReadOnlyDictionary<string, CursorComposer> _cache = new Dictionary<string, CursorComposer>();
     CursorFileStamp? _loadedStamp;
 
+    // Cursor.exe on windows, Cursor on macos, cursor on linux
+    public static readonly string[] OWNER_PROCESS_NAMES = ["Cursor"];
+
     // userDataDirectory: %APPDATA%\Cursor, ~/Library/Application Support/Cursor or ~/.config/Cursor.
-    // cursorRunning says whether the app is up (default: a process lookup), asked only when the db changed
-    public CursorSessionSource(string userDataDirectory, TimeSpan activeWindow, Func<bool>? cursorRunning = null)
+    // ownerRunning says whether the app is up (see ReadOnlySqlite). production passes OwnerProcess.Named(OWNER_PROCESS_NAMES)
+    public CursorSessionSource(string userDataDirectory, TimeSpan activeWindow, Func<bool> ownerRunning)
     {
         var user = Path.Combine(userDataDirectory, "User");
         _databasePath = Path.Combine(user, "globalStorage", "state.vscdb");
         _activeWindow = activeWindow;
-        _database = new CursorDatabase(_databasePath, cursorRunning ?? CursorProcess.IsRunning);
+        _database = new CursorDatabase(_databasePath, ownerRunning);
         _builder = new CursorSnapshotBuilder(new CursorWorkspaceFolders(Path.Combine(user, "workspaceStorage")));
     }
 

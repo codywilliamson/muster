@@ -4,7 +4,7 @@ namespace Muster.Sessions.Cursor;
 
 // reads cursor's global state.vscdb with bounded, keyed queries. the db can be hundreds of mb, so it never
 // scans cursorDiskKV: headers come from the small indexed composerHeaders table, detail from exact keys
-sealed class CursorDatabase(string path, Func<bool> cursorRunning)
+sealed class CursorDatabase(string path, Func<bool> ownerRunning)
 {
     const int MAX_COMPOSERS = 300;
     // a composerData value past this is skipped rather than parsed every scan
@@ -47,7 +47,7 @@ sealed class CursorDatabase(string path, Func<bool> cursorRunning)
 
     SqliteConnection Open()
     {
-        var connection = CursorSqlite.Open(path, cursorRunning());
+        var connection = ReadOnlySqlite.Open(path, ownerRunning());
         using var command = connection.CreateCommand();
         command.CommandText = $"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}";
         command.ExecuteNonQuery();

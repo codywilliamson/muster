@@ -6,14 +6,14 @@ namespace Muster.Tests.Cursor;
 
 public class CursorScanTests
 {
-    static CursorSessionSource Source(CursorUserData data) => new(data.Root, WINDOW);
+    static CursorSessionSource Source(CursorUserData data) => new(data.Root, WINDOW, Owner.RUNNING);
 
     [Test]
     public async Task Missing_user_data_directory_gives_an_empty_list()
     {
         using var dir = TempDir.Create();
 
-        await Assert.That(new CursorSessionSource(Path.Combine(dir.Path, "nope"), WINDOW).Scan(NOW)).IsEmpty();
+        await Assert.That(new CursorSessionSource(Path.Combine(dir.Path, "nope"), WINDOW, Owner.RUNNING).Scan(NOW)).IsEmpty();
     }
 
     [Test]
@@ -22,7 +22,7 @@ public class CursorScanTests
         using var dir = TempDir.Create();
         var dbPath = Path.Combine(dir.Path, "User", "globalStorage", "state.vscdb");
 
-        await Assert.That(new CursorSessionSource(dir.Path, WINDOW).Scan(NOW)).IsEmpty();
+        await Assert.That(new CursorSessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW)).IsEmpty();
         await Assert.That(File.Exists(dbPath)).IsFalse();
         await Assert.That(Directory.Exists(Path.GetDirectoryName(dbPath))).IsFalse();
     }
@@ -33,7 +33,7 @@ public class CursorScanTests
         using var dir = TempDir.Create();
         dir.Write(Path.Combine("User", "globalStorage", "state.vscdb"), "this is not sqlite, just text that is long enough to look like a file");
 
-        await Assert.That(new CursorSessionSource(dir.Path, WINDOW).Scan(NOW)).IsEmpty();
+        await Assert.That(new CursorSessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW)).IsEmpty();
     }
 
     [Test]

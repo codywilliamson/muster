@@ -13,7 +13,7 @@ public class OpencodeActivityTests
         db.Session("s1", Ago(5));
         var reply = db.Assistant("s1", Ago(5), completed: null);
         fill(db, reply);
-        return new OpencodeSessionSource(dir.Path, WINDOW).Scan(NOW).Single().Activity;
+        return new OpencodeSessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW).Single().Activity;
     }
 
     [Test]

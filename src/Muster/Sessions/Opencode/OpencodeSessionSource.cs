@@ -11,11 +11,15 @@ public sealed class OpencodeSessionSource : ISessionSource
     IReadOnlyDictionary<string, OpencodeSessionData> _cache = new Dictionary<string, OpencodeSessionData>();
     OpencodeFileStamp? _loadedStamp;
 
-    public OpencodeSessionSource(string dataDirectory, TimeSpan activeWindow)
+    // opencode is one compiled binary named opencode on every os, also when installed through npm or bun
+    public static readonly string[] OWNER_PROCESS_NAMES = ["opencode"];
+
+    // ownerRunning says whether opencode is up (see ReadOnlySqlite). production passes OwnerProcess.Named(OWNER_PROCESS_NAMES)
+    public OpencodeSessionSource(string dataDirectory, TimeSpan activeWindow, Func<bool> ownerRunning)
     {
         _databasePath = Path.Combine(dataDirectory, DATABASE_FILE);
         _activeWindow = activeWindow;
-        _database = new OpencodeDatabase(_databasePath);
+        _database = new OpencodeDatabase(_databasePath, ownerRunning);
     }
 
     public AgentKind Agent => AgentKind.Opencode;

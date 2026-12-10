@@ -17,10 +17,15 @@ public sealed class AntigravitySessionSource : ISessionSource
     readonly AntigravitySummaryDb _db;
     readonly Dictionary<string, AntigravityStepPulse> _pulses = [];
 
-    public AntigravitySessionSource(string antigravityDirectory, TimeSpan activeWindow)
+    // the app (Antigravity.exe, Antigravity.app, antigravity on linux) and the agy cli. the app's language_server is
+    // left out: it only runs under the app, and windsurf ships a server with the same name
+    public static readonly string[] OWNER_PROCESS_NAMES = ["Antigravity", "agy"];
+
+    // ownerRunning says whether antigravity is up (see ReadOnlySqlite). production passes OwnerProcess.Named(OWNER_PROCESS_NAMES)
+    public AntigravitySessionSource(string antigravityDirectory, TimeSpan activeWindow, Func<bool> ownerRunning)
     {
         _activeWindow = activeWindow;
-        _db = new AntigravitySummaryDb(Path.Combine(antigravityDirectory, SUMMARY_DB));
+        _db = new AntigravitySummaryDb(Path.Combine(antigravityDirectory, SUMMARY_DB), ownerRunning);
     }
 
     public AgentKind Agent => AgentKind.Antigravity;

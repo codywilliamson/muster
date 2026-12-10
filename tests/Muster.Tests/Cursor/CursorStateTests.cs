@@ -6,7 +6,7 @@ namespace Muster.Tests.Cursor;
 
 public class CursorStateTests
 {
-    static CursorSessionSource Source(CursorUserData data) => new(data.Root, WINDOW);
+    static CursorSessionSource Source(CursorUserData data) => new(data.Root, WINDOW, Owner.RUNNING);
 
     static async Task<SessionSnapshot> One(FakeComposer composer)
     {

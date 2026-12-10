@@ -6,7 +6,7 @@ namespace Muster.Tests.Antigravity;
 
 public class AntigravityStateTests
 {
-    static SessionSnapshot ScanOne(TempDir dir) => new AntigravitySessionSource(dir.Path, WINDOW).Scan(NOW).Single();
+    static SessionSnapshot ScanOne(TempDir dir) => new AntigravitySessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW).Single();
 
     [Test]
     public async Task Idle_status_is_idle_since_the_last_write()
@@ -87,7 +87,7 @@ public class AntigravityStateTests
             .Row("c2", Ago(5), "CASCADE_RUN_STATUS_WAITING")
             .Row("c3", Ago(5));
 
-        var states = new AntigravitySessionSource(dir.Path, WINDOW).Scan(NOW).Select(s => s.State);
+        var states = new AntigravitySessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW).Select(s => s.State);
 
         await Assert.That(states).DoesNotContain(SessionState.NeedsYou);
     }

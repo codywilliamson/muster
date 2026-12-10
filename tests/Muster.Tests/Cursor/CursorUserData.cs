@@ -18,7 +18,9 @@ sealed class CursorUserData
 
     public string Root { get; }
 
-    public string DbPath => Path.Combine(Root, "User", "globalStorage", "state.vscdb");
+    public string DbPath => DbPathUnder(Root);
+
+    public static string DbPathUnder(string root) => Path.Combine(root, "User", "globalStorage", "state.vscdb");
 
     public static CursorUserData Create(TempDir dir, string schema = SCHEMA)
     {

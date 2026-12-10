@@ -31,19 +31,23 @@ public class CursorReadOnlyTests
     [Test]
     public async Task Leftover_sidecars_with_cursor_closed_are_read_immutable_and_left_alone()
     {
+        using var held = TempDir.Create();
         using var dir = TempDir.Create();
-        var data = CursorUserData.Create(dir);
+        var data = CursorUserData.Create(held);
         data.Run("PRAGMA journal_mode=WAL");
         data.Add(new FakeComposer("in-db", Ago(10)));
-        using var writer = data.Hold();
-        data.Add(new FakeComposer("in-wal", Ago(5)));
-        await Assert.That(File.Exists(data.DbPath + "-shm")).IsTrue();
-        var before = Snapshot(data.Root);
+        using (data.Hold())
+        {
+            data.Add(new FakeComposer("in-wal", Ago(5)));
+            LeftoverSidecars.Copy(data.DbPath, CursorUserData.DbPathUnder(dir.Path));
+        }
 
-        var snapshots = new CursorSessionSource(data.Root, WINDOW, cursorRunning: () => false).Scan(NOW);
+        var before = DirSnapshot.Of(dir.Path);
+
+        var snapshots = new CursorSessionSource(dir.Path, WINDOW, Owner.CLOSED).Scan(NOW);
 
         await Assert.That(snapshots.Select(s => s.Id)).IsEquivalentTo(["in-db"]);
-        await Assert.That(Snapshot(data.Root)).IsEquivalentTo(before);
+        await Assert.That(DirSnapshot.Of(dir.Path)).IsEquivalentTo(before);
     }
 
     [Test]
@@ -56,7 +60,7 @@ public class CursorReadOnlyTests
         using var writer = data.Hold();
         data.Add(new FakeComposer("in-wal", Ago(5)));
 
-        var snapshots = new CursorSessionSource(data.Root, WINDOW, cursorRunning: () => true).Scan(NOW);
+        var snapshots = new CursorSessionSource(data.Root, WINDOW, Owner.RUNNING).Scan(NOW);
 
         await Assert.That(snapshots.Select(s => s.Id)).IsEquivalentTo(["in-wal", "in-db"]);
     }
@@ -65,28 +69,12 @@ public class CursorReadOnlyTests
     {
         await Assert.That(File.Exists(data.DbPath + "-wal")).IsFalse();
         await Assert.That(File.Exists(data.DbPath + "-shm")).IsFalse();
-        var before = Snapshot(data.Root);
-        var source = new CursorSessionSource(data.Root, WINDOW);
+        var before = DirSnapshot.Of(data.Root);
+        var source = new CursorSessionSource(data.Root, WINDOW, Owner.RUNNING);
 
         await Assert.That(source.Scan(NOW).Count).IsEqualTo(1);
         source.Scan(NOW + TimeSpan.FromSeconds(1));
 
-        await Assert.That(Snapshot(data.Root)).IsEquivalentTo(before);
-    }
-
-    // every file under the root with its bytes, so a new sidecar or a changed byte both show
-    static List<string> Snapshot(string root) =>
-        Directory.GetFiles(root, "*", SearchOption.AllDirectories)
-            .Order(StringComparer.Ordinal)
-            .Select(f => Path.GetRelativePath(root, f) + ":" + Convert.ToHexString(ReadShared(f)))
-            .ToList();
-
-    // a held writer has the db open, so read past its share mode
-    static byte[] ReadShared(string path)
-    {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        using var copy = new MemoryStream();
-        stream.CopyTo(copy);
-        return copy.ToArray();
+        await Assert.That(DirSnapshot.Of(data.Root)).IsEquivalentTo(before);
     }
 }
