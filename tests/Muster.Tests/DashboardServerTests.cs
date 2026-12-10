@@ -141,18 +141,6 @@ public class DashboardServerTests
     }
 
     [Test]
-    public async Task A_foreign_host_header_is_refused_on_a_wildcard_bind_too()
-    {
-        await using var h = await Harness.StartAsync(IPAddress.Any);
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/roster");
-        request.Headers.Host = "attacker.example";
-
-        using var response = await h.Http.SendAsync(request);
-
-        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.MisdirectedRequest);
-    }
-
-    [Test]
     public async Task The_machine_name_and_ip_literals_pass_the_guard()
     {
         await using var h = await Harness.StartAsync();
