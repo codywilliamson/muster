@@ -5,9 +5,9 @@ import { sessionKey, type Session } from "./roster.ts";
 // the rule, kept deliberately simple:
 //   - same workspace: equal cwd (after normalizing slashes, case on windows paths)
 //   - same project: equal `project` (leaf folder name, case-insensitive), or
-//     one cwd is a parent folder of the other. that covers git worktrees in a
-//     sibling folder with the same leaf, and worktrees nested inside the repo
-//     (e.g. repo/.worktrees/feature).
+//     one cwd sits in a dot folder inside the other (repo/.worktrees/feature,
+//     repo/.claude/worktrees/x). a plain subfolder does not count: an umbrella
+//     folder like ~/src would otherwise swallow every project under it.
 // sessions joined by either rule, directly or through a third, share a cluster.
 
 export interface Workspace {
@@ -32,8 +32,10 @@ export function normalizePath(cwd: string): string {
   return WINDOWS_PATH.test(cwd) ? slashed.toLowerCase() : slashed;
 }
 
-export function isParentFolder(parent: string, child: string): boolean {
-  return parent.length > 0 && child.startsWith(`${parent}/`);
+const HIDDEN_FOLDER_PREFIX = ".";
+
+export function isNestedWorktree(repo: string, child: string): boolean {
+  return repo.length > 0 && child.startsWith(`${repo}/${HIDDEN_FOLDER_PREFIX}`);
 }
 
 function sameProject(a: Session, b: Session): boolean {
@@ -41,7 +43,7 @@ function sameProject(a: Session, b: Session): boolean {
   if (projectA !== "" && projectA === b.project.trim().toLowerCase()) return true;
   const cwdA = normalizePath(a.cwd);
   const cwdB = normalizePath(b.cwd);
-  return cwdA === cwdB || isParentFolder(cwdA, cwdB) || isParentFolder(cwdB, cwdA);
+  return cwdA === cwdB || isNestedWorktree(cwdA, cwdB) || isNestedWorktree(cwdB, cwdA);
 }
 
 const startedMs = (s: Session): number => (s.started_at === null ? Number.MAX_SAFE_INTEGER : Date.parse(s.started_at) || 0);

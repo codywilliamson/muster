@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { listChildren, MAX_FINISHED_NODES, MAX_LIVE_NODES } from "../src/child-list.ts";
-import { deriveClusters, isParentFolder, normalizePath } from "../src/clusters.ts";
+import { deriveClusters, isNestedWorktree, normalizePath } from "../src/clusters.ts";
 import { busiestColumn, PULSE_MINUTES, stackPulses } from "../src/fleet.ts";
 import { layoutCluster, sessionsPerRow } from "../src/map-layout.ts";
 import { parseRoster, type Child, type Session } from "../src/roster.ts";
@@ -70,11 +70,12 @@ describe("wire children", () => {
 });
 
 describe("clusters", () => {
-  it("normalizes windows paths and spots parent folders", () => {
+  it("normalizes windows paths and spots nested worktrees", () => {
     assert.equal(normalizePath("C:\\Users\\dev\\Ledger\\"), "c:/users/dev/ledger");
     assert.equal(normalizePath("/home/Dev/src/"), "/home/Dev/src");
-    assert.ok(isParentFolder("/src/atlas", "/src/atlas/.worktrees/search"));
-    assert.ok(!isParentFolder("/src/atlas", "/src/atlas-admin"));
+    assert.ok(isNestedWorktree("/src/atlas", "/src/atlas/.worktrees/search"));
+    assert.ok(!isNestedWorktree("/src/atlas", "/src/atlas-admin"));
+    assert.ok(!isNestedWorktree("/src", "/src/atlas"));
   });
 
   it("joins same workspace, same project and nested worktrees; leaves the rest alone", () => {
