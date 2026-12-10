@@ -1,0 +1,153 @@
+import type { Bay } from "../attention.ts";
+import { agentLabel } from "../agents.ts";
+import { BAY_COPY, BAY_GLYPH } from "../bays.ts";
+import { CHILD_GLYPH, CHILD_LABEL, childActivity } from "../child-state.ts";
+import { compactModel, contextFill, displayTitle } from "../labels.ts";
+import { GEOMETRY, CHILD_W } from "../map-layout.ts";
+import { sessionKey, type Child, type Session } from "../roster.ts";
+import { elapsedSince, formatDuration } from "../time.ts";
+import { el, setAttr, setText } from "./dom.ts";
+import type { DetailRow, MapDetail } from "./map-detail.ts";
+
+// the two kinds of node on the map: a session (state head, title, state +
+// age, agent) and a child satellite (glyph and title). both are focusable
+// and feed the shared detail card on hover and focus.
+
+export interface SessionNode {
+  root: HTMLElement;
+  update(session: Session, bay: Bay, now: number): void;
+}
+
+export interface ChildNode {
+  root: HTMLElement;
+  update(child: Child, parentTitle: string, now: number): void;
+}
+
+function bindDetail(node: HTMLElement, detail: MapDetail, rows: () => DetailRow[]): void {
+  const show = (): void => detail.show(node, rows);
+  const hide = (): void => detail.hide(node);
+  node.addEventListener("mouseenter", show);
+  node.addEventListener("focus", show);
+  node.addEventListener("mouseleave", hide);
+  node.addEventListener("blur", hide);
+}
+
+export function setPosition(node: HTMLElement, x: number, y: number): void {
+  const transform = `translate(${x}px, ${y}px)`;
+  if (node.style.transform !== transform) node.style.transform = transform;
+}
+
+function sessionRows(session: Session, bay: Bay, now: number): DetailRow[] {
+  const rows: DetailRow[] = [{ text: displayTitle(session), className: "map-detail-title" }];
+  rows.push({ text: [session.project, session.branch].filter(Boolean).join(" on ") });
+  rows.push({
+    text: `${BAY_COPY[bay].label} · ${BAY_COPY[bay].agePrefix} ${formatDuration(elapsedSince(session.state_since, now))}`,
+    className: `map-detail-state is-${bay}`,
+  });
+  rows.push({ text: session.activity ?? "no activity reported", className: "map-detail-activity" });
+  const fill = contextFill(session);
+  const crew = [agentLabel(session.agent), compactModel(session.model), fill ? `${fill.text} context` : null];
+  rows.push({ text: crew.filter(Boolean).join(" · ") });
+  // the count comes from `subagents` (it includes background ones past the list cap); nodes from children
+  if (session.subagents > 0 || session.children.length > 0) {
+    rows.push({ text: `${session.subagents} subagents running · ${session.children.length} listed` });
+  }
+  rows.push({ text: `${session.cwd} · click to copy`, className: "map-detail-path" });
+  return rows;
+}
+
+export function createSessionNode(detail: MapDetail, onCopy: (cwd: string) => Promise<boolean>): SessionNode {
+  const root = el("div", "map-node");
+  root.tabIndex = 0;
+  root.style.inlineSize = `${GEOMETRY.sessionW}px`;
+  root.style.blockSize = `${GEOMETRY.sessionH}px`;
+  const head = el("span", "map-node-head");
+  const body = el("span", "map-node-body");
+  const title = el("span", "map-node-title");
+  const state = el("span", "map-node-state");
+  const stateLabel = el("span", "map-node-state-label");
+  const age = el("span", "map-node-age");
+  state.append(stateLabel, age);
+  const crewLine = el("span", "map-node-crew-line");
+  const crew = el("span", "map-node-crew");
+  const subs = el("span", "map-node-subs");
+  crewLine.append(crew, subs);
+  body.append(title, state, crewLine);
+  root.append(head, body);
+
+  let current: { session: Session; bay: Bay; now: number } | null = null;
+  bindDetail(root, detail, () => (current ? sessionRows(current.session, current.bay, current.now) : []));
+
+  async function copy(): Promise<void> {
+    if (!current) return;
+    const ok = await onCopy(current.session.cwd);
+    detail.flash(root, ok ? "path copied" : "copy blocked");
+  }
+  root.addEventListener("click", () => void copy());
+  root.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      void copy();
+    }
+  });
+
+  return {
+    root,
+    update(session, bay, now) {
+      if (current?.bay !== bay) {
+        head.innerHTML = BAY_GLYPH[bay];
+        root.dataset.bay = bay;
+        setText(stateLabel, BAY_COPY[bay].label);
+      }
+      current = { session, bay, now };
+      root.dataset.key = sessionKey(session);
+      const name = displayTitle(session);
+      const ageText = formatDuration(elapsedSince(session.state_since, now));
+      setText(title, name);
+      setText(age, ageText);
+      setText(crew, [agentLabel(session.agent), session.branch].filter(Boolean).join(" · "));
+      setText(subs, session.subagents > 0 ? `+${session.subagents} sub` : "");
+      subs.hidden = session.subagents <= 0;
+      setAttr(
+        root,
+        "aria-label",
+        `${name}, ${agentLabel(session.agent)} in ${session.project}: ${BAY_COPY[bay].label.toLowerCase()}, ${BAY_COPY[bay].agePrefix} ${ageText}. activate to copy path`,
+      );
+    },
+  };
+}
+
+function childRows(child: Child, parentTitle: string, now: number): DetailRow[] {
+  const rows: DetailRow[] = [{ text: child.title.trim() || "untitled subagent", className: "map-detail-title" }];
+  rows.push({ text: `subagent of ${parentTitle}` });
+  const ran = child.started_at === null ? "" : ` · started ${formatDuration(elapsedSince(child.started_at, now))} ago`;
+  rows.push({ text: `${CHILD_LABEL[child.state]}${ran}`, className: `map-detail-state is-child-${child.state}` });
+  rows.push({ text: childActivity(child), className: "map-detail-activity" });
+  return rows;
+}
+
+export function createChildNode(detail: MapDetail): ChildNode {
+  const root = el("li", "map-child");
+  root.tabIndex = 0;
+  root.style.inlineSize = `${CHILD_W}px`;
+  root.style.blockSize = `${GEOMETRY.childH}px`;
+  const glyph = el("span", "map-child-glyph");
+  const title = el("span", "map-child-title");
+  root.append(glyph, title);
+  let current: { child: Child; parentTitle: string; now: number } | null = null;
+  bindDetail(root, detail, () => (current ? childRows(current.child, current.parentTitle, current.now) : []));
+
+  return {
+    root,
+    update(child, parentTitle, now) {
+      if (current?.child.state !== child.state) {
+        glyph.innerHTML = CHILD_GLYPH[child.state];
+        root.dataset.state = child.state;
+      }
+      current = { child, parentTitle, now };
+      const name = child.title.trim() || "untitled subagent";
+      setText(title, name);
+      setAttr(root, "aria-label", `${name}: ${CHILD_LABEL[child.state].toLowerCase()}, ${childActivity(child)}`);
+    },
+  };
+}

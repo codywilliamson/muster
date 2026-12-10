@@ -1,0 +1,103 @@
+/* fleet activity band: thin stacked columns on the bare ground, one quiet
+   reference line at the peak, labeled time axis, text in text inks */
+
+.fleet {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.fleet-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.fleet-title {
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--ink-2);
+}
+
+.fleet-unit {
+  font-size: 0.75rem;
+  color: var(--ink-3);
+}
+
+.fleet-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+  color: var(--ink-2);
+}
+
+.fleet-key {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.fleet-swatch {
+  inline-size: 0.6rem;
+  block-size: 0.6rem;
+  border-radius: 2px;
+}
+
+.fleet-readout {
+  margin-inline-start: auto;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.fleet-chart {
+  display: block;
+  inline-size: 100%;
+  overflow: visible;
+}
+
+.fleet-baseline {
+  stroke: var(--edge);
+}
+
+.fleet-rule {
+  stroke: var(--edge);
+  stroke-dasharray: 2 3;
+}
+
+.fleet-rule-label {
+  fill: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.fleet-hover {
+  fill: var(--ink);
+  opacity: 0.06;
+}
+
+[data-series="claude"] { fill: var(--agent-claude); background: var(--agent-claude); }
+[data-series="codex"] { fill: var(--agent-codex); background: var(--agent-codex); }
+[data-series="antigravity"] { fill: var(--agent-antigravity); background: var(--agent-antigravity); }
+[data-series="opencode"] { fill: var(--agent-opencode); background: var(--agent-opencode); }
+[data-series="other"] { fill: var(--agent-other); background: var(--agent-other); }
+
+.fleet-axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.6875rem;
+  color: var(--ink-3);
+}
+
+@media (max-width: 40rem) {
+  .fleet-readout {
+    inline-size: 100%;
+    margin-inline-start: 0;
+  }
+}
