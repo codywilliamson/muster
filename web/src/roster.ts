@@ -1,6 +1,6 @@
 // the wire shape of /api/roster and every `roster` SSE event. one source of truth.
 
-export const KNOWN_AGENTS = ["claude", "codex", "antigravity", "opencode"] as const;
+export const KNOWN_AGENTS = ["claude", "codex", "antigravity", "opencode", "grok", "cursor"] as const;
 
 export type KnownAgent = (typeof KNOWN_AGENTS)[number];
 

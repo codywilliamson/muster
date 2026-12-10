@@ -19,6 +19,7 @@ static class TestEnv
         return new CliEnvironment(
             currentDirectory,
             NO_HOME,
+            Path.Combine(NO_HOME, "appdata"),
             stdoutRedirected,
             StdinRedirected: false,
             name => map.GetValueOrDefault(name),

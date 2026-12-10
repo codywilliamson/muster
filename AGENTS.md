@@ -1,6 +1,6 @@
 # Muster agent guide
 
-Muster is a NativeAOT .NET 10 tool that shows live coding-agent sessions (Claude Code, Codex, Antigravity, opencode) on a local dashboard and in `muster ls`. It only reads the agents' files and keeps no state on disk. Read [docs/specs/cli.md](docs/specs/cli.md) before changing behavior and [docs/decisions.md](docs/decisions.md) before reopening a settled choice.
+Muster is a NativeAOT .NET 10 tool that shows live coding-agent sessions (Claude Code, Codex, Antigravity, opencode, Cursor, Grok Build) on a local dashboard and in `muster ls`. It only reads the agents' files and keeps no state on disk. Read [docs/specs/cli.md](docs/specs/cli.md) before changing behavior and [docs/decisions.md](docs/decisions.md) before reopening a settled choice.
 
 ## Status
 

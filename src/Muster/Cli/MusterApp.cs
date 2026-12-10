@@ -57,7 +57,7 @@ public sealed class MusterApp(CliEnvironment env, CancellationToken ct)
         {
             new CommandUsage("Usage: {NAME} <command> [options]"),
             BLANK_LINE,
-            "Live dashboard of your Claude Code, Codex, Antigravity and opencode sessions. No command runs serve.",
+            "Live dashboard of your Claude Code, Codex, Antigravity, opencode, Cursor and Grok Build sessions. No command runs serve.",
             BLANK_LINE,
             new HelpOption(),
             new VersionOption($"{env.Version} ({RuntimeInformation.RuntimeIdentifier})"),

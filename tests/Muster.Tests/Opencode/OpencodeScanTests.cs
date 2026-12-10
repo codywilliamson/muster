@@ -7,14 +7,14 @@ namespace Muster.Tests.Opencode;
 
 public class OpencodeScanTests
 {
-    static OpencodeSessionSource Source(TempDir dir) => new(dir.Path, WINDOW);
+    static OpencodeSessionSource Source(TempDir dir) => new(dir.Path, WINDOW, Owner.RUNNING);
 
     [Test]
     public async Task Missing_data_directory_gives_an_empty_list()
     {
         using var dir = TempDir.Create();
 
-        await Assert.That(new OpencodeSessionSource(Path.Combine(dir.Path, "nope"), WINDOW).Scan(NOW)).IsEmpty();
+        await Assert.That(new OpencodeSessionSource(Path.Combine(dir.Path, "nope"), WINDOW, Owner.RUNNING).Scan(NOW)).IsEmpty();
     }
 
     [Test]

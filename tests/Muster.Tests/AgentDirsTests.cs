@@ -47,8 +47,33 @@ public class AgentDirsTests
     [Test]
     public async Task All_lists_every_agent_kind_once()
     {
-        var kinds = AgentDirs.All(Vars(), "/h").Select(d => d.Agent).ToArray();
+        var kinds = AgentDirs.All(Vars(), "/h", "/a").Select(d => d.Agent).Distinct().ToArray();
 
         await Assert.That(kinds).IsEquivalentTo(Enum.GetValues<AgentKind>());
+    }
+
+    [Test]
+    public async Task Cursor_is_its_app_data_dir_with_an_override()
+    {
+        var appData = Path.Combine("/h", "AppData", "Roaming");
+
+        await Assert.That(AgentDirs.Cursor(Vars(), appData)).IsEqualTo(Path.Combine(appData, "Cursor"));
+        await Assert.That(AgentDirs.Cursor(Vars(("MUSTER_CURSOR_DIR", "/m/c")), appData)).IsEqualTo("/m/c");
+    }
+
+    [Test]
+    public async Task Grok_has_an_override_and_a_default_under_home()
+    {
+        await Assert.That(AgentDirs.Grok(Vars(), "/h")).IsEqualTo(Path.Combine("/h", ".grok"));
+        await Assert.That(AgentDirs.Grok(Vars(("MUSTER_GROK_DIR", "/m/g")), "/h")).IsEqualTo("/m/g");
+    }
+
+    [Test]
+    public async Task One_override_per_agent()
+    {
+        var names = AgentDirs.AgentOverrides(Vars(), "/h", "/a");
+
+        await Assert.That(names).IsEquivalentTo([
+            "MUSTER_CLAUDE_DIR", "MUSTER_CODEX_DIR", "MUSTER_ANTIGRAVITY_DIR", "MUSTER_OPENCODE_DIR", "MUSTER_CURSOR_DIR", "MUSTER_GROK_DIR"]);
     }
 }

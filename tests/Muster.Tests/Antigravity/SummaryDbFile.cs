@@ -62,6 +62,17 @@ sealed class SummaryDbFile
         return this;
     }
 
+    // an open connection, like a running antigravity: while it lives, the wal and shm stay on disk
+    public SqliteConnection Hold()
+    {
+        var connection = new SqliteConnection(ConnectionString);
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT count(*) FROM conversation_summaries";
+        command.ExecuteScalar();
+        return connection;
+    }
+
     public void Execute(string sql)
     {
         using var connection = new SqliteConnection(ConnectionString);

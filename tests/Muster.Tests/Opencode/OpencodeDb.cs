@@ -69,6 +69,17 @@ sealed class OpencodeDb
         Run("INSERT INTO part (id, message_id, session_id, time_created, time_updated, data) VALUES ($a, $b, $c, $d, $e, $f)",
             $"prt_{++_counter:D6}", message, session, Ms(at), Ms(at), data);
 
+    // an open connection, like a running opencode: while it lives, the wal and shm stay on disk
+    public SqliteConnection Hold()
+    {
+        var connection = new SqliteConnection($"Data Source={DbPath};Pooling=False");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT count(*) FROM sqlite_master";
+        command.ExecuteScalar();
+        return connection;
+    }
+
     public void Run(string sql, params object?[] values)
     {
         using var connection = new SqliteConnection($"Data Source={DbPath};Pooling=False");

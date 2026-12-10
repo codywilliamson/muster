@@ -2,6 +2,38 @@
 
 Newest first. Each entry says what was decided, why, and the evidence. Superseded entries stay, marked as such.
 
+## 2026-12-10: Grok Build is read from its source code, without real data
+
+The Grok Build source follows the session writer in xAI's open-source [grok-build](https://github.com/xai-org/grok-build) repo: `<grok home>/sessions/<encoded cwd>/<session id>/` with `summary.json`, `signals.json` and `updates.jsonl`, grok home being `MUSTER_GROK_DIR`, else `GROK_HOME` (which Grok itself honors), else `~/.grok`. No machine available had a real Grok Build session, so the fixtures are written from that code, not copied from disk.
+
+A session is working when anything was written after its last `turn_completed` update and its files changed in the last 10 minutes. Older CLI versions don't write `turn_completed`, so their sessions read as working until the 10 minute cutoff; that was preferred over never showing them as working. Grok doesn't persist a pending permission or question, so there is no needs you. Grok Bot (`~/.grokbot`) is a separate desktop product and is not read.
+
+Evidence: the `Grok*Tests` suites on synthetic session dirs. Unchecked: a real session from a current Grok Build CLI.
+
+## 2026-12-10: Cursor is read from the IDE's store only
+
+The Cursor source reads `User/globalStorage/state.vscdb` under the Cursor app data dir (`%APPDATA%\Cursor`, `~/Library/Application Support/Cursor`, `~/.config/Cursor`) and `User/workspaceStorage/<id>/workspace.json` for folders. `~/.cursor` holds no chats, so it isn't read and there is one Cursor dir, `MUSTER_CURSOR_DIR`. The `cursor-agent` CLI keeps its chats elsewhere, cloud background agents live on Cursor's servers, and builds older than the `composerHeaders` table don't have the index the source queries; none of them are covered.
+
+The db can be hundreds of MB, so the source never scans `cursorDiskKV`. It lists recent, unarchived, non-draft rows from the small indexed `composerHeaders` table and then reads exact keys (`composerData:<id>`, `bubbleId:<id>:<bubble>`). Working is the composer status `generating` (or the header's unfinished-run marker) with a write in the last 10 minutes. Needs you is Cursor's own `hasBlockingPendingActions`, held up to 2 hours. Both come from reading Cursor's bundled code and have not been observed live.
+
+Evidence: the `Cursor*Tests` suites on a synthetic `state.vscdb` with the same tables.
+
+## 2026-12-10: sqlite dbs open immutable unless their app is running
+
+`ReadOnlySqlite.Open(path, ownerRunning)` uses a plain read-only open only when the app that writes the db is running and both `-wal` and `-shm` exist. Everything else opens with `immutable=1`, which takes no locks and touches no files. Before this, both sidecars existing was taken to mean the app had the db open. That was wrong: an app that exits without a final checkpoint leaves both behind, and a plain read-only open then runs WAL recovery and rewrites the `-shm`.
+
+The trade-off: with the app closed, rows still in the WAL stay invisible until the app runs again and checkpoints. Missing a few rows from a closed app is fine, writing into its folder is not.
+
+"Running" is `OwnerProcess`: a process-name match (`ProcessNames`, one listing of the process table, case-insensitive), cached for `OwnerProcess.CACHE_FOR` (3 s) so a busy db doesn't list processes every poll. Each source takes it as a `Func<bool>`, and `SessionSources.ForMachine` wires the real one. When the process table can't be read the answer is "not running", the side that never writes. The names, checked on one Windows machine:
+
+- opencode: `opencode`. The bun shim and the binary it starts are both named `opencode.exe`; the npm package also launches a native `opencode` binary. `bun` and `node` are never matched, so another bun or node process can't make opencode look open.
+- Antigravity: `Antigravity` (the Electron app) and `agy` (the CLI, one self-contained binary). The app's `language_server` is left out: it only ran as a child of `Antigravity.exe`, and Windsurf ships a server with the same name, which would read as Antigravity running.
+- Cursor: `Cursor` (`Cursor.exe`, `Cursor` on macOS, `cursor` on Linux).
+
+The cache widens one race: an app that quits inside the 3 s still reads as running for that long, and a live open there could do recovery on leftover sidecars. Without the cache the same race exists between the probe and the open, just shorter.
+
+Evidence: the Cursor source, while being built, saw `state.vscdb-wal` and `-shm` left on disk with Cursor closed, and one plain read-only open changed the `-shm` hash and mtime. `ReadOnlySqliteTests` and `CursorReadOnlyTests` copy a db with rows only in its WAL plus both sidecars out from under a held writer (an exited app's leftovers) and check that a scan with the owner closed leaves every file's bytes and mtime unchanged and sees only the checkpointed rows, and that with the owner running the WAL rows show. With the old rule those tests fail on the changed `-shm`. `OwnerProcessTests` cover the cache and the name match.
+
 ## 2026-12-09: children are embedded in each session, not a separate edges list
 
 The dashboard's map needs to know which sessions started which. Every link any of the four agents records is a parent starting a subagent or child thread, and muster shows nesting one level deep (a grandchild is filed under the top session through `ParentChain`). A tree that shallow is exactly a list per parent, so each session carries `children` and there is no top-level `edges` array. An edges list would make every consumer join ids back to sessions, and would carry child nodes that aren't sessions at all (children never appear as rows of their own). `subagents` stays, now meaning the working children, so older consumers keep their number.

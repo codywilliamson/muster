@@ -36,6 +36,8 @@ Reference for every command, flag, route and output mode. Behavior described her
 | `MUSTER_CODEX_DIR` | Codex directory. Falls back to `CODEX_HOME`, then `~/.codex`. |
 | `MUSTER_ANTIGRAVITY_DIR` | Antigravity directory. Falls back to `~/.gemini/antigravity`. |
 | `MUSTER_OPENCODE_DIR` | opencode data directory. Falls back to `$XDG_DATA_HOME/opencode`, then `~/.local/share/opencode`. |
+| `MUSTER_CURSOR_DIR` | Cursor app data directory. Falls back to `Cursor` under the OS app data folder: `%APPDATA%` on Windows, `~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME` or `~/.config` on Linux. |
+| `MUSTER_GROK_DIR` | Grok Build directory. Falls back to `GROK_HOME`, then `~/.grok`. |
 
 ## Output modes
 
@@ -98,7 +100,9 @@ One step per agent directory, then a `sessions` step. A missing directory is ski
 ```
 
 - Every field is always present; missing values are `null`.
-- `agent` is `claude`, `codex`, `antigravity` or `opencode`. `state` is `needs_you`, `working` or `idle`.
+- `agent` is `claude`, `codex`, `antigravity`, `opencode`, `cursor` or `grok`. `state` is `needs_you`, `working` or `idle`.
+- `needs_you` only comes from agents that record a pending prompt: Claude Code, Cursor (its blocking-pending-actions flag) and opencode (a pending question). Codex, Antigravity and Grok Build never report it.
+- `cursor` sessions are Cursor IDE chats from `User/globalStorage/state.vscdb` under `MUSTER_CURSOR_DIR`, with `entrypoint` `ide`. `grok` sessions come from `sessions/<encoded folder>/<session id>/` under `MUSTER_GROK_DIR`.
 - Times are UTC ISO-8601 with a `Z`, whole seconds.
 - Sessions are sorted `needs_you`, then `working`, then `idle`, most recent `state_since` first, then `id`.
 - `pulse` is transcript events per minute, 30 buckets, oldest first.

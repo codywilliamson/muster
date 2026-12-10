@@ -98,8 +98,8 @@ describe("attention order", () => {
       groups.map((g) => [g.bay, g.sessions.map((s) => s.project)]),
       [
         ["needs_you", ["relay"]],
-        ["your_move", ["notes-sync", "quickfind"]],
-        ["working", ["muster", "storefront-admin"]],
+        ["your_move", ["notes-sync", "tide-chart", "quickfind"]],
+        ["working", ["relay-kit", "muster", "storefront-admin"]],
         ["standing_by", ["infra"]],
       ],
     );
@@ -123,7 +123,7 @@ describe("attention order", () => {
   });
 
   it("counts every bay", () => {
-    assert.deepEqual(countByBay(mock.sessions, NOW), { needs_you: 1, your_move: 2, working: 2, standing_by: 1 });
+    assert.deepEqual(countByBay(mock.sessions, NOW), { needs_you: 1, your_move: 3, working: 3, standing_by: 1 });
   });
 });
 
@@ -157,6 +157,13 @@ describe("labels", () => {
     assert.equal(compactModel("gpt-5.4"), "gpt-5.4");
     assert.equal(compactModel("anthropic/claude-sonnet-5-5"), "sonnet 5.5");
     assert.equal(compactModel("gemini-3-pro"), "gemini-3-pro");
+    assert.equal(compactModel("grok-code-fast-1"), "grok-code-fast-1");
+    assert.equal(compactModel("grok-4"), "grok-4");
+    assert.equal(compactModel("cursor-small"), "cursor-small");
+    assert.equal(compactModel("composer-1"), "composer-1");
+    assert.equal(compactModel("claude-4.5-sonnet-thinking"), "sonnet 4.5");
+    assert.equal(compactModel("claude-3-5-sonnet-20241022"), "sonnet 3.5");
+    assert.equal(compactModel("claude-3-opus-20240229"), "opus 3");
     assert.equal(compactModel(null), null);
     assert.equal(compactTokens(640), "640");
     assert.equal(compactTokens(91755), "92k");
@@ -175,12 +182,16 @@ describe("labels", () => {
 
 describe("agents", () => {
   it("orders known agents first and keeps unknown ones as plain labels", () => {
-    assert.deepEqual(agentsPresent(["opencode", "zed-agent", "claude", "codex", "claude"]), [
+    assert.deepEqual(agentsPresent(["cursor", "opencode", "zed-agent", "grok", "claude", "codex", "claude"]), [
       "claude",
       "codex",
       "opencode",
+      "grok",
+      "cursor",
       "zed-agent",
     ]);
+    assert.equal(agentLabel("cursor"), "cursor");
+    assert.equal(agentLabel("grok"), "grok");
     assert.equal(agentLabel("antigravity"), "antigravity");
     assert.equal(agentLabel("Some-Very-Long-Future-Agent"), "some-very-long-…");
   });

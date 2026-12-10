@@ -9,6 +9,8 @@ public sealed class FakeHome : IDisposable
         ("MUSTER_CODEX_DIR", ".codex"),
         ("MUSTER_ANTIGRAVITY_DIR", "antigravity"),
         ("MUSTER_OPENCODE_DIR", "opencode"),
+        ("MUSTER_CURSOR_DIR", "cursor"),
+        ("MUSTER_GROK_DIR", ".grok"),
     ];
 
     FakeHome(string root) => Root = root;

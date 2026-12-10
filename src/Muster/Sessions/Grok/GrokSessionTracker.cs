@@ -1,0 +1,67 @@
+namespace Muster.Sessions.Grok;
+
+// one session dir: re-reads summary.json and signals.json only when they change, tails updates.jsonl
+sealed class GrokSessionTracker(string sessionDirectory)
+{
+    const string SUMMARY_FILE = "summary.json";
+    const string SIGNALS_FILE = "signals.json";
+    const string UPDATES_FILE = "updates.jsonl";
+
+    readonly string _summaryPath = Path.Combine(sessionDirectory, SUMMARY_FILE);
+    readonly string _signalsPath = Path.Combine(sessionDirectory, SIGNALS_FILE);
+    readonly JsonlTail _updates = new(Path.Combine(sessionDirectory, UPDATES_FILE));
+    GrokFileStamp _summary = GrokFileStamp.Missing;
+    GrokFileStamp _signals = GrokFileStamp.Missing;
+    GrokFileStamp _updatesStamp = GrokFileStamp.Missing;
+
+    public GrokSessionState State { get; } = new();
+
+    // a readable summary.json was seen and the file is still there
+    public bool IsSession => _summary.Exists && State.Id is not null;
+
+    // newest write across the session's files
+    public DateTimeOffset WrittenAt
+    {
+        get
+        {
+            var newest = _summary.WrittenUtc;
+            newest = _signals.WrittenUtc > newest ? _signals.WrittenUtc : newest;
+            newest = _updatesStamp.WrittenUtc > newest ? _updatesStamp.WrittenUtc : newest;
+            return new DateTimeOffset(newest, TimeSpan.Zero);
+        }
+    }
+
+    // three stats when nothing changed
+    public void Refresh()
+    {
+        var summary = GrokFileStamp.Of(_summaryPath);
+        if (summary != _summary)
+        {
+            // a broken rewrite keeps what the last good read found
+            _summary = summary;
+            if (summary.Exists)
+            {
+                GrokSummaryReader.Read(_summaryPath, State);
+            }
+        }
+
+        if (!IsSession)
+        {
+            return;
+        }
+
+        var signals = GrokFileStamp.Of(_signalsPath);
+        if (signals != _signals)
+        {
+            _signals = signals;
+            GrokSignalsReader.Read(_signalsPath, State);
+        }
+
+        var updates = GrokFileStamp.Of(_updates.Path);
+        if (updates != _updatesStamp)
+        {
+            _updatesStamp = updates;
+            _updates.ReadNew(line => GrokUpdateReader.Apply(State, line));
+        }
+    }
+}

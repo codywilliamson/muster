@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 namespace Muster.Sessions.Opencode;
 
 // opens opencode.db without writing next to it and loads the sessions inside the window
-sealed class OpencodeDatabase(string path)
+sealed class OpencodeDatabase(string path, Func<bool> ownerRunning)
 {
     const int MAX_SESSIONS = 300;
     const int BUSY_TIMEOUT_MS = 250;
@@ -43,7 +43,7 @@ sealed class OpencodeDatabase(string path)
 
     SqliteConnection Open()
     {
-        var connection = ReadOnlySqlite.Open(path);
+        var connection = ReadOnlySqlite.Open(path, ownerRunning());
         using var command = connection.CreateCommand();
         command.CommandText = $"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}";
         command.ExecuteNonQuery();

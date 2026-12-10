@@ -17,7 +17,7 @@ public sealed class DoctorCommand(RunContext run)
         reporter.Title("doctor", []);
 
         var checklist = new Checklist(reporter);
-        var dirs = AgentDirs.All(env.GetVariable, env.HomeDirectory);
+        var dirs = AgentDirs.All(env.GetVariable, env.HomeDirectory, env.AppDataDirectory);
         foreach (var dir in dirs)
         {
             await checklist.CheckAsync(StateNames.Wire(dir.Agent), scope => ReportDir(scope, dir));
@@ -49,8 +49,9 @@ public sealed class DoctorCommand(RunContext run)
     {
         if (found == 0)
         {
+            var names = AgentDirs.AgentOverrides(run.Env.GetVariable, run.Env.HomeDirectory, run.Env.AppDataDirectory);
             throw new MusterException("found no agent directory to read",
-                $"fix: set {AgentDirs.CLAUDE_OVERRIDE}, {AgentDirs.CODEX_OVERRIDE}, {AgentDirs.ANTIGRAVITY_OVERRIDE} or {AgentDirs.OPENCODE_OVERRIDE} to where your agent keeps its files");
+                $"fix: set {string.Join(", ", names.Take(names.Count - 1))} or {names[^1]} to where your agent keeps its files");
         }
 
         var roster = MachineRoster.Create(run.Env);

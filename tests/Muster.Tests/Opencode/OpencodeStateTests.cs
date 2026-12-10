@@ -6,7 +6,7 @@ namespace Muster.Tests.Opencode;
 
 public class OpencodeStateTests
 {
-    static OpencodeSessionSource Source(TempDir dir) => new(dir.Path, WINDOW);
+    static OpencodeSessionSource Source(TempDir dir) => new(dir.Path, WINDOW, Owner.RUNNING);
 
     [Test]
     public async Task Reply_without_a_completion_time_is_working()
