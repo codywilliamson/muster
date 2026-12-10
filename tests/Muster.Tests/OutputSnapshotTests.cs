@@ -141,9 +141,9 @@ public class OutputSnapshotTests
 
         await Assert.That(run.ExitCode).IsEqualTo(0);
         var lines = run.Stdout.Lf().Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        await Assert.That(lines.Length).IsEqualTo(6);
-        await Assert.That(lines[4]).Contains("\"detail\":\"no live sessions\"");
-        await Assert.That(Normalize.Json(lines[5])).IsEqualTo("""{"event":"done","ok":true,"summary":"all checks passed","ms":0}""");
+        await Assert.That(lines.Length).IsEqualTo(9);
+        await Assert.That(lines[7]).Contains("\"detail\":\"no live sessions\"");
+        await Assert.That(Normalize.Json(lines[8])).IsEqualTo("""{"event":"done","ok":true,"summary":"all checks passed","ms":0}""");
     }
 
     [Test, NotInParallel(InProcess.CONSOLE)]
