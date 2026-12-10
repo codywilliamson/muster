@@ -36,8 +36,7 @@ Reference for every command, flag, route and output mode. Behavior described her
 | `MUSTER_CODEX_DIR` | Codex directory. Falls back to `CODEX_HOME`, then `~/.codex`. |
 | `MUSTER_ANTIGRAVITY_DIR` | Antigravity directory. Falls back to `~/.gemini/antigravity`. |
 | `MUSTER_OPENCODE_DIR` | opencode data directory. Falls back to `$XDG_DATA_HOME/opencode`, then `~/.local/share/opencode`. |
-| `MUSTER_CURSOR_DIR` | Cursor directory. Falls back to `~/.cursor`. |
-| `MUSTER_CURSOR_APP_DIR` | Cursor app data directory. Falls back to `Cursor` under the OS app data folder: `%APPDATA%` on Windows, `~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME` or `~/.config` on Linux. |
+| `MUSTER_CURSOR_DIR` | Cursor app data directory. Falls back to `Cursor` under the OS app data folder: `%APPDATA%` on Windows, `~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME` or `~/.config` on Linux. |
 | `MUSTER_GROK_DIR` | Grok Build directory. Falls back to `GROK_HOME`, then `~/.grok`. |
 
 ## Output modes
@@ -90,7 +89,7 @@ muster: port 4590 on 127.0.0.1 is already in use, maybe another muster is runnin
 
 ### doctor
 
-One step per agent directory (Cursor has two, `cursor` and `cursor app`), then a `sessions` step. A missing directory is skipped with the path and the variable that overrides it. When no directory exists, `sessions` fails with a fix naming the variables and the command exits 1. Otherwise `sessions` reports counts per agent and how many need you.
+One step per agent directory, then a `sessions` step. A missing directory is skipped with the path and the variable that overrides it. When no directory exists, `sessions` fails with a fix naming the variables and the command exits 1. Otherwise `sessions` reports counts per agent and how many need you.
 
 ### Roster JSON
 

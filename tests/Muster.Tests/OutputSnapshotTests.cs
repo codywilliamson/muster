@@ -10,8 +10,7 @@ public class OutputSnapshotTests
     static readonly string SkippedCodex = Skipped("codex", "MUSTER_CODEX_DIR", ".codex");
     static readonly string SkippedAntigravity = Skipped("antigravity", "MUSTER_ANTIGRAVITY_DIR", ".gemini", "antigravity");
     static readonly string SkippedOpencode = Skipped("opencode", "MUSTER_OPENCODE_DIR", ".local", "share", "opencode");
-    static readonly string SkippedCursor = Skipped("cursor", "MUSTER_CURSOR_DIR", ".cursor");
-    static readonly string SkippedCursorApp = Skipped("cursor app", "MUSTER_CURSOR_APP_DIR", "appdata", "Cursor");
+    static readonly string SkippedCursor = Skipped("cursor", "MUSTER_CURSOR_DIR", "appdata", "Cursor");
     static readonly string SkippedGrok = Skipped("grok", "MUSTER_GROK_DIR", ".grok");
 
     [Test, NotInParallel(InProcess.CONSOLE)]
@@ -97,7 +96,6 @@ public class OutputSnapshotTests
             {SkippedAntigravity}
             {SkippedOpencode}
             {SkippedCursor}
-            {SkippedCursorApp}
             {SkippedGrok}
             ok sessions (<t>)  <version>
             done: all checks passed (<t>)
@@ -118,7 +116,6 @@ public class OutputSnapshotTests
             {SkippedAntigravity}
             {SkippedOpencode}
             {SkippedCursor}
-            {SkippedCursorApp}
             {SkippedGrok}
             FAILED sessions (<t>)
             failed: 1 problem found (<t>)
@@ -141,9 +138,9 @@ public class OutputSnapshotTests
 
         await Assert.That(run.ExitCode).IsEqualTo(0);
         var lines = run.Stdout.Lf().Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        await Assert.That(lines.Length).IsEqualTo(9);
-        await Assert.That(lines[7]).Contains("\"detail\":\"no live sessions\"");
-        await Assert.That(Normalize.Json(lines[8])).IsEqualTo("""{"event":"done","ok":true,"summary":"all checks passed","ms":0}""");
+        await Assert.That(lines.Length).IsEqualTo(8);
+        await Assert.That(lines[6]).Contains("\"detail\":\"no live sessions\"");
+        await Assert.That(Normalize.Json(lines[7])).IsEqualTo("""{"event":"done","ok":true,"summary":"all checks passed","ms":0}""");
     }
 
     [Test, NotInParallel(InProcess.CONSOLE)]

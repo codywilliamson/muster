@@ -43,7 +43,7 @@ Codex and Antigravity never report `needs_you`, and opencode reports it only for
 
 ## Where it reads
 
-Defaults are under the home directory. Override any of them with an env var: `MUSTER_CLAUDE_DIR`, `MUSTER_CODEX_DIR`, `MUSTER_ANTIGRAVITY_DIR`, `MUSTER_OPENCODE_DIR`, `MUSTER_CURSOR_DIR`, `MUSTER_CURSOR_APP_DIR`, `MUSTER_GROK_DIR`.
+Defaults are under the home directory, except Cursor's, which is its app data folder (`%APPDATA%\Cursor`, `~/Library/Application Support/Cursor`, `~/.config/Cursor`). Override any of them with an env var: `MUSTER_CLAUDE_DIR`, `MUSTER_CODEX_DIR`, `MUSTER_ANTIGRAVITY_DIR`, `MUSTER_OPENCODE_DIR`, `MUSTER_CURSOR_DIR`, `MUSTER_GROK_DIR`.
 
 ## Exit codes
 

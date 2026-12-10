@@ -53,14 +53,12 @@ public class AgentDirsTests
     }
 
     [Test]
-    public async Task Cursor_has_two_dirs_with_their_own_overrides()
+    public async Task Cursor_is_its_app_data_dir_with_an_override()
     {
         var appData = Path.Combine("/h", "AppData", "Roaming");
 
-        await Assert.That(AgentDirs.Cursor(Vars(), "/h")).IsEqualTo(Path.Combine("/h", ".cursor"));
-        await Assert.That(AgentDirs.Cursor(Vars(("MUSTER_CURSOR_DIR", "/m/c")), "/h")).IsEqualTo("/m/c");
-        await Assert.That(AgentDirs.CursorApp(Vars(), appData)).IsEqualTo(Path.Combine(appData, "Cursor"));
-        await Assert.That(AgentDirs.CursorApp(Vars(("MUSTER_CURSOR_APP_DIR", "/m/app")), appData)).IsEqualTo("/m/app");
+        await Assert.That(AgentDirs.Cursor(Vars(), appData)).IsEqualTo(Path.Combine(appData, "Cursor"));
+        await Assert.That(AgentDirs.Cursor(Vars(("MUSTER_CURSOR_DIR", "/m/c")), appData)).IsEqualTo("/m/c");
     }
 
     [Test]
@@ -71,12 +69,11 @@ public class AgentDirsTests
     }
 
     [Test]
-    public async Task Agent_overrides_skip_the_secondary_cursor_dir()
+    public async Task One_override_per_agent()
     {
         var names = AgentDirs.AgentOverrides(Vars(), "/h", "/a");
 
-        await Assert.That(names).Contains("MUSTER_CURSOR_DIR");
-        await Assert.That(names).Contains("MUSTER_GROK_DIR");
-        await Assert.That(names).DoesNotContain("MUSTER_CURSOR_APP_DIR");
+        await Assert.That(names).IsEquivalentTo([
+            "MUSTER_CLAUDE_DIR", "MUSTER_CODEX_DIR", "MUSTER_ANTIGRAVITY_DIR", "MUSTER_OPENCODE_DIR", "MUSTER_CURSOR_DIR", "MUSTER_GROK_DIR"]);
     }
 }

@@ -35,8 +35,7 @@ Each archive has a `.sha256` file and a build provenance attestation, checked wi
 | Codex | `~/.codex` (or `CODEX_HOME`) | `MUSTER_CODEX_DIR` |
 | Antigravity | `~/.gemini/antigravity` | `MUSTER_ANTIGRAVITY_DIR` |
 | opencode | `~/.local/share/opencode` (or `XDG_DATA_HOME`) | `MUSTER_OPENCODE_DIR` |
-| Cursor | `~/.cursor` | `MUSTER_CURSOR_DIR` |
-| Cursor app data | `%APPDATA%\Cursor`, `~/Library/Application Support/Cursor` or `$XDG_CONFIG_HOME/Cursor` (`~/.config/Cursor`) | `MUSTER_CURSOR_APP_DIR` |
+| Cursor | `%APPDATA%\Cursor`, `~/Library/Application Support/Cursor` or `$XDG_CONFIG_HOME/Cursor` (`~/.config/Cursor`) | `MUSTER_CURSOR_DIR` |
 | Grok Build | `~/.grok` | `MUSTER_GROK_DIR` |
 
 Muster opens these files read-only and shared. It polls about once a second and only reads what grew since the last look. It never modifies agent data, never creates files in agent folders, never sends anything anywhere, and never stores anything of its own.

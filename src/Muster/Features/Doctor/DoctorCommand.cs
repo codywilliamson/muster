@@ -20,7 +20,7 @@ public sealed class DoctorCommand(RunContext run)
         var dirs = AgentDirs.All(env.GetVariable, env.HomeDirectory, env.AppDataDirectory);
         foreach (var dir in dirs)
         {
-            await checklist.CheckAsync(Label(dir), scope => ReportDir(scope, dir));
+            await checklist.CheckAsync(StateNames.Wire(dir.Agent), scope => ReportDir(scope, dir));
         }
 
         var found = dirs.Count(dir => Directory.Exists(dir.Path));
@@ -32,9 +32,6 @@ public sealed class DoctorCommand(RunContext run)
         reporter.Finish(ok, headline, run.Elapsed);
         return ok ? ExitCode.Success : ExitCode.Failed;
     }
-
-    static string Label(AgentDir dir) =>
-        dir.Label is null ? StateNames.Wire(dir.Agent) : $"{StateNames.Wire(dir.Agent)} {dir.Label}";
 
     static Task ReportDir(StepScope scope, AgentDir dir)
     {

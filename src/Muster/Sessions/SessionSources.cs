@@ -22,7 +22,7 @@ public static class SessionSources
         new OpencodeSessionSource(
             AgentDirs.Opencode(getVariable, homeDirectory), ACTIVE_WINDOW, OwnerProcess.Named(OpencodeSessionSource.OWNER_PROCESS_NAMES)),
         new CursorSessionSource(
-            AgentDirs.CursorApp(getVariable, appDataDirectory), ACTIVE_WINDOW, OwnerProcess.Named(CursorSessionSource.OWNER_PROCESS_NAMES)),
+            AgentDirs.Cursor(getVariable, appDataDirectory), ACTIVE_WINDOW, OwnerProcess.Named(CursorSessionSource.OWNER_PROCESS_NAMES)),
         new GrokSessionSource(AgentDirs.Grok(getVariable, homeDirectory), ACTIVE_WINDOW),
     ];
 }
