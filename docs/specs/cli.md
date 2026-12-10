@@ -52,7 +52,7 @@ Results go to stdout. Progress, warnings, errors and the agent footer go to stde
 
 ### ls
 
-Pretty mode prints a dim header and one row per session: a state glyph (yellow `●` needs you, green `●` working, dim `○` idle) with the state name, project, branch (`-` when none), agent, age of the state (`45s`, `12m`, `3h`, `2d`) and activity. Idle sessions with no activity show their title dimmed in that column. Columns shrink to the terminal width and long text is cut with `…`, never wrapped. An empty roster prints `no live agent sessions right now` and exits 0.
+Pretty mode prints a dim header and one row per session: a state glyph (yellow `●` needs you, green `●` working, dim `○` idle) with the state name, project, branch (`-` when none), agent, age of the state (`45s`, `12m`, `3h`, `2d`) and activity. Idle sessions with no activity show their title dimmed in that column. Under a session, each child that isn't idle gets one line (`└`, its glyph, its title and its activity dimmed), and idle children collapse into one dim `└ +N finished` line. Columns shrink to the terminal width and long text is cut with `…`, never wrapped. An empty roster prints `no live agent sessions right now` and exits 0.
 
 Plain mode prints `sessions <n>`, then one line per session, in roster order:
 
@@ -65,6 +65,14 @@ session <state> <agent> <project> <branch|-> <age> <activity|->
 ```
 session working claude "My Project" main 3m "Bash: dotnet test"
 ```
+
+Each session line is followed by one line per entry of its `children`, in the same order:
+
+```
+child <state> <age|-> <title> <activity|->
+```
+
+`age` is the time since the child started, `-` when the agent doesn't record it. Title and activity follow the same quoting rule, so an empty title is `""`. `sessions <n>` counts sessions only.
 
 Agent mode adds the footer `ls: 3 sessions, 1 need you, 12ms`.
 
@@ -86,7 +94,7 @@ One step per agent directory, then a `sessions` step. A missing directory is ski
 `ls --json`, `GET /api/roster` and every `/api/events` event carry the same object. [web/mock/roster.json](../web/mock/roster.json) is the reference sample, and a unit test round-trips it.
 
 ```json
-{"generated_at":"2026-12-09T15:04:05Z","sessions":[{"id":"…","agent":"claude","title":"fix flaky relay reconnect test","cwd":"/home/dev/src/relay","project":"relay","branch":"fix/relay-reconnect","model":"claude-sonnet-5-5","state":"needs_you","state_since":"2026-12-09T15:02:40Z","started_at":"2026-12-09T13:05:00Z","last_activity_at":"2026-12-09T15:02:40Z","activity":"Bash: git push origin fix/relay-reconnect","context_tokens":158000,"context_window":200000,"subagents":0,"pid":61640,"entrypoint":"cli","pulse":[0,3,1]}]}
+{"generated_at":"2026-12-09T15:04:05Z","sessions":[{"id":"…","agent":"claude","title":"fix flaky relay reconnect test","cwd":"/home/dev/src/relay","project":"relay","branch":"fix/relay-reconnect","model":"claude-sonnet-5-5","state":"needs_you","state_since":"2026-12-09T15:02:40Z","started_at":"2026-12-09T13:05:00Z","last_activity_at":"2026-12-09T15:02:40Z","activity":"Bash: git push origin fix/relay-reconnect","context_tokens":158000,"context_window":200000,"subagents":0,"pid":61640,"entrypoint":"cli","pulse":[0,3,1],"children":[]}]}
 ```
 
 - Every field is always present; missing values are `null`.
@@ -94,6 +102,8 @@ One step per agent directory, then a `sessions` step. A missing directory is ski
 - Times are UTC ISO-8601 with a `Z`, whole seconds.
 - Sessions are sorted `needs_you`, then `working`, then `idle`, most recent `state_since` first, then `id`.
 - `pulse` is transcript events per minute, 30 buckets, oldest first.
+- `children` is always an array: the subagents and child threads the session started, as `{"id","title","state","activity","started_at"}`. Nesting is one level; a grandchild is listed under the top session. Children that aren't idle come first, then the most recently written, cut to 24. `activity` is null unless the child is working; `started_at` is null when the agent doesn't record it (Antigravity never does).
+- `subagents` is how many children are working, counted before the cut, so it can exceed the working entries in `children`. A background Claude subagent can be working while its parent is idle.
 - `generated_at` is the time of the last scan, refreshed every poll.
 
 ### Errors

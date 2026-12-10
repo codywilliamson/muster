@@ -29,17 +29,17 @@ Codex and Antigravity never report `needs_you`, and opencode reports it only for
 - `--port <n>`, `--host <ip>`, `--open` (serve). Any host other than loopback warns, because the dashboard has no auth and shows folder paths and agent command lines.
 - `--allow-host <name>` (serve, repeatable) lets the server answer a host name it would otherwise refuse with 421, like a tailnet name. `localhost`, ip addresses and the machine's own name always work.
 - `--agent` forces agent output. `CLAUDECODE` and `CODEX_*` env vars switch it on by itself.
-- `--plain` forces plain output. `muster ls --plain` prints `session <state> <agent> <project> <branch|-> <age> <activity|->`; project, branch and activity are double-quoted with JSON-style escapes when they hold whitespace, quotes or backslashes. Prefer `--json` when you parse.
+- `--plain` forces plain output. `muster ls --plain` prints `session <state> <agent> <project> <branch|-> <age> <activity|->`, each followed by one `child <state> <age|-> <title> <activity|->` line per subagent (age since it started); free text is double-quoted with JSON-style escapes when it holds whitespace, quotes or backslashes, or is empty. Prefer `--json` when you parse.
 
 ## JSON shape
 
 `muster ls --json` prints one object, the same shape as `GET /api/roster`. Sessions are sorted `needs_you`, then `working`, then `idle`, most recent state change first. Times are UTC ISO-8601. Missing values are `null`, never absent.
 
 ```json
-{"generated_at":"2026-12-09T15:04:05Z","sessions":[{"id":"0b1c2d3e-0000-4000-8000-000000000002","agent":"claude","title":"fix flaky relay reconnect test","cwd":"/home/dev/src/relay","project":"relay","branch":"fix/relay-reconnect","model":"claude-sonnet-5-5","state":"needs_you","state_since":"2026-12-09T15:02:40Z","started_at":"2026-12-09T13:05:00Z","last_activity_at":"2026-12-09T15:02:40Z","activity":"Bash: git push origin fix/relay-reconnect","context_tokens":158000,"context_window":200000,"subagents":0,"pid":61640,"entrypoint":"cli","pulse":[0,0,3,1]}]}
+{"generated_at":"2026-12-09T15:04:05Z","sessions":[{"id":"0b1c2d3e-0000-4000-8000-000000000002","agent":"claude","title":"fix flaky relay reconnect test","cwd":"/home/dev/src/relay","project":"relay","branch":"fix/relay-reconnect","model":"claude-sonnet-5-5","state":"needs_you","state_since":"2026-12-09T15:02:40Z","started_at":"2026-12-09T13:05:00Z","last_activity_at":"2026-12-09T15:02:40Z","activity":"Bash: git push origin fix/relay-reconnect","context_tokens":158000,"context_window":200000,"subagents":1,"pid":61640,"entrypoint":"cli","pulse":[0,0,3,1],"children":[{"id":"0b1c2d3e-0000-4000-8000-0000000000a1","title":"run the test suite","state":"working","activity":"Bash: dotnet test","started_at":"2026-12-09T15:00:10Z"}]}]}
 ```
 
-`agent` is one of `claude`, `codex`, `antigravity`, `opencode`. `pulse` is transcript events per minute for the last 30 minutes, oldest first.
+`agent` is one of `claude`, `codex`, `antigravity`, `opencode`. `pulse` is transcript events per minute for the last 30 minutes, oldest first. `children` is the subagents and child threads the session started, one level deep (grandchildren are flattened in), working ones first, at most 24; each has `id`, `title`, `state`, `activity` (null unless working) and `started_at` (nullable). `subagents` counts the working children, also ones past the cap. Antigravity children have no activity or start time.
 
 ## Where it reads
 
