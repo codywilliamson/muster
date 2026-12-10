@@ -1,0 +1,64 @@
+---
+name: muster
+description: Use when you need to know which Claude Code, Codex, Antigravity or opencode sessions are running on this machine, which of them is waiting on the human, or want to start the muster dashboard.
+---
+
+# muster
+
+Reads the session files that local coding agents already write and reports every live session: its project, branch, state and current activity. It never modifies agent data or creates files in agent directories, and keeps nothing on disk.
+
+## Commands
+
+- `muster ls` prints the live sessions once. Use `--json` to parse them.
+- `muster serve` (or just `muster`) starts the dashboard at `http://127.0.0.1:4590/` and runs until ctrl+c. Do not start it from an agent unless asked; it does not exit on its own.
+- `muster doctor` says which agent directories were found and what one scan sees. Exit 1 means no agent directory exists at all.
+- `muster help <command>` is the long help with examples first.
+- `muster skill` prints this file.
+
+## States
+
+- `needs_you`: the agent is blocked on the human mid-turn, for example a permission prompt or a question.
+- `working`: a turn is running.
+- `idle`: the turn ended and the next move is the human's. `state_since` says how long ago.
+
+Codex and Antigravity never report `needs_you`, and opencode reports it only for a pending question, so a session blocked on a permission prompt there shows as `working`. `activity` is the latest tool call or a snippet of assistant text and can contain command lines.
+
+## Flags
+
+- `--json` (ls, doctor) prints JSON on stdout. Errors go to stderr as JSON.
+- `--port <n>`, `--host <ip>`, `--open` (serve). Any host other than loopback warns, because the dashboard has no auth and shows folder paths and agent command lines.
+- `--allow-host <name>` (serve, repeatable) lets the server answer a host name it would otherwise refuse with 421, like a tailnet name. `localhost`, ip addresses and the machine's own name always work.
+- `--agent` forces agent output. `CLAUDECODE` and `CODEX_*` env vars switch it on by itself.
+- `--plain` forces plain output. `muster ls --plain` prints `session <state> <agent> <project> <branch|-> <age> <activity|->`; project, branch and activity are double-quoted with JSON-style escapes when they hold whitespace, quotes or backslashes. Prefer `--json` when you parse.
+
+## JSON shape
+
+`muster ls --json` prints one object, the same shape as `GET /api/roster`. Sessions are sorted `needs_you`, then `working`, then `idle`, most recent state change first. Times are UTC ISO-8601. Missing values are `null`, never absent.
+
+```json
+{"generated_at":"2026-12-09T15:04:05Z","sessions":[{"id":"0b1c2d3e-0000-4000-8000-000000000002","agent":"claude","title":"fix flaky relay reconnect test","cwd":"/home/dev/src/relay","project":"relay","branch":"fix/relay-reconnect","model":"claude-sonnet-5-5","state":"needs_you","state_since":"2026-12-09T15:02:40Z","started_at":"2026-12-09T13:05:00Z","last_activity_at":"2026-12-09T15:02:40Z","activity":"Bash: git push origin fix/relay-reconnect","context_tokens":158000,"context_window":200000,"subagents":0,"pid":61640,"entrypoint":"cli","pulse":[0,0,3,1]}]}
+```
+
+`agent` is one of `claude`, `codex`, `antigravity`, `opencode`. `pulse` is transcript events per minute for the last 30 minutes, oldest first.
+
+## Where it reads
+
+Defaults are under the home directory. Override any of them with an env var: `MUSTER_CLAUDE_DIR`, `MUSTER_CODEX_DIR`, `MUSTER_ANTIGRAVITY_DIR`, `MUSTER_OPENCODE_DIR`.
+
+## Exit codes
+
+| code | meaning |
+|---|---|
+| 0 | success, including an empty roster and a server stopped with ctrl+c |
+| 1 | a command ran and failed, for example a busy port |
+| 2 | usage error, the hint names the fix |
+| 3 | cancelled |
+
+## Examples
+
+```sh
+muster ls
+muster ls --json
+muster doctor
+muster serve --port 4591 --open
+```

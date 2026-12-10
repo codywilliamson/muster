@@ -1,0 +1,130 @@
+# CLI spec
+
+Reference for every command, flag, route and output mode. Behavior described here is the contract the e2e suite tests. When behavior and spec disagree, fix one of them in the same change.
+
+## Commands
+
+| command | does |
+|---|---|
+| `muster` | Same as `muster serve`. A first argument of `--port`, `--host`, `--allow-host` or `--open` also means serve. |
+| `muster serve` | Start the dashboard server, print its url, run until ctrl+c. |
+| `muster ls` | Scan once and print the live sessions. |
+| `muster doctor` | Report which agent directories exist and what one scan finds. |
+| `muster skill` | Print the agent skill (`skills/muster/SKILL.md`, embedded in the exe) to stdout. |
+| `muster help [command]` | Long help: examples first, then the command's flags. |
+
+## Flags
+
+| flag | commands | meaning |
+|---|---|---|
+| `--port <n>` | `serve` | Port to listen on, default 4590. Anything outside 1-65535 is a usage error. |
+| `--host <ip>` | `serve` | Address to bind, default `127.0.0.1`. `localhost` means 127.0.0.1. A non-loopback address prints a warning on stderr that the dashboard has no auth and shows folder paths and agent command lines. A name that isn't an ip address is a usage error. |
+| `--allow-host <name>` | `serve` | A host name the server also answers to, on top of `localhost`, ip literals and the machine's own host name. Repeatable. For a name the machine doesn't know it has, like a tailnet or reverse proxy name. Anything that isn't a plain dns name (a port, a scheme, spaces) is a usage error. |
+| `--open` | `serve` | Open the url in the default browser after the server starts. A failure to launch is a warning, not an error. |
+| `--json` | `ls`, `doctor` | JSON on stdout. Errors go to stderr as JSON. |
+| `--agent` | all | Force agent mode, even without an agent env var. |
+| `--plain` | all | Plain output even on a terminal. |
+| `--verbose` | all | More detail on stderr, and live widgets off. |
+| `--help` | all | One screen: usage, flags, examples and the exit codes. |
+| `--version` | root | Print the version. |
+
+## Environment
+
+| variable | meaning |
+|---|---|
+| `MUSTER_CLAUDE_DIR` | Claude Code directory. Falls back to `CLAUDE_CONFIG_DIR`, then `~/.claude`. |
+| `MUSTER_CODEX_DIR` | Codex directory. Falls back to `CODEX_HOME`, then `~/.codex`. |
+| `MUSTER_ANTIGRAVITY_DIR` | Antigravity directory. Falls back to `~/.gemini/antigravity`. |
+| `MUSTER_OPENCODE_DIR` | opencode data directory. Falls back to `$XDG_DATA_HOME/opencode`, then `~/.local/share/opencode`. |
+
+## Output modes
+
+| mode | when | shape |
+|---|---|---|
+| json | `--json` | One JSON object per line, snake_case keys. |
+| plain | `--plain`, `CI` set, or stdout redirected | No escape bytes, stable line prefixes, no live widgets. |
+| agent | `--agent`, or an agent env var: `CLAUDECODE`, `CODEX_SANDBOX` | Plain output, never prompts, plus one summary line on stderr. |
+| pretty | everything else (a terminal) | Color, aligned tables, clickable urls (OSC 8), dim metadata. `NO_COLOR` drops color. |
+
+The first match wins, in this order: `--json`, `--plain`, agent flag or env var, `CI` or redirected stdout, pretty. Only pretty mode may start live widgets.
+
+Results go to stdout. Progress, warnings, errors and the agent footer go to stderr.
+
+### ls
+
+Pretty mode prints a dim header and one row per session: a state glyph (yellow `●` needs you, green `●` working, dim `○` idle) with the state name, project, branch (`-` when none), agent, age of the state (`45s`, `12m`, `3h`, `2d`) and activity. Idle sessions with no activity show their title dimmed in that column. Columns shrink to the terminal width and long text is cut with `…`, never wrapped. An empty roster prints `no live agent sessions right now` and exits 0.
+
+Plain mode prints `sessions <n>`, then one line per session, in roster order:
+
+```
+session <state> <agent> <project> <branch|-> <age> <activity|->
+```
+
+`state` and `agent` use the wire spelling below. Fields are separated by one space and a missing value is a bare `-`. Project, branch and activity are free text: each is written bare unless it is empty, is `-`, or contains whitespace, a control character, `"` or `\`. Then it is wrapped in double quotes with backslash escapes as in a JSON string (`\"`, `\\`, `\n`, `\r`, `\t`, `\u0007`). So a line always splits into the same seven fields:
+
+```
+session working claude "My Project" main 3m "Bash: dotnet test"
+```
+
+Agent mode adds the footer `ls: 3 sessions, 1 need you, 12ms`.
+
+### serve
+
+Plain mode prints `listening <url>` on stdout as its first line, so a script can wait for it. Pretty mode prints `muster  <url>  ctrl+c to stop`. A build without the dashboard adds a note on stderr that the api still works. Ctrl+C stops the server and exits 0. A busy port exits 1 straight away:
+
+```
+muster: port 4590 on 127.0.0.1 is already in use, maybe another muster is running there
+  try: muster serve --port 4591
+```
+
+### doctor
+
+One step per agent directory, then a `sessions` step. A missing directory is skipped with the path and the variable that overrides it. When no directory exists, `sessions` fails with a fix naming the variables and the command exits 1. Otherwise `sessions` reports counts per agent and how many need you.
+
+### Roster JSON
+
+`ls --json`, `GET /api/roster` and every `/api/events` event carry the same object. [web/mock/roster.json](../web/mock/roster.json) is the reference sample, and a unit test round-trips it.
+
+```json
+{"generated_at":"2026-12-09T15:04:05Z","sessions":[{"id":"…","agent":"claude","title":"fix flaky relay reconnect test","cwd":"/home/dev/src/relay","project":"relay","branch":"fix/relay-reconnect","model":"claude-sonnet-5-5","state":"needs_you","state_since":"2026-12-09T15:02:40Z","started_at":"2026-12-09T13:05:00Z","last_activity_at":"2026-12-09T15:02:40Z","activity":"Bash: git push origin fix/relay-reconnect","context_tokens":158000,"context_window":200000,"subagents":0,"pid":61640,"entrypoint":"cli","pulse":[0,3,1]}]}
+```
+
+- Every field is always present; missing values are `null`.
+- `agent` is `claude`, `codex`, `antigravity` or `opencode`. `state` is `needs_you`, `working` or `idle`.
+- Times are UTC ISO-8601 with a `Z`, whole seconds.
+- Sessions are sorted `needs_you`, then `working`, then `idle`, most recent `state_since` first, then `id`.
+- `pulse` is transcript events per minute, 30 buckets, oldest first.
+- `generated_at` is the time of the last scan, refreshed every poll.
+
+### Errors
+
+Text mode prints `muster: message` and an indented hint line to stderr. The hint is a literal next command when one exists, like `try: muster serve --port 4591`. In json mode an expected failure prints `{"error","hint","exit_code"}` to stderr instead, `hint` omitted when there is none. Errors from the argument parser itself (an unknown flag) are text on stderr, still exit 2.
+
+## HTTP routes
+
+The server answers only these, on the bound address. On every bind, a request whose `Host` header isn't `localhost`, an ip literal (`192.168.1.20`, `[::1]`), the machine's own host name or a name given with `--allow-host` gets `421` with no body. That stops a page on another site from reading the roster through DNS rebinding, including through the loopback side of a `0.0.0.0` bind. No CORS headers are sent.
+
+Every response, a `421` included, carries `Content-Security-Policy: default-src 'self'; img-src 'self' data:` (the favicon is redrawn as a `data:` svg), `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`.
+
+| route | answers |
+|---|---|
+| `GET`, `HEAD /api/roster` | The roster JSON, `application/json`, `Cache-Control: no-cache`. |
+| `GET /api/events` | Server-sent events. `retry: 1000` first, then `event: roster` with the roster as `data` immediately and on every change, plus a `: heartbeat` comment after 15 quiet seconds. |
+| `GET`, `HEAD /healthz` | `ok`. |
+| `GET`, `HEAD /<file>` | The dashboard from `web/dist`, embedded in the exe. `/` is `index.html`. `Cache-Control: no-cache`. Unknown files are 404, other methods 405. A build without `web/dist` serves a one-page note instead. |
+
+A change reaches open event streams within one poll, about a second. Identical scans send nothing.
+
+## Exit codes
+
+| code | meaning |
+|---|---|
+| 0 | Success, including an empty roster and a server stopped with ctrl+c. |
+| 1 | A command ran and failed: a busy port, or doctor finding no agent directory. |
+| 2 | Usage error: bad arguments, unknown command, a bad port or host. |
+| 3 | Cancelled with ctrl+c (any command but a running server). |
+| 4 | Declined a confirmation. |
+
+## Agent skill
+
+`skills/muster/SKILL.md` teaches an agent when to use the tool, the commands, the JSON shape and the exit codes. `muster skill` prints it, so `muster skill > ~/.claude/skills/muster/SKILL.md` installs it. An e2e test fails when a command listed in `--help` is missing from the skill.

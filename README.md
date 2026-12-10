@@ -1,0 +1,90 @@
+# Muster
+
+One local page that shows every coding agent running on your machine, and which one is waiting on you.
+
+![muster dashboard](docs/screenshot.png)
+
+Run several Claude Code, Codex, Antigravity or opencode sessions at once and you end up tabbing around to find the one stuck on a permission prompt. Muster reads the session files those agents already write, and keeps one sorted list: sessions that need you first, then the ones working, then the idle ones.
+
+It is a native binary with the sqlite library next to it. It only reads, it keeps nothing on disk, and by default it only listens on 127.0.0.1.
+
+## Run it
+
+Download the archive for your platform from the [latest release](https://github.com/codywilliamson/muster/releases/latest) and unpack it somewhere on your PATH. It is not a single file: keep the files in the archive together, because the exe loads the sqlite library (`e_sqlite3.dll`, `libe_sqlite3.so` or `libe_sqlite3.dylib`) that ships next to it.
+
+```sh
+muster            # dashboard at http://127.0.0.1:4590/, ctrl+c to stop
+muster --open     # same, and open it in your browser
+muster ls         # the same list once, in the terminal
+muster doctor     # which agent folders it found, if the list is empty
+```
+
+| platform | archive |
+|---|---|
+| Windows x64 | `muster-<version>-win-x64.zip` |
+| Linux x64 | `muster-<version>-linux-x64.tar.gz` |
+| macOS arm64 | `muster-<version>-osx-arm64.tar.gz` |
+
+Each archive has a `.sha256` file and a build provenance attestation, checked with `gh attestation verify <archive> --repo codywilliamson/muster`.
+
+## What it reads
+
+| agent | folder | override |
+|---|---|---|
+| Claude Code | `~/.claude` (or `CLAUDE_CONFIG_DIR`) | `MUSTER_CLAUDE_DIR` |
+| Codex | `~/.codex` (or `CODEX_HOME`) | `MUSTER_CODEX_DIR` |
+| Antigravity | `~/.gemini/antigravity` | `MUSTER_ANTIGRAVITY_DIR` |
+| opencode | `~/.local/share/opencode` (or `XDG_DATA_HOME`) | `MUSTER_OPENCODE_DIR` |
+
+Muster opens these files read-only and shared. It polls about once a second and only reads what grew since the last look. It never modifies agent data, never creates files in agent folders, never sends anything anywhere, and never stores anything of its own.
+
+One honest caveat for the two agents that keep a SQLite database (Antigravity and opencode). When the agent has the database open in WAL mode, any reader has to take a lock in the `-shm` file the agent already created next to it, so muster does touch that shared lock file. If the agent closes the database at the exact moment muster opens it, there is a tiny window where SQLite can do its own cleanup from muster's side instead of the agent's.
+
+## How it decides the state
+
+Every session is in one of three states. `needs you` means the agent stopped mid-turn to wait on you. `working` means a turn is running. `idle` means the turn ended and the next move is yours, and the age next to it says how long it has been waiting. Each agent reports this differently.
+
+Claude Code writes a status for every live session to `~/.claude/sessions/<pid>.json`. `busy` and `shell` read as working, `waiting` as needs you, `idle` as idle. Only foreground subagents are counted; background ones are not.
+
+Codex has no status file. A turn that started in the rollout file and hasn't ended is working, unless the file has been quiet for 10 minutes, which reads as idle. Codex never shows needs you, because it doesn't write a pending approval anywhere muster can see.
+
+Antigravity is read from `~/.gemini/antigravity/conversation_summaries.db` only, one row per conversation, which covers both the app and the `agy` CLI. A conversation is working when its run status is running, busy or canceling and the row was written in the last 10 minutes, otherwise idle. It never shows needs you. The database has no model, branch, activity or token data, so those stay empty. Subagent conversations are folded into their parent's count. Step times aren't readable either, so the activity pulse starts empty when muster starts.
+
+opencode is read from `opencode.db`. A session is working while its newest assistant message has no completion time and something was written in the last 10 minutes. It shows needs you only while a `question` tool call is pending. Permission prompts are not detectable and show as working.
+
+The activity line ("Bash: dotnet test", "Edit: Program.cs") is the latest tool call, or a snippet of the latest assistant text. It can contain full command lines.
+
+## For scripts and agents
+
+`muster ls --json` prints the roster as one JSON object, the same shape the dashboard reads from `GET /api/roster`. `GET /api/events` streams it as server-sent events on every change. `muster skill` prints a skill file that teaches an agent the commands and the JSON shape:
+
+```sh
+mkdir -p ~/.claude/skills/muster
+muster skill > ~/.claude/skills/muster/SKILL.md
+```
+
+The full command, flag and output spec is in [docs/specs/cli.md](docs/specs/cli.md).
+
+## Limits
+
+- No auth. On the default 127.0.0.1 only your own machine can connect. `--host 0.0.0.0` exposes your session titles, folders and the command lines your agents run to your network, and muster warns when you do it.
+- Requests addressed to a host name muster doesn't know are refused with 421, on every bind, so a web page can't read the roster through DNS rebinding. `localhost`, ip addresses and the machine's own host name work. Add any other name, like a tailnet or proxy name, with `--allow-host <name>`.
+- Codex doesn't write a pending approval to its rollout file, so a Codex session waiting on you shows as working. The same goes for opencode permission prompts.
+- The opencode reader was built from opencode's database schema and has not been checked against a live opencode session yet. Expect rough edges there.
+- The activity line can hold the command lines your agents run, including any secret typed into one. Anyone who can open the dashboard can read it.
+- States are as fresh as the files. An agent that crashes without writing anything stays in its last state until its process or file says otherwise.
+- It sees the machine it runs on. Agents on another machine or in a container need their folders mounted and pointed at with the overrides above.
+
+## Build and test
+
+You need the .NET 10 SDK, and Node 22 with pnpm for the dashboard. On Windows, NativeAOT linking also needs the Visual Studio C++ build tools.
+
+```sh
+dotnet build.cs ci     # build the dashboard, publish the native exe, run the tests against it
+```
+
+Single steps are `web`, `restore`, `build`, `test`, `e2e` and `publish`. See [AGENTS.md](AGENTS.md) for the layout and rules, and [docs/decisions.md](docs/decisions.md) for why things are the way they are.
+
+## Contributing and security
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Report vulnerabilities privately, see [SECURITY.md](SECURITY.md). Licensed under the [MIT license](LICENSE).

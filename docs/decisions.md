@@ -1,0 +1,75 @@
+# Decisions
+
+Newest first. Each entry says what was decided, why, and the evidence. Superseded entries stay, marked as such.
+
+## 2026-12-09: the Host check runs on every bind (amends the next entry)
+
+The first guard only ran on a loopback bind. A `0.0.0.0` or `::` bind still answers on 127.0.0.1, so a rebinding page could read the roster anyway, and that is exactly the bind where someone has already chosen to expose it. The guard now runs on every bind and allows `localhost`, any ip literal (a browser only sends one when the user typed it, so no other site can be behind it), the machine's own host name (`Dns.GetHostName()`, so `http://mybox:4590` works on a lan), and names passed with `--allow-host` for tailnet or proxy names. Everything else gets 421. Matching is exact, never a suffix, so `mybox.evil.example` is refused.
+
+The same change added `Content-Security-Policy: default-src 'self'; img-src 'self' data:` (the favicon is a `data:` svg redrawn per state), `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` on every response.
+
+Evidence: `HostGuardTests`, `DashboardServerTests.A_foreign_host_header_is_refused_on_a_wildcard_bind_too` and the security header tests; on the native exe `curl -H "Host: evil.example"` returns 421 on both a loopback and a `--host 0.0.0.0` bind; the page loads in Edge with no CSP console errors.
+
+## 2026-12-09: no auth, so loopback by default and a Host header check
+
+The dashboard has no login. Adding one means a credential to store, which breaks "keeps no state on disk", and the people who want the page on their LAN can put it behind something that already does auth. So `serve` binds 127.0.0.1 by default and prints a warning on stderr for any other address.
+
+Loopback alone isn't enough in a browser: a page on another site can rebind its own hostname to 127.0.0.1 and read `/api/roster`, which holds session titles and folder paths. On a loopback bind the server answers `421` to any `Host` that isn't `localhost`, `127.0.0.1` or `[::1]`, and it sends no CORS headers.
+
+Evidence: `curl -H "Host: evil.example" 127.0.0.1:<port>/api/roster` returns 421 on the native exe; `LoopbackHostGuardTests` and `DashboardServerTests.A_foreign_host_header_is_refused_on_loopback` cover it.
+
+## 2026-12-09: Kestrel for the dashboard server (supersedes "no hosting" in 2026-10-05)
+
+The HTTP server is the product, so it uses ASP.NET Core Kestrel through `WebApplication.CreateEmptyBuilder` instead of a hand-rolled `HttpListener` or socket loop. A homemade server is where the durability bugs would live: half-closed connections, slow clients on the event stream, header parsing, shutdown with streams open. Kestrel already handles those.
+
+The empty builder, not the slim one the plan named: `CreateSlimBuilder` loads `appsettings.json` and `ASPNETCORE_*` settings from the current directory, and muster often runs from inside some web project whose Kestrel config would then rebind it. The empty builder gets Kestrel core, routing core, no logging providers and a no-op host lifetime, so muster's own ctrl+c handling owns shutdown. Routes are plain `RequestDelegate`s, so no request delegate generator is needed for AOT. The framework reference drags in the IIS in-process shim (`aspnetcorev2_inprocess.dll`); a publish target drops it.
+
+Evidence, NativeAOT win-x64, measured 2026-12-09:
+
+| | before (stats sample) | with Kestrel |
+|---|---|---|
+| IL2xxx/IL3xxx warnings | 0 | 0 (also with Microsoft.Data.Sqlite added) |
+| `muster.exe` size | 4.5 MB | 9.9 MB, plus 1.9 MB `e_sqlite3.dll` from the sqlite sources |
+| working set, serving, one event stream open, real Claude and Codex scanning (5 live sessions), after 3 min | n/a | 29.7 MB (private 15.7 MB), 9 threads |
+| CPU over 60 s in that state | n/a | 0.16% of one core (0.01% of 16) |
+| `muster ls --json` wall time, 20 runs, real home | n/a | median 131 ms, min 101 ms |
+| same on an empty home | n/a | median 65 ms |
+| state change to an open event stream (`DashboardServerTests`, real Kestrel) | n/a | 856 ms |
+
+Working set and CPU from PowerShell `Get-Process` (`WorkingSet64`, `TotalProcessorTime` delta over 60 s) with `curl -N /api/events` attached. Wall times from `Measure-Command`. The measurement build wired only the Claude and Codex sources; `SessionSources.ForMachine` now wires all four (Claude, Codex, Antigravity, opencode), and these numbers have not been re-measured with the SQLite sources polling.
+
+## 2026-12-09: read-only polling, not hooks or file watchers
+
+Muster finds out what agents are doing by reading the files they already write, about once a second, and never by installing anything into them.
+
+Hooks (Claude Code's `Notification`/`Stop` hooks and the like) would be more immediate, but they mean editing each agent's settings, they only cover sessions started after the edit, every agent has a different mechanism, and a broken hook can get in the agent's way. Muster's promise is that it can't affect the agents at all.
+
+`FileSystemWatcher` was the other option. It drops events under load and on network drives, behaves differently on each OS, and needs a fallback poll anyway. A 1 s poll that stats files and reads only appended bytes (`JsonlTail`) is simple and costs well under 1% CPU (see the Kestrel entry). Each source keeps its own state between scans, and `SessionRoster` keeps a source's last good result when a scan throws, so one broken agent never blanks the others. After `FAILED_POLLS_BEFORE_DROP` (30, about 30 s) failures in a row it drops that result, because staleness is computed inside `Scan` and a frozen snapshot would otherwise show working forever.
+
+Evidence: `SessionRosterTests` (ordering, failing-source isolation, the drop after repeated failures, change detection), and the CPU figure above.
+
+## 2026-12-09: the name
+
+Muster, as in mustering the troops: a roll call of every agent in one place, which is the whole product. Short, a real word, and quick to type as the one command you run.
+
+## 2026-12-09: community files, hardened workflows and a repo setup script
+
+A scaffold ships LICENSE, SECURITY.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md, issue forms, a PR template, CODEOWNERS, dependabot and a label set when `--oss` is on (the default). `--oss false` leaves only the README on top of the lean scaffold. The author and GitHub owner are template parameters so other people can scaffold without editing files.
+
+Workflows follow the rules the OpenSSF Scorecard checks: read-only top-level permissions with job-level elevation, every action pinned to a full commit SHA, `persist-credentials: false`, and no expression interpolated into `run:` scripts. Release archives get a `.sha256` file and a build provenance attestation from `actions/attest-build-provenance`, so users can run `gh attestation verify`. The `ci` workflow ends in a gate job named `ci`, so the branch ruleset requires one stable check name instead of a three-entry OS matrix.
+
+`eng/github-setup.cs` configures the repo through `gh` because those settings live outside git and are easy to forget. It is a file-based app with no packages, supports `--dry-run`, and reports `ok`, `changed` or `failed` per step.
+
+Evidence: `actionlint` and `zizmor` report no findings on every generated variant of the template (checked when this was added), and `eng/github-setup.cs --dry-run` runs against a scaffold without touching GitHub.
+
+## 2026-11-24: NuGet advisories are warnings locally, errors in CI
+
+The SDK ships `Microsoft.DotNet.ILCompiler`, so an advisory on it (GHSA-p3jp-9v83-76w9 on 10.0.12, SDK 10.0.401) can't be fixed by bumping a package, only by updating the SDK. With `TreatWarningsAsErrors` it broke the template's post-create restore on any machine with that SDK. `Directory.Build.props` now keeps NU1901-NU1904 as warnings unless `CI=true`, so a scaffold restores and the advisory still shows, while CI (where setup-dotnet installs the latest patch) still fails on one.
+
+Evidence: `dotnet new s3-cli` on SDK 10.0.401 restored with a NU1903 warning and `dotnet build.cs ci` passed; `CI=true dotnet restore` still failed with NU1903.
+
+## 2026-10-05: NativeAOT with the XenoAtom stack ("no hosting" superseded by the Kestrel entry above)
+
+The tool publishes as one NativeAOT binary and uses `XenoAtom.CommandLine` for parsing and `XenoAtom.Terminal` (+ `.UI` for the spinner and prompts) for output. All of them publish with zero IL2xxx/IL3xxx warnings, which matters because warnings are errors here. JSON is source-generated, and there is no hosting, DI container or logging framework, which keeps startup fast and the binary small.
+
+Evidence: `dotnet build.cs ci` passes on the template's own CI, publishing the native exe and running the e2e suite against it.
