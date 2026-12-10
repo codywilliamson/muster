@@ -1,6 +1,7 @@
 using Muster.Sessions.Antigravity;
 using Muster.Sessions.Claude;
 using Muster.Sessions.Codex;
+using Muster.Sessions.Cursor;
 using Muster.Sessions.Grok;
 using Muster.Sessions.Opencode;
 
@@ -18,6 +19,7 @@ public static class SessionSources
         new CodexSessionSource(AgentDirs.Codex(getVariable, homeDirectory), ACTIVE_WINDOW),
         new AntigravitySessionSource(AgentDirs.Antigravity(getVariable, homeDirectory), ACTIVE_WINDOW),
         new OpencodeSessionSource(AgentDirs.Opencode(getVariable, homeDirectory), ACTIVE_WINDOW),
+        new CursorSessionSource(AgentDirs.CursorApp(getVariable, appDataDirectory), ACTIVE_WINDOW),
         new GrokSessionSource(AgentDirs.Grok(getVariable, homeDirectory), ACTIVE_WINDOW),
     ];
 }
