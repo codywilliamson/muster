@@ -4,7 +4,7 @@ One local page that shows every coding agent running on your machine, and which 
 
 ![muster dashboard](docs/screenshot.png)
 
-Run several Claude Code, Codex, Antigravity or opencode sessions at once and you end up tabbing around to find the one stuck on a permission prompt. Muster reads the session files those agents already write, and keeps one sorted list: sessions that need you first, then the ones working, then the idle ones.
+Run several Claude Code, Codex, Antigravity, opencode, Cursor or Grok Build sessions at once and you end up tabbing around to find the one stuck on a permission prompt. Muster reads the session files those agents already write, and keeps one sorted list: sessions that need you first, then the ones working, then the idle ones.
 
 It is a native binary with the sqlite library next to it. It only reads, it keeps nothing on disk, and by default it only listens on 127.0.0.1.
 
@@ -35,6 +35,9 @@ Each archive has a `.sha256` file and a build provenance attestation, checked wi
 | Codex | `~/.codex` (or `CODEX_HOME`) | `MUSTER_CODEX_DIR` |
 | Antigravity | `~/.gemini/antigravity` | `MUSTER_ANTIGRAVITY_DIR` |
 | opencode | `~/.local/share/opencode` (or `XDG_DATA_HOME`) | `MUSTER_OPENCODE_DIR` |
+| Cursor | `~/.cursor` | `MUSTER_CURSOR_DIR` |
+| Cursor app data | `%APPDATA%\Cursor`, `~/Library/Application Support/Cursor` or `$XDG_CONFIG_HOME/Cursor` (`~/.config/Cursor`) | `MUSTER_CURSOR_APP_DIR` |
+| Grok Build | `~/.grok` | `MUSTER_GROK_DIR` |
 
 Muster opens these files read-only and shared. It polls about once a second and only reads what grew since the last look. It never modifies agent data, never creates files in agent folders, never sends anything anywhere, and never stores anything of its own.
 
@@ -51,6 +54,8 @@ Codex has no status file. A turn that started in the rollout file and hasn't end
 Antigravity is read from `~/.gemini/antigravity/conversation_summaries.db` only, one row per conversation, which covers both the app and the `agy` CLI. A conversation is working when its run status is running, busy or canceling and the row was written in the last 10 minutes, otherwise idle. It never shows needs you. The database has no model, branch, activity or token data, so those stay empty. Step times aren't readable either, so the activity pulse starts empty when muster starts.
 
 opencode is read from `opencode.db`. A session is working while its newest assistant message has no completion time and something was written in the last 10 minutes. It shows needs you only while a `question` tool call is pending. Permission prompts are not detectable and show as working.
+
+Cursor and Grok Build: see source reports. (How their state is derived goes here once the sources land.)
 
 The activity line ("Bash: dotnet test", "Edit: Program.cs") is the latest tool call, or a snippet of the latest assistant text. It can contain full command lines.
 
