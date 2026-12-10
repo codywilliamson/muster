@@ -189,3 +189,40 @@
     margin-inline-start: auto;
   }
 }
+
+/* board / map toggle, right after the brand */
+
+.views {
+  display: flex;
+  flex: none;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-strip);
+  overflow: hidden;
+}
+
+.views-option {
+  padding: 0.2rem 0.65rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.views-option + .views-option {
+  border-inline-start: 1px solid var(--edge);
+}
+
+.views-option:hover {
+  color: var(--ink);
+}
+
+.views-option[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.views-option:focus-visible {
+  outline-offset: -2px;
+}

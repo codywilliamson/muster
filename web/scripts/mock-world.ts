@@ -1,7 +1,7 @@
 // a small simulated fleet for `pnpm dev`: starts from mock/roster.json, shifts
 // its timestamps to "now", and moves sessions through states over time.
 import { readFileSync } from "node:fs";
-import type { Roster, Session, SessionState } from "../src/roster.ts";
+import type { Child, Roster, Session, SessionState } from "../src/roster.ts";
 
 const ACTIVITIES = [
   "Bash: pnpm test",
@@ -14,7 +14,29 @@ const ACTIVITIES = [
   "Write: tests/Muster.Tests/RosterTests.cs",
 ];
 
-// two extra synthetic sessions so the dev board shows a realistic spread
+// synthetic names only: the repo is public
+const CHILD_TITLES = [
+  "map the session sources",
+  "write roster round-trip tests",
+  "audit contrast in the light scene",
+  "profile the jsonl tail reader",
+  "review the layout diff",
+  "draft the release notes",
+  "port the backoff to the poller",
+];
+
+const CHILD_ACTIVITIES = ["Read: src/roster.ts", "Bash: pnpm test", "Edit: src/map-layout.ts", "Grep: \"children\" in src/**"];
+
+/** finished children pile up like they do on a long orchestrator run, then the oldest drop */
+const MAX_MOCK_CHILDREN = 12;
+/** every few child steps one child stops to ask you something */
+const CHILD_ASKS_EVERY = 3;
+const SEEDED_FINISHED = 6;
+const CHILD_STEP_TICKS = 5;
+
+// extra synthetic sessions so the dev board shows a realistic spread: a second
+// agent in the orchestrator's folder, a fresh idle one, and one project open
+// in two worktree folders
 const EXTRA: Omit<Session, "state_since" | "started_at" | "last_activity_at">[] = [
   {
     id: "mock-codex-working",
@@ -32,6 +54,7 @@ const EXTRA: Omit<Session, "state_since" | "started_at" | "last_activity_at">[] 
     pid: 40112,
     entrypoint: "cli",
     pulse: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 6, 9, 12, 10, 8, 11, 14, 9, 7, 10, 12],
+    children: [],
   },
   {
     id: "mock-claude-fresh",
@@ -49,6 +72,43 @@ const EXTRA: Omit<Session, "state_since" | "started_at" | "last_activity_at">[] 
     pid: 51220,
     entrypoint: "claude-vscode",
     pulse: [0, 0, 0, 0, 1, 3, 6, 8, 5, 9, 12, 7, 4, 6, 10, 13, 8, 6, 9, 5, 3, 7, 11, 6, 4, 2, 5, 3, 1, 0],
+    children: [],
+  },
+  {
+    id: "mock-claude-atlas",
+    agent: "claude",
+    title: "add a search index to the catalog",
+    cwd: "/home/dev/src/atlas",
+    project: "atlas",
+    branch: "main",
+    model: "claude-sonnet-5-5",
+    state: "working",
+    activity: "Edit: src/catalog/index.ts",
+    context_tokens: 48200,
+    context_window: 200000,
+    subagents: 1,
+    pid: 33410,
+    entrypoint: "cli",
+    pulse: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 3, 5, 4, 6, 8, 7, 5, 6, 9, 8, 6, 7, 5, 8, 10, 7, 6, 9, 8],
+    children: [{ id: "atlas-child-1", title: "benchmark the tokenizer", state: "working", activity: "Bash: pnpm bench", started_at: null }],
+  },
+  {
+    id: "mock-opencode-atlas-wt",
+    agent: "opencode",
+    title: "try a trigram ranking",
+    cwd: "/home/dev/worktrees/atlas",
+    project: "atlas",
+    branch: "spike/trigram-ranking",
+    model: "anthropic/claude-sonnet-5-5",
+    state: "idle",
+    activity: null,
+    context_tokens: 31000,
+    context_window: null,
+    subagents: 0,
+    pid: 33522,
+    entrypoint: "cli",
+    pulse: [0, 0, 1, 2, 4, 6, 5, 3, 2, 4, 6, 5, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    children: [],
   },
 ];
 
@@ -76,15 +136,66 @@ export function createMockWorld(rosterPath: string, withExtras: boolean): MockWo
     started_at: shiftIso(s.started_at, offset),
     last_activity_at: shiftIso(s.last_activity_at, offset),
     pulse: [...s.pulse],
+    children: (s.children ?? []).map((c) => ({ ...c, started_at: shiftIso(c.started_at, offset) })),
   }));
   if (withExtras) {
     sessions.push(
       { ...EXTRA[0]!, state_since: ago(7 * 60 * SECOND), started_at: ago(13 * 60 * SECOND), last_activity_at: now() },
       { ...EXTRA[1]!, state_since: ago(40 * SECOND), started_at: ago(50 * 60 * SECOND), last_activity_at: ago(40 * SECOND) },
+      {
+        ...EXTRA[2]!,
+        state_since: ago(4 * 60 * SECOND),
+        started_at: ago(26 * 60 * SECOND),
+        last_activity_at: now(),
+        children: EXTRA[2]!.children.map((c) => ({ ...c, started_at: ago(3 * 60 * SECOND) })),
+      },
+      { ...EXTRA[3]!, state_since: ago(9 * 60 * SECOND), started_at: ago(31 * 60 * SECOND), last_activity_at: ago(9 * 60 * SECOND) },
     );
   }
 
+  // a long run already behind the orchestrator: a pile of finished children
+  const orchestrator = sessions[0];
+  if (withExtras && orchestrator) {
+    const finished = CHILD_TITLES.slice(0, SEEDED_FINISHED).map(
+      (title, i): Child => ({ id: `mock-done-${i}`, title: `${title} (earlier)`, state: "idle", activity: null, started_at: ago((50 - i * 4) * 60 * SECOND) }),
+    );
+    orchestrator.children.unshift(...finished);
+  }
+
   let tick = 0;
+  let spawned = 0;
+
+  // the orchestrator's children: every few ticks the oldest live one finishes,
+  // a new one starts, and finished ones past the cap drop off
+  function stepChildren(parent: Session): void {
+    const kids = parent.children;
+    const asking = kids.find((c) => c.state === "needs_you");
+    if (asking) asking.state = "working";
+    else if (spawned % CHILD_ASKS_EVERY === 2) {
+      const newest = kids.filter((c) => c.state === "working").at(-1);
+      if (newest) newest.state = "needs_you";
+    }
+    const live = kids.filter((c) => c.state !== "idle");
+    const oldest = live[0];
+    if (oldest && live.length >= 2) {
+      oldest.state = "idle";
+      oldest.activity = null;
+    }
+    const title = CHILD_TITLES[spawned % CHILD_TITLES.length]!;
+    spawned += 1;
+    kids.push({ id: `mock-child-${spawned}`, title, state: "working", activity: CHILD_ACTIVITIES[0]!, started_at: now() });
+    while (kids.length > MAX_MOCK_CHILDREN) {
+      const done = kids.findIndex((c) => c.state === "idle");
+      if (done < 0) break;
+      kids.splice(done, 1);
+    }
+  }
+
+  function workChildren(session: Session): void {
+    for (const child of session.children) {
+      if (child.state !== "idle") child.activity = CHILD_ACTIVITIES[(tick + child.id.length) % CHILD_ACTIVITIES.length] ?? null;
+    }
+  }
 
   function setState(session: Session, state: SessionState, activity: string | null): void {
     session.state = state;
@@ -103,7 +214,10 @@ export function createMockWorld(rosterPath: string, withExtras: boolean): MockWo
   ];
 
   return {
-    roster: () => ({ generated_at: now(), sessions: sessions.map((s) => ({ ...s, pulse: [...s.pulse] })) }),
+    roster: () => ({
+      generated_at: now(),
+      sessions: sessions.map((s) => ({ ...s, pulse: [...s.pulse], children: s.children.map((c): Child => ({ ...c })) })),
+    }),
     step() {
       tick += 1;
       let changed = false;
@@ -118,10 +232,15 @@ export function createMockWorld(rosterPath: string, withExtras: boolean): MockWo
         if (tick % 15 === 0) {
           session.pulse.shift();
           session.pulse.push(4 + (tick % 9));
-          session.subagents = Math.max(0, session.subagents + (tick % 30 === 0 ? -1 : 1)) % 4;
         }
+        if (tick % 2 === 0) workChildren(session);
       }
       const first = sessions[0];
+      if (first && tick % CHILD_STEP_TICKS === 0) {
+        stepChildren(first);
+        changed = true;
+      }
+      for (const session of sessions) session.subagents = session.children.filter((c) => c.state === "working").length;
       if (first && tick % 12 === 0) {
         const next = cycle[(tick / 12 - 1) % cycle.length]!;
         setState(first, next.state, next.activity);

@@ -1,0 +1,491 @@
+/* the map: a sector chart of the same roster. clusters flow and wrap;
+   inside each, positions come from map-layout.ts and links are hairlines.
+   nodes carry the meaning, with the board's glyphs, labels and colors. */
+
+.map {
+  position: relative;
+  display: grid;
+  gap: var(--space-5);
+  transition: opacity 400ms var(--ease-out), filter 400ms var(--ease-out);
+}
+
+.map-clusters,
+.cluster-sessions,
+.map-children {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-clusters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.cluster {
+  position: relative;
+  flex: none;
+  max-inline-size: 100%;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: color-mix(in oklch, var(--rail) 70%, transparent);
+}
+
+/* hub: the project, top left */
+
+.cluster-head {
+  position: absolute;
+  inset-block-start: 14px;
+  inset-inline: 14px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  block-size: 24px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cluster-hub {
+  flex: none;
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 1.5px;
+  background: var(--ink-2);
+}
+
+.cluster-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cluster-meta {
+  flex: none;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+/* links and lanes: quiet, behind everything */
+
+.cluster-edges {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.cluster-links,
+.cluster-child-links {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-linecap: round;
+  transition: d 350ms var(--ease-out);
+}
+
+.cluster-links {
+  stroke-width: 1.25;
+  opacity: 0.5;
+}
+
+.cluster-child-links {
+  stroke-width: 1;
+  opacity: 0.4;
+}
+
+.cluster-lane {
+  fill: none;
+  stroke: var(--edge);
+  stroke-dasharray: 3 3;
+}
+
+.cluster-lane-label {
+  fill: var(--ink-3);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+/* placed nodes: positions animate only when the layout really changed */
+
+.map-session,
+.map-child,
+.map-more {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  transition: transform 350ms var(--ease-out);
+  animation: map-enter 300ms var(--ease-out);
+}
+
+@keyframes map-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+/* session node: a pocket strip, state head on the left */
+
+.map-node {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr);
+  background: var(--strip);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-strip);
+  box-shadow: 0 1px 2px oklch(0 0 0 / 0.18);
+  cursor: copy;
+  transition: background-color 160ms var(--ease-out), border-color 300ms var(--ease-out), box-shadow 300ms var(--ease-out);
+}
+
+.map-node:hover {
+  background: var(--strip-hover);
+}
+
+.map-node:focus-visible {
+  outline-offset: 3px;
+}
+
+.map-node-head {
+  display: grid;
+  place-items: center;
+  border-inline-end: 1px solid var(--edge);
+  border-start-start-radius: calc(var(--radius-strip) - 1px);
+  border-end-start-radius: calc(var(--radius-strip) - 1px);
+  transition: background-color 300ms var(--ease-out);
+}
+
+.map-node-head .glyph {
+  inline-size: 1.3rem;
+  block-size: 1.3rem;
+}
+
+.map-node-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.05rem;
+  min-inline-size: 0;
+  padding: 0.3rem 0.6rem;
+}
+
+.map-node-title,
+.map-node-crew {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-node-title {
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.map-node-state {
+  display: flex;
+  gap: 0.35rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.map-node-state-label {
+  font-weight: 700;
+}
+
+.map-node-age {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.map-node-crew-line {
+  display: flex;
+  gap: 0.4rem;
+  min-inline-size: 0;
+  font-size: 0.75rem;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.map-node-crew {
+  min-inline-size: 0;
+}
+
+.map-node-subs {
+  flex: none;
+  margin-inline-start: auto;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.map-node[data-bay="needs_you"] {
+  border-color: var(--needs);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--needs) 28%, transparent);
+}
+
+.map-node[data-bay="needs_you"] .map-node-head {
+  background: var(--needs);
+  color: var(--needs-ink);
+  border-inline-end-color: var(--needs);
+}
+
+.map-node[data-bay="needs_you"] .glyph-fill { fill: var(--needs-ink); }
+.map-node[data-bay="needs_you"] .glyph-cut { stroke: var(--needs); }
+.map-node[data-bay="needs_you"] .map-node-state-label { color: var(--needs-text); }
+
+.map-node[data-bay="your_move"] .map-node-head {
+  background: var(--move-tint);
+  color: var(--move);
+}
+
+.map-node[data-bay="your_move"] .glyph-cut { stroke: var(--move-tint); }
+.map-node[data-bay="your_move"] .map-node-state-label { color: var(--move-ink); }
+
+.map-node[data-bay="working"] .map-node-head { color: var(--work); }
+
+.map-node[data-bay="working"] .glyph-core,
+.map-child[data-state="working"] .glyph-core {
+  transform-origin: 12px 12px;
+  animation: breathe 2.8s ease-in-out infinite;
+}
+
+.map-node[data-bay="standing_by"] {
+  background: transparent;
+  box-shadow: none;
+}
+
+.map-node[data-bay="standing_by"] .map-node-head { color: var(--rest); }
+
+.map-node[data-bay="standing_by"] .map-node-title,
+.map-node[data-bay="standing_by"] .map-node-state-label {
+  color: var(--ink-3);
+  font-weight: 550;
+}
+
+/* children: satellites. live ones lit, finished ones receded */
+
+.map-child,
+.map-more {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.55rem 0 0.4rem;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--strip);
+  font-size: 0.75rem;
+  color: var(--ink-2);
+  cursor: default;
+}
+
+.map-child-glyph {
+  flex: none;
+  inline-size: 0.85rem;
+  block-size: 0.85rem;
+}
+
+.map-child-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-child[data-state="working"] .map-child-glyph { color: var(--work); }
+
+/* a child waiting on you is as loud as a session: solid amber */
+.map-child[data-state="needs_you"] {
+  border-color: var(--needs);
+  background: var(--needs);
+  color: var(--needs-ink);
+  font-weight: 650;
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--needs) 28%, transparent);
+}
+
+.map-child[data-state="needs_you"] .map-child-glyph { color: var(--needs-ink); }
+.map-child[data-state="needs_you"] .glyph-cut { stroke: var(--needs); }
+
+.map-child[data-state="idle"] {
+  background: transparent;
+  border-style: dashed;
+  color: var(--ink-3);
+}
+
+.map-child[data-state="idle"] .map-child-glyph { color: var(--rest); opacity: 0.8; }
+.map-child[data-state="idle"] .glyph-cut { stroke: var(--ground); }
+
+.map-more {
+  justify-content: center;
+  background: transparent;
+  border-style: dashed;
+  font-family: var(--font-mono);
+  color: var(--ink-3);
+}
+
+/* the detail card */
+
+.map-detail {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 3;
+  display: grid;
+  gap: 0.15rem;
+  inline-size: max-content;
+  max-inline-size: min(24rem, 100%);
+  padding: 0.6rem 0.75rem;
+  background: var(--rail);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-strip);
+  box-shadow: 0 6px 20px oklch(0 0 0 / 0.3);
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+  pointer-events: none;
+}
+
+.map-detail-title {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.map-detail-row,
+.map-detail-title,
+.map-detail-activity {
+  overflow-wrap: anywhere;
+}
+
+.map-detail-state {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.map-detail-state.is-needs_you,
+.map-detail-state.is-child-needs_you { color: var(--needs-text); }
+.map-detail-state.is-your_move { color: var(--move-ink); }
+.map-detail-state.is-working,
+.map-detail-state.is-child-working { color: var(--work); }
+
+.map-detail-activity {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.map-detail-path {
+  margin-block-start: 0.2rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+.map-detail-flash {
+  justify-self: start;
+  margin-block-start: 0.25rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--ground);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* empty map: a ghost diagram */
+
+.empty-map {
+  inline-size: min(100%, 15rem);
+  margin-block-end: var(--space-3);
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+/* one column of clusters on a phone: give them one shared edge */
+@media (max-width: 40rem) {
+  .cluster {
+    min-inline-size: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-session,
+  .map-child,
+  .map-more,
+  .map-node,
+  .map-node-head,
+  .cluster-links,
+  .cluster-child-links,
+  .map {
+    transition: none;
+    animation: none;
+  }
+
+  .map-node[data-bay="working"] .glyph-core,
+  .map-child[data-state="working"] .glyph-core {
+    animation: none;
+  }
+}
+
+/* needs-you callout: the top line of the map whenever anyone is waiting */
+
+.map-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--needs);
+  border-inline-start-width: 4px;
+  border-radius: var(--radius-strip);
+  background: color-mix(in oklch, var(--needs) 10%, transparent);
+}
+
+.map-callout-glyph {
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+  color: var(--needs);
+}
+
+.map-callout-glyph .glyph-cut {
+  stroke: var(--needs-ink);
+}
+
+.map-callout-label {
+  font-size: 0.875rem;
+  font-weight: 750;
+  color: var(--needs-text);
+}
+
+.map-callout-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-inline-size: 0;
+}
+
+.map-callout-item {
+  max-inline-size: 100%;
+  overflow: hidden;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid color-mix(in oklch, var(--needs) 55%, transparent);
+  border-radius: 2px;
+  background: transparent;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.map-callout-item:hover {
+  background: color-mix(in oklch, var(--needs) 18%, transparent);
+}

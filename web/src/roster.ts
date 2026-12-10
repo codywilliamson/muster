@@ -10,6 +10,15 @@ export type AgentKind = KnownAgent | (string & {});
 
 export type SessionState = "working" | "needs_you" | "idle";
 
+/** a subagent or child thread of a session */
+export interface Child {
+  id: string;
+  title: string;
+  state: SessionState;
+  activity: string | null;
+  started_at: string | null;
+}
+
 export interface Session {
   id: string;
   agent: AgentKind;
@@ -30,6 +39,8 @@ export interface Session {
   entrypoint: string | null;
   /** events per minute for the last 30 minutes, oldest first */
   pulse: number[];
+  /** subagents / child threads; an older server omits it, parsed as empty */
+  children: Child[];
 }
 
 export interface Roster {
@@ -48,7 +59,28 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function isSession(value: unknown): value is Session {
+const isNullableString = (value: unknown): value is string | null => value === null || typeof value === "string";
+
+function isChild(value: unknown): value is Child {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.id === "string" &&
+    typeof value.title === "string" &&
+    typeof value.state === "string" &&
+    STATES.includes(value.state) &&
+    isNullableString(value.activity ?? null) &&
+    isNullableString(value.started_at ?? null)
+  );
+}
+
+function readChildren(value: unknown): Child[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(isChild).map((c) => ({ ...c, activity: c.activity ?? null, started_at: c.started_at ?? null }));
+}
+
+type WireSession = Omit<Session, "children"> & { children?: unknown };
+
+function isSession(value: unknown): value is WireSession {
   if (!isRecord(value)) return false;
   return (
     typeof value.id === "string" &&
@@ -73,5 +105,6 @@ export function parseRoster(text: string): Roster | null {
   }
   if (!isRecord(raw) || !Array.isArray(raw.sessions)) return null;
   const generatedAt = typeof raw.generated_at === "string" ? raw.generated_at : new Date().toISOString();
-  return { generated_at: generatedAt, sessions: raw.sessions.filter(isSession) };
+  const sessions = raw.sessions.filter(isSession).map((s) => ({ ...s, children: readChildren(s.children) }));
+  return { generated_at: generatedAt, sessions };
 }

@@ -42,6 +42,14 @@
   --work-tint: oklch(0.29 0.03 240);
   --rest: oklch(0.62 0.012 255);
   --warn: oklch(0.78 0.14 50);
+
+  /* fleet band: one hue per agent, kept off the four state hues, stack order
+     validated for colorblind separation against the ground (dataviz check) */
+  --agent-claude: #00a888;
+  --agent-codex: #9887ef;
+  --agent-antigravity: #e24d8b;
+  --agent-opencode: #8c9f22;
+  --agent-other: oklch(0.6 0.012 255);
 }
 
 @media (prefers-color-scheme: light) {
@@ -67,5 +75,11 @@
     --work-tint: oklch(0.94 0.025 245);
     --rest: oklch(0.55 0.012 255);
     --warn: oklch(0.55 0.16 45);
+
+    --agent-claude: #008f74;
+    --agent-codex: #6a4ce2;
+    --agent-antigravity: #d63f7f;
+    --agent-opencode: #76851a;
+    --agent-other: oklch(0.58 0.012 255);
   }
 }
