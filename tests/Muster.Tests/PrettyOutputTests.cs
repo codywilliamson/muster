@@ -1,0 +1,79 @@
+using Muster.Features.List;
+using Muster.Sessions;
+
+namespace Muster.Tests;
+
+// pretty ls rendered into a fixed-width buffer
+public class PrettyOutputTests
+{
+    static readonly Roster Sample = new(Sessions.T0,
+    [
+        Sessions.Make("n", SessionState.NeedsYou, stateMinutesAgo: 2, project: "relay") with { Branch = "fix/relay", Activity = "Bash: git push" },
+        Sessions.Make("w", SessionState.Working, stateMinutesAgo: 0, agent: AgentKind.Codex, project: "ranker") with { Branch = "perf/bench", Activity = "Edit: Ranker.cs" },
+        Sessions.Make("i", SessionState.Idle, stateMinutesAgo: 180, project: "infra") with { Branch = null, Activity = null, Title = "tidy dns records" },
+    ]);
+
+    static void Write(Roster roster) => new ListPrettyWriter(new FixedClock(Sessions.T0)).Write(roster, TimeSpan.Zero);
+
+    [Test, NotInParallel(InProcess.CONSOLE)]
+    public async Task Ls_at_80_columns()
+    {
+        using var terminal = FakeTerminal.Open(80);
+
+        Write(Sample);
+
+        await Assert.That(string.Join('\n', terminal.Out.Split('\n').Select(l => l.TrimEnd()))).IsEqualTo("""
+            state        project  branch      agent    age  activity
+            ● needs you  relay    fix/relay   claude    2m  Bash: git push
+            ● working    ranker   perf/bench  codex     0s  Edit: Ranker.cs
+            ○ idle       infra    -           claude    3h  tidy dns records
+
+            """.Lf());
+    }
+
+    [Test, NotInParallel(InProcess.CONSOLE)]
+    public async Task Ls_widens_the_agent_column_for_long_names()
+    {
+        using var terminal = FakeTerminal.Open(80);
+        var roster = Sample with { Sessions = [.. Sample.Sessions, Sessions.Make("a", SessionState.Idle, 300, AgentKind.Antigravity, "site") with { Branch = null, Activity = null, Title = "t" }] };
+
+        Write(roster);
+
+        var lines = terminal.Out.Split('\n');
+        await Assert.That(lines[0]).Contains("agent         age");
+        await Assert.That(lines[4]).Contains("antigravity    5h");
+    }
+
+    [Test, NotInParallel(InProcess.CONSOLE)]
+    public async Task Ls_cuts_long_activity_instead_of_wrapping()
+    {
+        using var terminal = FakeTerminal.Open(60);
+        var roster = Sample with { Sessions = [Sample.Sessions[0] with { Activity = "Bash: " + new string('x', 200) }] };
+
+        Write(roster);
+
+        await Assert.That(terminal.Out.Split('\n').Max(l => l.Length)).IsLessThan(60);
+        await Assert.That(terminal.Out).Contains("…");
+    }
+
+    [Test, NotInParallel(InProcess.CONSOLE)]
+    public async Task Ls_colors_the_state_glyph()
+    {
+        using var terminal = FakeTerminal.Open(80);
+
+        Write(Sample);
+
+        await Assert.That(terminal.RawOut).Contains("\u001b[");
+        await Assert.That(terminal.RawOut).Contains("33");
+    }
+
+    [Test, NotInParallel(InProcess.CONSOLE)]
+    public async Task Ls_on_an_empty_machine_says_so_in_one_line()
+    {
+        using var terminal = FakeTerminal.Open(80);
+
+        Write(new Roster(Sessions.T0, []));
+
+        await Assert.That(terminal.Out.Lf()).IsEqualTo("no live agent sessions right now\n");
+    }
+}

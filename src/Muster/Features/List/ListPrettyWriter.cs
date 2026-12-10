@@ -1,0 +1,68 @@
+using Muster.Sessions;
+using Muster.Shared.Output;
+using XenoAtom.Terminal;
+
+namespace Muster.Features.List;
+
+// a compact aligned table, needs-you rows first. idle rows show the title dimmed where activity would be
+sealed class ListPrettyWriter(TimeProvider clock) : IResultWriter<Roster>
+{
+    const int STATE_WIDTH = 11;
+    const int PROJECT_MAX = 24;
+    const int BRANCH_MAX = 28;
+    const int AGE_WIDTH = 4;
+    const string GAP = "  ";
+    const string NO_BRANCH = "-";
+    const string PROJECT = "project";
+    const string BRANCH = "branch";
+    const string AGENT = "agent";
+
+    public void Write(Roster result, TimeSpan elapsed)
+    {
+        if (result.Sessions.Count == 0)
+        {
+            Terminal.WriteMarkupLine("[dim]no live agent sessions right now[/]");
+            return;
+        }
+
+        var now = clock.GetUtcNow();
+        // a column is as wide as its longest value or its header, whichever is longer
+        var project = Math.Min(PROJECT_MAX, Math.Max(PROJECT.Length, result.Sessions.Max(s => s.Project.Length)));
+        var branch = Math.Min(BRANCH_MAX, Math.Max(BRANCH.Length, result.Sessions.Max(s => (s.Branch ?? NO_BRANCH).Length)));
+        var agent = Math.Max(AGENT.Length, result.Sessions.Max(s => StateNames.Wire(s.Agent).Length));
+        var used = STATE_WIDTH + project + branch + agent + AGE_WIDTH + GAP.Length * 5;
+        var activity = Terminal.Size.Columns - used - 1;
+
+        Line($"[dim]{Cells("state", STATE_WIDTH, PROJECT, project, BRANCH, branch, AGENT, agent, "age")}{GAP}activity[/]");
+        foreach (var s in result.Sessions)
+        {
+            var cells = Cells(StateNames.Human(s.State), STATE_WIDTH - 2, Fit(s.Project, project), project, Fit(s.Branch ?? NO_BRANCH, branch), branch,
+                StateNames.Wire(s.Agent), agent, Durations.Short(now - s.StateSince));
+            Line($"{Glyph(s.State)} {cells}{GAP}{Activity(s, activity)}");
+        }
+    }
+
+    static string Cells(string state, int stateWidth, string project, int projectWidth, string branch, int branchWidth, string agent, int agentWidth, string age) =>
+        MarkupText.Escape($"{state.PadRight(stateWidth)}{GAP}{project.PadRight(projectWidth)}{GAP}{branch.PadRight(branchWidth)}{GAP}{agent.PadRight(agentWidth)}{GAP}{age,AGE_WIDTH}");
+
+    static string Glyph(SessionState state) => state switch
+    {
+        SessionState.NeedsYou => "[bold yellow]●[/]",
+        SessionState.Working => "[green]●[/]",
+        _ => "[dim]○[/]",
+    };
+
+    static string Activity(SessionSnapshot s, int width)
+    {
+        if (s.Activity is { Length: > 0 } activity)
+        {
+            return MarkupText.Escape(TextFit.KeepStart(activity, width));
+        }
+        return $"[dim]{MarkupText.Escape(TextFit.KeepStart(s.Title, width))}[/]";
+    }
+
+    // the string overload, so holes are markup we already escaped rather than auto-escaped text
+    static void Line(string markup) => Terminal.WriteMarkupLine(markup);
+
+    static string Fit(string text, int width) => TextFit.KeepStart(text, width);
+}
