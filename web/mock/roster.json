@@ -106,6 +106,28 @@
           "activity": null,
           "started_at": "2026-12-09T14:41:00Z"
         }
+      ],
+      "trail": [
+        {
+          "at": "2026-12-09T15:00:55Z",
+          "text": "Read: docs/specs/cli.md"
+        },
+        {
+          "at": "2026-12-09T15:01:42Z",
+          "text": "Edit: src/Muster/Sessions/SessionRoster.cs"
+        },
+        {
+          "at": "2026-12-09T15:02:29Z",
+          "text": "Bash: dotnet build.cs build"
+        },
+        {
+          "at": "2026-12-09T15:03:16Z",
+          "text": "Edit: tests/Muster.Tests/SessionRosterTests.cs"
+        },
+        {
+          "at": "2026-12-09T15:04:03Z",
+          "text": "Bash: dotnet build.cs test"
+        }
       ]
     },
     {
@@ -159,7 +181,21 @@
         2,
         0
       ],
-      "children": []
+      "children": [],
+      "trail": [
+        {
+          "at": "2026-12-09T15:01:06Z",
+          "text": "Grep: retry"
+        },
+        {
+          "at": "2026-12-09T15:01:53Z",
+          "text": "Read: README.md"
+        },
+        {
+          "at": "2026-12-09T15:02:40Z",
+          "text": "Bash: git push origin fix/relay-reconnect"
+        }
+      ]
     },
     {
       "id": "0b1c2d3e-0000-4000-8000-000000000003",
@@ -212,7 +248,17 @@
         0,
         0
       ],
-      "children": []
+      "children": [],
+      "trail": [
+        {
+          "at": "2026-12-09T14:57:23Z",
+          "text": "Read: README.md"
+        },
+        {
+          "at": "2026-12-09T14:58:10Z",
+          "text": "Bash: git status"
+        }
+      ]
     },
     {
       "id": "0b1c2d3e-0000-4000-8000-000000000004",
@@ -265,7 +311,17 @@
         0,
         0
       ],
-      "children": []
+      "children": [],
+      "trail": [
+        {
+          "at": "2026-12-09T11:29:13Z",
+          "text": "Read: README.md"
+        },
+        {
+          "at": "2026-12-09T11:30:00Z",
+          "text": "Bash: git status"
+        }
+      ]
     },
     {
       "id": "ag-7c1e9a40-0000-4000-8000-000000000005",
@@ -326,7 +382,8 @@
           "activity": null,
           "started_at": null
         }
-      ]
+      ],
+      "trail": []
     },
     {
       "id": "oc-ses_3f2a9b",
@@ -379,7 +436,17 @@
         1,
         0
       ],
-      "children": []
+      "children": [],
+      "trail": [
+        {
+          "at": "2026-12-09T15:01:03Z",
+          "text": "Read: README.md"
+        },
+        {
+          "at": "2026-12-09T15:01:50Z",
+          "text": "Bash: git status"
+        }
+      ]
     },
     {
       "id": "cursor-4c1d7e",
@@ -432,7 +499,21 @@
         2,
         1
       ],
-      "children": []
+      "children": [],
+      "trail": [
+        {
+          "at": "2026-12-09T15:01:46Z",
+          "text": "Grep: retry"
+        },
+        {
+          "at": "2026-12-09T15:02:33Z",
+          "text": "Read: README.md"
+        },
+        {
+          "at": "2026-12-09T15:03:20Z",
+          "text": "Edit: src/sync/retry.ts"
+        }
+      ]
     },
     {
       "id": "grok-9a2b5f",
@@ -485,7 +566,17 @@
         1,
         2
       ],
-      "children": []
+      "children": [],
+      "trail": [
+        {
+          "at": "2026-12-09T14:57:53Z",
+          "text": "Read: README.md"
+        },
+        {
+          "at": "2026-12-09T14:58:40Z",
+          "text": "Bash: git status"
+        }
+      ]
     }
   ]
 }
