@@ -11,27 +11,33 @@ static class CursorTrail
 
     public sealed record Read(string? Activity, IReadOnlyList<TrailStep> Steps);
 
-    // bubbles are the stored values oldest first, null where a key was missing. a bubble with no time of its own
-    // can't be placed, except the newest: that one was written at the composer's last update
+    // bubbles are the stored values oldest first, null where a key was missing. most real bubbles carry no time, so one
+    // without takes the time of the next bubble that has one: it happened no later than that. the newest was written
+    // at the composer's last update
     public static Read From(IReadOnlyList<string?> bubbles, long updatedMs)
     {
-        var trail = new ActivityTrail();
+        var steps = new TrailStep[bubbles.Count];
         string? activity = null;
-        for (var i = 0; i < bubbles.Count; i++)
+        var next = DateTimeOffset.FromUnixTimeMilliseconds(updatedMs);
+        for (var i = bubbles.Count - 1; i >= 0; i--)
         {
             using var document = CursorJson.Parse(bubbles[i]);
             var text = document is null ? null : CursorActivityText.FromBubble(document.RootElement);
-            var newest = i == bubbles.Count - 1;
-            if (newest)
+            if (i == bubbles.Count - 1)
             {
                 activity = text;
             }
 
-            var at = document is null ? null : WrittenAt(document.RootElement);
-            if ((at ?? (newest ? DateTimeOffset.FromUnixTimeMilliseconds(updatedMs) : null)) is { } stamp)
-            {
-                trail.Add(stamp, text);
-            }
+            // a time later than the bubble after it would put the trail out of order
+            var own = document is null ? null : WrittenAt(document.RootElement);
+            next = own is { } at && at <= next ? at : next;
+            steps[i] = new TrailStep(next, text ?? "");
+        }
+
+        var trail = new ActivityTrail();
+        foreach (var step in steps)
+        {
+            trail.Add(step.At, step.Text);
         }
 
         return new Read(activity, trail.Steps);
@@ -39,7 +45,13 @@ static class CursorTrail
 
     // real stores were seen with no createdAt at all, and timingInfo.clientStartTime (unix ms, a float) on some bubbles
     static DateTimeOffset? WrittenAt(JsonElement bubble) =>
-        CreatedAt(CursorJson.String(bubble, "createdAt")) ?? StartedAt(CursorJson.Path(bubble, "timingInfo", "clientStartTime"));
+        CursorJson.Path(bubble, "createdAt") switch
+        {
+            // cursor's headers store createdAt as unix ms, so a bubble may too
+            { ValueKind: JsonValueKind.Number } ms => StartedAt(ms),
+            { ValueKind: JsonValueKind.String } iso => CreatedAt(iso.GetString()),
+            _ => null,
+        } ?? StartedAt(CursorJson.Path(bubble, "timingInfo", "clientStartTime"));
 
     static DateTimeOffset? StartedAt(JsonElement? unixMs) =>
         unixMs is { ValueKind: JsonValueKind.Number } value && value.TryGetDouble(out var ms) && ms is > 0 and < MAX_UNIX_MS

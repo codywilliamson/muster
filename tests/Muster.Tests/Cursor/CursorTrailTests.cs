@@ -49,12 +49,12 @@ public class CursorTrailTests
     }
 
     [Test]
-    public async Task Bubbles_without_a_time_leave_only_the_newest_at_the_last_write()
+    public async Task Bubbles_without_a_time_stay_in_the_trail_at_the_last_write()
     {
         var session = ScanOne(new FakeComposer("c1", Ago(5)) { Status = "generating", Bubbles = Calls(1, 4, timed: false) });
 
         await Assert.That(session.Trail).IsEquivalentTo(
-            [new TrailStep(Ago(5), "run_terminal_cmd: step 4")], CollectionOrdering.Matching);
+            Enumerable.Range(1, 4).Select(call => new TrailStep(Ago(5), $"run_terminal_cmd: step {call}")), CollectionOrdering.Matching);
     }
 
     [Test]
@@ -85,7 +85,34 @@ public class CursorTrailTests
         var read = CursorTrail.From(bubbles, Ago(5).ToUnixTimeMilliseconds());
 
         await Assert.That(read.Steps).IsEquivalentTo(
-            [new TrailStep(DateTimeOffset.FromUnixTimeMilliseconds(started), "reading the parser"), new TrailStep(Ago(5), "done")],
+            [
+                new TrailStep(DateTimeOffset.FromUnixTimeMilliseconds(started), "reading the parser"),
+                new TrailStep(Ago(5), "no time on this one"),
+                new TrailStep(Ago(5), "done"),
+            ],
+            CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task A_numeric_created_at_is_read_as_unix_ms_and_a_time_after_the_next_step_is_ignored()
+    {
+        var created = At(2).ToUnixTimeMilliseconds();
+        var late = Ago(1).ToUnixTimeMilliseconds();
+        string?[] bubbles =
+        [
+            """{"text":"first","createdAt":""" + created + "}",
+            """{"text":"clock ran ahead","createdAt":""" + late + "}",
+            """{"text":"done"}""",
+        ];
+
+        var read = CursorTrail.From(bubbles, Ago(5).ToUnixTimeMilliseconds());
+
+        await Assert.That(read.Steps).IsEquivalentTo(
+            [
+                new TrailStep(DateTimeOffset.FromUnixTimeMilliseconds(created), "first"),
+                new TrailStep(Ago(5), "clock ran ahead"),
+                new TrailStep(Ago(5), "done"),
+            ],
             CollectionOrdering.Matching);
     }
 }
