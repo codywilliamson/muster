@@ -2,7 +2,12 @@
 // fed by a simulated fleet. scenario switches for screenshots and testing:
 //   GET /__mock/scenario?name=live|empty|down
 //   GET /__mock/source?agent=cursor&status=ok|failing|absent
-// flags: --port <n>, --scenario <name>, --still (no simulated changes), --plain (no extra sessions)
+// hooks for measuring and filming motion (dev server only):
+//   GET /__mock/freeze?on=1|0     stop or resume the simulated changes
+//   GET /__mock/shuffle           every session changes state and order at once
+//   GET /__mock/state?id=<id>&state=working|needs_you|idle
+//   GET /__mock/spawn             one more session; GET /__mock/drop?id=<id> removes one
+// flags: --port <n>, --scenario <name>, --still (no simulated changes), --plain (no extra sessions), --crowd <n> (pad to n sessions)
 import { createServer, type ServerResponse } from "node:http";
 import { readFile } from "node:fs/promises";
 import { dirname, extname, join, normalize } from "node:path";
@@ -25,7 +30,10 @@ const HEARTBEAT_MS = 15_000;
 const SCENARIOS: readonly Scenario[] = ["live", "empty", "down"];
 
 const world = createMockWorld(join(root, "mock", "roster.json"), !process.argv.includes("--plain"));
-const still = process.argv.includes("--still");
+let frozen = process.argv.includes("--still");
+const crowd = Number(flag("crowd") ?? 0);
+if (crowd > 0) world.crowd(crowd);
+const SESSION_STATES = ["working", "needs_you", "idle"] as const;
 let scenario: Scenario = SCENARIOS.find((s) => s === flag("scenario")) ?? "live";
 const SOURCE_STATUSES = ["ok", "failing", "absent"] as const;
 const streams = new Set<ServerResponse>();
@@ -57,6 +65,30 @@ function dropStreams(): void {
   streams.clear();
 }
 
+/** the motion hooks: true when the world changed and should be sent out, null when the path isn't one */
+function mockHook(url: URL): boolean | null {
+  const id = url.searchParams.get("id") ?? "";
+  switch (url.pathname) {
+    case "/__mock/freeze":
+      frozen = url.searchParams.get("on") !== "0";
+      return false;
+    case "/__mock/shuffle":
+      world.shuffle();
+      return true;
+    case "/__mock/state": {
+      const state = SESSION_STATES.find((s) => s === url.searchParams.get("state"));
+      return state !== undefined && world.setSessionState(id, state);
+    }
+    case "/__mock/spawn":
+      world.spawn();
+      return true;
+    case "/__mock/drop":
+      return world.drop(id);
+    default:
+      return null;
+  }
+}
+
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", `http://localhost:${PORT}`);
 
@@ -68,6 +100,13 @@ const server = createServer(async (req, res) => {
       else broadcast();
     }
     res.writeHead(200, { "content-type": "text/plain" }).end(scenario);
+    return;
+  }
+
+  const hooked = url.pathname.startsWith("/__mock/") ? mockHook(url) : null;
+  if (hooked !== null) {
+    if (hooked && scenario !== "down") broadcast();
+    res.writeHead(200, { "content-type": "text/plain" }).end(hooked ? "changed" : "unchanged");
     return;
   }
 
@@ -118,15 +157,13 @@ const server = createServer(async (req, res) => {
   }
 });
 
-if (!still) {
-  setInterval(() => {
-    if (world.step() && scenario !== "down") broadcast();
-  }, STEP_MS);
-}
+setInterval(() => {
+  if (!frozen && world.step() && scenario !== "down") broadcast();
+}, STEP_MS);
 setInterval(() => {
   for (const stream of streams) stream.write(": heartbeat\n\n");
 }, HEARTBEAT_MS);
 
 server.listen(PORT, "127.0.0.1", () => {
-  console.log(`muster dev: http://localhost:${PORT}/  (scenario: ${scenario}${still ? ", still" : ""})`);
+  console.log(`muster dev: http://localhost:${PORT}/  (scenario: ${scenario}${frozen ? ", still" : ""})`);
 });
