@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/codywilliamson/muster/compare/v1.3.0...v1.4.0) (2026-12-11)
+
+
+### Features
+
+* motion that says what changed, and a command palette ([#11](https://github.com/codywilliamson/muster/issues/11)) ([ee80cad](https://github.com/codywilliamson/muster/commit/ee80cad130767377c03df684a45dccb5811402e8))
+
 ## [1.3.0](https://github.com/codywilliamson/muster/compare/v1.2.0...v1.3.0) (2026-12-11)
 
 
