@@ -172,6 +172,37 @@ public class SessionRosterTests
     static ChildSession Child(string id, SessionState state) => new(id, $"child {id}", state, null, Sessions.T0);
 
     [Test]
+    public async Task A_trail_change_alone_counts_as_a_change()
+    {
+        var (roster, claude, _) = Create();
+        claude.Sessions.Add(Sessions.Make("c1") with { Trail = [Step("Read: a.cs", 2)] });
+        roster.Poll();
+
+        claude.Sessions[0] = claude.Sessions[0] with { Trail = [Step("Read: a.cs", 2), Step("Bash: dotnet test", 1)] };
+        var grew = roster.Poll();
+        claude.Sessions[0] = claude.Sessions[0] with { Trail = [Step("Read: a.cs", 2), Step("Bash: dotnet test", 0)] };
+        var moved = roster.Poll();
+
+        await Assert.That(grew).IsTrue();
+        await Assert.That(moved).IsTrue();
+        await Assert.That(roster.Current.Sessions[0].Trail.Count).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task An_equal_trail_in_a_fresh_list_is_not_a_change()
+    {
+        var (roster, claude, _) = Create();
+        claude.Sessions.Add(Sessions.Make("c1") with { Trail = [Step("Read: a.cs", 2), Step("Bash: dotnet test", 1)] });
+        roster.Poll();
+
+        claude.Sessions[0] = claude.Sessions[0] with { Trail = [Step("Read: a.cs", 2), Step("Bash: dotnet test", 1)] };
+
+        await Assert.That(roster.Poll()).IsFalse();
+    }
+
+    static TrailStep Step(string text, int minutesAgo) => new(Sessions.T0.AddMinutes(-minutesAgo), text);
+
+    [Test]
     public async Task Generated_at_follows_every_poll_even_without_a_change()
     {
         var claude = new FakeSource(AgentKind.Claude);
