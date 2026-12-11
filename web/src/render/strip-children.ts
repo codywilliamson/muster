@@ -3,7 +3,7 @@ import { orderChildren } from "../child-list.ts";
 import type { Child } from "../roster.ts";
 import { el, setAttr, setText } from "./dom.ts";
 
-// the expandable list of a strip's children, one line each: glyph, title, activity
+// the list of a strip's children, one line each: glyph, title, activity
 
 export interface StripChildren {
   root: HTMLElement;
@@ -29,9 +29,8 @@ function createLine(): Line {
   return { root, glyph, state: null, label, title, activity };
 }
 
-export function createStripChildren(id: string): StripChildren {
+export function createStripChildren(): StripChildren {
   const root = el("ul", "strip-children");
-  root.id = id;
   root.setAttribute("role", "list");
   root.setAttribute("aria-label", "subagents");
   const lines = new Map<string, Line>();
