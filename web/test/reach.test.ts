@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { quickCopyTarget } from "../src/copy.ts";
 import { keyAction, stepKey } from "../src/keys.ts";
 import { CONTEXT_PRESSURE_RATIO, contextPressure } from "../src/labels.ts";
 import { notifyBlockedReason } from "../src/notify-support.ts";
@@ -330,5 +331,15 @@ describe("keyboard", () => {
     assert.equal(stepKey(order, "a", -1), "a");
     assert.equal(stepKey(order, "gone", 1), "a");
     assert.equal(stepKey([], null, 1), null);
+  });
+});
+
+describe("quick copy", () => {
+  it("prefers the resume command and falls back to the path", () => {
+    assert.deepEqual(quickCopyTarget({ resume_command: "codex resume abc", cwd: "/x" }), {
+      text: "codex resume abc",
+      done: "resume command copied",
+    });
+    assert.deepEqual(quickCopyTarget({ resume_command: null, cwd: "/x" }), { text: "/x", done: "path copied" });
   });
 });
