@@ -4,6 +4,7 @@ using System.Globalization;
 using Muster.Features.Doctor;
 using Muster.Features.List;
 using Muster.Features.Serve;
+using Muster.Features.Update;
 using Muster.Features.Wait;
 using Muster.Shared;
 using Muster.Shared.Json;
@@ -67,6 +68,7 @@ public sealed class MusterApp(CliEnvironment env, CancellationToken ct)
             List(),
             Wait(),
             Doctor(),
+            Update(),
             Skill(),
         };
         app.Add(Help(app));
@@ -126,6 +128,21 @@ public sealed class MusterApp(CliEnvironment env, CancellationToken ct)
         [],
         (run, token) => new DoctorCommand(run).RunAsync(new DoctorOptions(), token),
         json: true);
+
+    Command Update()
+    {
+        var check = false;
+        var yes = false;
+        var force = false;
+        return Define("update", "Replace this muster with the latest release (the only command that uses the network)",
+            [
+                new Opt("check", "Only report the current and latest version, download nothing", _ => check = true),
+                new Opt("yes", "Skip the confirmation question", _ => yes = true),
+                new Opt("force", "Update a dev build (version 0.0.0)", _ => force = true),
+            ],
+            (run, token) => new UpdateCommand(run).RunAsync(new UpdateOptions(check, yes, force), token),
+            json: true);
+    }
 
     Command Skill() => Define("skill", "Print the agent skill (SKILL.md) to stdout",
         [],

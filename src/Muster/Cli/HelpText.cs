@@ -12,6 +12,7 @@ static class HelpText
         "  muster ls                      the live sessions as a table",
         "  muster ls --json               the roster once, as json",
         "  muster wait --timeout 10m      block until a session needs you, then print it",
+        "  muster update                  replace this muster with the latest release",
         "  muster skill > ~/.claude/skills/muster/SKILL.md",
         "",
         EXIT_CODES,
@@ -40,6 +41,12 @@ static class HelpText
         ],
         ["doctor"] = ["muster doctor                  which agent dirs were found and what one scan sees",
             "muster doctor --json           one json line per check, then a done line"],
+        ["update"] =
+        [
+            "muster update --check          current and latest version, no download",
+            "muster update                  ask, then replace this install with the latest release",
+            "muster update --yes --json     no question, one json object with the result",
+        ],
         ["skill"] = ["muster skill > ~/.claude/skills/muster/SKILL.md"],
         ["help"] = ["muster help serve"],
     };
