@@ -33,8 +33,10 @@ static partial class FileSwap
         }
     }
 
-    public static void Apply(IReadOnlyList<SwapItem> items)
+    // deleteFile is a seam: tests fail it on demand, because only windows refuses to delete a running exe
+    public static void Apply(IReadOnlyList<SwapItem> items, Action<string>? deleteFile = null)
     {
+        deleteFile ??= File.Delete;
         var done = new List<(string Destination, string? Aside)>();
         var createdFolders = new List<string>();
         try
@@ -42,7 +44,7 @@ static partial class FileSwap
             foreach (var item in items)
             {
                 CreateFolders(Path.GetDirectoryName(item.Destination)!, createdFolders);
-                DeleteOldCopies(item.Destination);
+                DeleteOldCopies(item.Destination, deleteFile);
                 string? aside = null;
                 if (File.Exists(item.Destination))
                 {
@@ -89,7 +91,7 @@ static partial class FileSwap
         }
     }
 
-    static void DeleteOldCopies(string destination)
+    static void DeleteOldCopies(string destination, Action<string> deleteFile)
     {
         var directory = Path.GetDirectoryName(destination)!;
         var name = Path.GetFileName(destination);
@@ -98,7 +100,7 @@ static partial class FileSwap
             var rest = Path.GetFileName(path)[(name.Length + OLD.Length)..];
             if (rest.Length == 0 || NumberSuffix().IsMatch(rest))
             {
-                TryDelete(path);
+                TryDelete(path, deleteFile);
             }
         }
     }
@@ -160,11 +162,11 @@ static partial class FileSwap
         return failed;
     }
 
-    static void TryDelete(string path)
+    static void TryDelete(string path, Action<string>? deleteFile = null)
     {
         try
         {
-            File.Delete(path);
+            (deleteFile ?? File.Delete)(path);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

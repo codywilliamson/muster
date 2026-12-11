@@ -5,6 +5,17 @@ namespace Muster.Tests.Update;
 
 public class FileSwapTests
 {
+    // a running exe's .old copy can't be deleted on windows; unix would let it go, so every os fails the delete here
+    static void LockedOldCopy(string path)
+    {
+        if (path.EndsWith("muster.exe.old", StringComparison.Ordinal))
+        {
+            throw new IOException("in use");
+        }
+
+        File.Delete(path);
+    }
+
     static string Read(string dir, string name) => File.ReadAllText(Path.Combine(dir, name));
 
     [Test]
@@ -137,12 +148,10 @@ public class FileSwapTests
         using var install = TempDir.Create();
         using var stage = TempDir.Create();
         install.Write("muster.exe", "current");
-        var locked = install.Write("muster.exe.old", "still running");
+        install.Write("muster.exe.old", "still running");
         stage.Write("muster.exe", "new exe");
-        // a running process holds its image like this on windows: it can be renamed but not deleted
-        using var hold = new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.Read);
 
-        FileSwap.Apply([new SwapItem(Path.Combine(stage.Path, "muster.exe"), Path.Combine(install.Path, "muster.exe"))]);
+        FileSwap.Apply([new SwapItem(Path.Combine(stage.Path, "muster.exe"), Path.Combine(install.Path, "muster.exe"))], LockedOldCopy);
 
         await Assert.That(Read(install.Path, "muster.exe")).IsEqualTo("new exe");
         var aside = Directory.GetFiles(install.Path, "muster.exe.old*").Select(f => File.Exists(f) ? File.ReadAllText(f) : "").Order().ToArray();
@@ -155,15 +164,14 @@ public class FileSwapTests
         using var install = TempDir.Create();
         using var stage = TempDir.Create();
         install.Write("muster.exe", "current");
-        var locked = install.Write("muster.exe.old", "still running");
+        install.Write("muster.exe.old", "still running");
         stage.Write("muster.exe", "new exe");
-        using var hold = new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.Read);
 
         await Assert.That(() => FileSwap.Apply(
         [
             new SwapItem(Path.Combine(stage.Path, "muster.exe"), Path.Combine(install.Path, "muster.exe")),
             new SwapItem(Path.Combine(stage.Path, "missing.dll"), Path.Combine(install.Path, "missing.dll")),
-        ])).Throws<MusterException>();
+        ], LockedOldCopy)).Throws<MusterException>();
 
         await Assert.That(Read(install.Path, "muster.exe")).IsEqualTo("current");
         await Assert.That(Directory.GetFiles(install.Path).Select(f => Path.GetFileName(f)!).Order().ToArray()).IsEquivalentTo(new[] { "muster.exe", "muster.exe.old" });
