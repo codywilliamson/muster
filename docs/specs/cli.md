@@ -46,7 +46,7 @@ Reference for every command, flag, route and output mode. Behavior described her
 | `MUSTER_OPENCODE_DIR` | opencode data directory. Falls back to `$XDG_DATA_HOME/opencode`, then `~/.local/share/opencode`. |
 | `MUSTER_CURSOR_DIR` | Cursor app data directory. Falls back to `Cursor` under the OS app data folder: `%APPDATA%` on Windows, `~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME` or `~/.config` on Linux. |
 | `MUSTER_GROK_DIR` | Grok Build directory. Falls back to `GROK_HOME`, then `~/.grok`. |
-| `MUSTER_RELEASES_URL` | For tests. The full url `update` fetches the latest-release json from, instead of `https://api.github.com/repos/codywilliamson/muster/releases/latest`. When set, plain http is also accepted for download urls, on loopback addresses only. |
+| `MUSTER_RELEASES_URL` | For tests. The full url `update` fetches the latest-release json from, instead of `https://api.github.com/repos/codywilliamson/muster/releases/latest`. When set, only plain http to loopback addresses is accepted, redirects included. |
 
 ## Output modes
 
@@ -139,9 +139,9 @@ Agent mode adds the footer `wait: needs_you claude relay, 4.2s` on a match.
 
 `muster update` asks GitHub for the latest release (`GET` with a `User-Agent: muster/<version>` header, no auth, nothing else about you or the machine), and compares its tag with the running version. If the tag is not newer it prints the result and exits 0. `--check` stops there too, when a newer release exists.
 
-Otherwise it picks the archive for the running runtime id (`muster-<version>-win-x64.zip`, `-linux-x64.tar.gz` or `-osx-arm64.tar.gz`; any other id is exit 1 with a hint to download by hand), downloads it and its `.sha256` next to it, and checks the hash. A missing, malformed or mismatching checksum is exit 1 and nothing is installed. Only https urls are followed, redirects included.
+Otherwise it picks the archive for the running runtime id (`muster-<version>-win-x64.zip`, `-linux-x64.tar.gz` or `-osx-arm64.tar.gz`; any other id is exit 1 with a hint to download by hand), downloads it and its `.sha256` next to it, and checks the hash. A missing, malformed or mismatching checksum is exit 1 and nothing is installed. Only https urls on GitHub's hosts are followed (`api.github.com`, `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`), redirects included, at most 5 by hand. Each fetch has a 5 minute limit and a size cap (archive 64 MB, 256 MB unpacked), and archive entries that are links, special files or outside the unpack folder are refused.
 
-It installs next to the running exe. The archive is unpacked into a hidden folder in that directory, then each file is swapped in: a leftover `<name>.old` is deleted, the existing file is renamed to `<name>.old`, the new one is moved in. A failure at any step renames everything back. Windows lets a running exe or a loaded `e_sqlite3.dll` be renamed but not overwritten, which is why it renames first. The `.old` files stay until the next update deletes them (muster's own leftovers at its start, every archive file's at its swap). A dev build, or a process that is not the `muster` executable, is not updated.
+It installs next to the running exe. The archive is unpacked into a hidden folder in that directory, then each file is swapped in: a leftover `<name>.old` is deleted, the existing file is renamed to `<name>.old`, the new one is moved in. A failure at any step renames everything back. Windows lets a running exe or a loaded `e_sqlite3.dll` be renamed but not overwritten, which is why it renames first. The `.old` files stay until the next update deletes them. When an old copy is locked because an earlier `serve` still runs it, the current file is renamed to `<name>.old.<n>` instead. A dev build, or a process that is not the `muster` executable, is not updated.
 
 On a terminal update asks before replacing. `--yes` skips the question. In agent mode or without a terminal, no `--yes` is exit 2 with the hint `try: muster update --yes`.
 
