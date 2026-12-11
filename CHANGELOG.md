@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.0](https://github.com/codywilliamson/muster/compare/v1.5.1...v1.6.0) (2026-12-11)
+
+
+### Features
+
+* muster update installs the latest release in place ([#18](https://github.com/codywilliamson/muster/issues/18)) ([2ee01ba](https://github.com/codywilliamson/muster/commit/2ee01ba58c1f097fed8adfbb60cb7bdae628bbdc))
+
 ## [1.5.1](https://github.com/codywilliamson/muster/compare/v1.5.0...v1.5.1) (2026-12-11)
 
 
