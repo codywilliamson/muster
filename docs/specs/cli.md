@@ -9,6 +9,7 @@ Reference for every command, flag, route and output mode. Behavior described her
 | `muster` | Same as `muster serve`. A first argument of `--port`, `--host`, `--allow-host` or `--open` also means serve. |
 | `muster serve` | Start the dashboard server, print its url, run until ctrl+c. |
 | `muster ls` | Scan once and print the live sessions. |
+| `muster wait` | Block until a session needs you or finishes its turn, print that session, exit 0. |
 | `muster doctor` | Report which agent directories exist and what one scan finds. |
 | `muster skill` | Print the agent skill (`skills/muster/SKILL.md`, embedded in the exe) to stdout. |
 | `muster help [command]` | Long help: examples first, then the command's flags. |
@@ -21,7 +22,10 @@ Reference for every command, flag, route and output mode. Behavior described her
 | `--host <ip>` | `serve` | Address to bind, default `127.0.0.1`. `localhost` means 127.0.0.1. A non-loopback address prints a warning on stderr that the dashboard has no auth and shows folder paths and agent command lines. A name that isn't an ip address is a usage error. |
 | `--allow-host <name>` | `serve` | A host name the server also answers to, on top of `localhost`, ip literals and the machine's own host name. Repeatable. For a name the machine doesn't know it has, like a tailnet or reverse proxy name. Anything that isn't a plain dns name (a port, a scheme, spaces) is a usage error. |
 | `--open` | `serve` | Open the url in the default browser after the server starts. A failure to launch is a warning, not an error. |
-| `--json` | `ls`, `doctor` | JSON on stdout. Errors go to stderr as JSON. |
+| `--for <what>` | `wait` | What to wait for: `needs-you` (the default), `done` or `any`. Anything else is a usage error. |
+| `--session <id-prefix>` | `wait` | Only sessions whose id starts with this, compared exactly. A prefix that matches nothing, or several sessions, is not an error. |
+| `--timeout <duration>` | `wait` | Give up after this long and exit 5. A whole number above zero and a unit: `30s`, `10m`, `2h`. Anything else is a usage error. Without it, wait runs until a match or ctrl+c. |
+| `--json` | `ls`, `wait`, `doctor` | JSON on stdout. Errors go to stderr as JSON. |
 | `--agent` | all | Force agent mode, even without an agent env var. |
 | `--plain` | all | Plain output even on a terminal. |
 | `--verbose` | all | More detail on stderr, and live widgets off. |
@@ -76,7 +80,55 @@ child <state> <age|-> <title> <activity|->
 
 `age` is the time since the child started, `-` when the agent doesn't record it. Title and activity follow the same quoting rule, so an empty title is `""`. `sessions <n>` counts sessions only.
 
+After its children, a session that has a `resume_command` gets one more line. The command is everything after the first space, never quoted:
+
+```
+resume claude --resume 0b1c2d3e-0000-4000-8000-000000000002
+```
+
+After the last session comes one line per source whose status is `failing`. `ok` and `absent` sources print nothing here: an agent that isn't installed is the normal case, `--json` lists every source and `doctor` names the missing directories.
+
+```
+source <status> <agent> <sessions>
+```
+
+`session` and `child` lines are unchanged by this. Read lines by their first word and skip the ones you don't know, so a new line kind never breaks a script.
+
+In pretty mode a session that needs you gets a dim `└ resume: <command>` line under its children when the whole command fits the width, and each failing source gets a line under the table: `! codex scans are failing, its rows are the last good ones`.
+
 Agent mode adds the footer `ls: 3 sessions, 1 need you, 12ms`.
+
+### wait
+
+`muster wait` scans the way `serve` does, in its own process, once a second, with no server needed. It exits 0 at the first match and prints the matched session. It is meant to exit within 3 seconds of the agent writing the change; the e2e suite holds it to that.
+
+| `--for` | matches |
+|---|---|
+| `needs-you` | A session whose state is `needs_you`. One that already needs you when wait starts matches at once, because the human still has to act. |
+| `done` | A session that wait has seen `working` and that is now `idle`. A turn that ended before wait started doesn't count. A `needs_you` in between doesn't break it: working, needs you, idle is still done. A session that disappears while working (its agent closed) is not done. |
+| `any` | Either of the two. |
+
+When several sessions match in the same scan, the first in roster order wins, so a `needs_you` session beats a `done` one.
+
+Plain mode prints `wait <reason>`, `reason` being `needs_you` or `done`, then the `session` line and the `resume` line exactly as `ls` prints them (no `child` lines):
+
+```
+wait needs_you
+session needs_you claude relay fix/relay-reconnect 4s "Bash: git push origin fix/relay-reconnect"
+resume claude --resume 0b1c2d3e-0000-4000-8000-000000000002
+```
+
+`--json` prints one object, `session` being a session object of the roster JSON below:
+
+```json
+{"reason":"needs_you","session":{"id":"…","agent":"claude","state":"needs_you","resume_command":"claude --resume …"}}
+```
+
+Pretty mode prints one row (glyph, state or `done`, project, branch, agent, age, activity or title) and the resume command on the next line.
+
+Nothing is printed while waiting. On a timeout stdout stays empty, the error is `muster: timed out after 10m00s waiting for needs-you` with the hint `try: muster ls`, and the exit code is 5. Ctrl+C exits 3.
+
+Agent mode adds the footer `wait: needs_you claude relay, 4.2s` on a match.
 
 ### serve
 
@@ -96,7 +148,7 @@ One step per agent directory, then a `sessions` step. A missing directory is ski
 `ls --json`, `GET /api/roster` and every `/api/events` event carry the same object. [web/mock/roster.json](../web/mock/roster.json) is the reference sample, and a unit test round-trips it.
 
 ```json
-{"generated_at":"2026-12-09T15:04:05Z","sessions":[{"id":"…","agent":"claude","title":"fix flaky relay reconnect test","cwd":"/home/dev/src/relay","project":"relay","branch":"fix/relay-reconnect","model":"claude-sonnet-5-5","state":"needs_you","state_since":"2026-12-09T15:02:40Z","started_at":"2026-12-09T13:05:00Z","last_activity_at":"2026-12-09T15:02:40Z","activity":"Bash: git push origin fix/relay-reconnect","context_tokens":158000,"context_window":200000,"subagents":0,"pid":61640,"entrypoint":"cli","pulse":[0,3,1],"children":[]}]}
+{"generated_at":"2026-12-09T15:04:05Z","sources":[{"agent":"claude","status":"ok","sessions":1},{"agent":"codex","status":"absent","sessions":0}],"sessions":[{"id":"…","agent":"claude","title":"fix flaky relay reconnect test","cwd":"/home/dev/src/relay","project":"relay","branch":"fix/relay-reconnect","model":"claude-sonnet-5-5","state":"needs_you","state_since":"2026-12-09T15:02:40Z","started_at":"2026-12-09T13:05:00Z","last_activity_at":"2026-12-09T15:02:40Z","activity":"Bash: git push origin fix/relay-reconnect","context_tokens":158000,"context_window":200000,"subagents":0,"pid":61640,"entrypoint":"cli","resume_command":"claude --resume …","pulse":[0,3,1],"children":[]}]}
 ```
 
 - Every field is always present; missing values are `null`.
@@ -108,6 +160,8 @@ One step per agent directory, then a `sessions` step. A missing directory is ski
 - `pulse` is transcript events per minute, 30 buckets, oldest first.
 - `children` is always an array: the subagents and child threads the session started, as `{"id","title","state","activity","started_at"}`. Nesting is one level; a grandchild is listed under the top session. Children that aren't idle come first, then the most recently written, cut to 24. `activity` is null unless the child is working; `started_at` is null when the agent doesn't record it (Antigravity never does).
 - `subagents` is how many children are working, counted before the cut, so it can exceed the working entries in `children`. A background Claude subagent can be working while its parent is idle.
+- `resume_command` is the shell command that reopens the session in its own CLI, or `null`: `claude --resume <id>`, `codex resume <id>`, `opencode --session <id>`, `grok --resume <id>`. Antigravity and Cursor have none, so theirs is always `null`. It is also `null` when the id is anything but 1 to 128 ASCII letters, digits, `-` and `_` starting with a letter or digit, so the string is always safe to paste into a shell. The command carries no folder: Claude Code and Grok Build look a session up from the folder it ran in, so run it from the session's `cwd`.
+- `sources` has one entry per agent muster reads, always all six, in the order of the `agent` list above: `{"agent","status","sessions"}`. `status` is `ok` (the directory exists and the last scan worked), `failing` (the last scan threw; that agent's sessions are the last good ones, and are dropped after 30 failed scans in a row) or `absent` (the directory isn't there). `sessions` is how many of the roster's sessions came from it. There is no error text and no path in it. A status change alone counts as a roster change and reaches the event stream.
 - `generated_at` is the time of the last scan, refreshed every poll.
 
 ### Errors
@@ -133,11 +187,12 @@ A change reaches open event streams within one poll, about a second. Identical s
 
 | code | meaning |
 |---|---|
-| 0 | Success, including an empty roster and a server stopped with ctrl+c. |
+| 0 | Success, including an empty roster, a server stopped with ctrl+c and a `wait` that matched. |
 | 1 | A command ran and failed: a busy port, or doctor finding no agent directory. |
 | 2 | Usage error: bad arguments, unknown command, a bad port or host. |
 | 3 | Cancelled with ctrl+c (any command but a running server). |
 | 4 | Declined a confirmation. |
+| 5 | `wait` reached its `--timeout` with no match. |
 
 ## Agent skill
 

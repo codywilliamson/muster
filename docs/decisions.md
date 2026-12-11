@@ -2,6 +2,44 @@
 
 Newest first. Each entry says what was decided, why, and the evidence. Superseded entries stay, marked as such.
 
+## 2026-12-10: `muster wait` polls in its own process and exits 5 on a timeout
+
+`wait` is how muster reaches someone who isn't looking at the dashboard: a script runs it and pings them when it returns. It builds the same `SessionRoster` as `serve` and polls it once a second in its own process. Asking a running server over `/api/events` was the other option, but then `wait` would only work while a server is up, on a port it has to be told about.
+
+`needs-you` matches a session that already needs you when wait starts, since the point is that the human still has to act. `done` only counts a turn wait saw running (`WaitWatch` keeps the sessions it has seen working), so starting it next to a long-idle session doesn't return at once. A session that vanishes while working is not done: its agent was closed, nobody finished anything. A timeout is exit 5, a new code, not 1: a script has to tell "nothing happened yet" from "muster broke", and 3 already means ctrl+c.
+
+Evidence: `WaitWatchTests`, `WaitTimeoutTests`, `WaitOutputTests`; on the native exe `WaitTests.Wait_exits_zero_within_three_seconds_of_a_session_starting_to_need_you` took 0.96 and 0.99 s from the registry file changing to the process exiting when the write landed just after a poll (the slow case the test aims for), and 0.12 to 0.66 s at other points in the poll cycle, against a 3 s budget. The latency is one poll interval at most, plus a scan.
+
+## 2026-12-10: resume commands are built in one place and only from a plain id
+
+Each session carries `resume_command`, worked out by `ResumeCommands.For(agent, id)` behind a computed property on `SessionSnapshot`, so no source knows about it. The id comes from a file name or a file's contents and ends up in a string a person pastes into a shell or a dashboard copies, so a command is only built when the id is 1 to 128 ASCII letters, digits, `-` and `_` and starts with a letter or digit. Anything else gives `null`. The leading-character rule is there because an id like `--some-flag` has no shell metacharacter in it and would still be read by the agent's CLI as a flag. Quoting the id was the other option; it differs per shell (sh, PowerShell, cmd), and every real id seen is a uuid or a `ses_` token, so refusing is simpler and loses nothing.
+
+The commands, each checked on 2026-12-10:
+
+| agent | command | checked against |
+|---|---|---|
+| Claude Code | `claude --resume <id>` | `claude --help` on 2.1.312: `-r, --resume [value]  Resume a conversation by session ID or name` |
+| Codex | `codex resume <id>` | `codex resume --help` on codex-cli 0.164.0: `Usage: codex resume [OPTIONS] [SESSION_ID] [PROMPT]` |
+| opencode | `opencode --session <id>` | `opencode --help` on 1.18.25: `-s, --session  session id to continue` |
+| Grok Build | `grok --resume <id>` | xAI's [sessions doc](https://docs.grok.com/build/features/sessions), which shows `grok --resume <session-id>`. Not run: no Grok CLI on the machine. That muster's id (the session folder name) is the id Grok expects follows from the folder layout and is unchecked, like the rest of the Grok source. |
+| Antigravity, Cursor | `null` | Neither has a command that reopens a chat by id. |
+
+The command has no `cd` in it. Claude Code and Grok Build find a session from the folder it ran in, but a path can't be made safe for every shell the way an id can, so the folder stays in `cwd` and the docs say to run the command there.
+
+`pulse` and `children` carry `JsonPropertyOrder(1)` so the computed property serializes right after `entrypoint`, where the mock has it.
+
+Evidence: `ResumeCommandsTests`, `RosterJsonTests.Resume_command_sits_right_after_entrypoint_and_sources_before_sessions` and the mock round trip.
+
+## 2026-12-10: sources carry a status and nothing else
+
+The roster's `sources` list has one `{"agent","status","sessions"}` per agent. `SessionRoster` already counted failed polls per source for `FAILED_POLLS_BEFORE_DROP`; `failing` is that count being above zero, `absent` is the agent's directory not existing (checked each poll through a `Func<AgentKind, bool>` that `MachineRoster` wires from `AgentDirs`, so the sources themselves are untouched), and absent wins over failing. A status change alone counts as a roster change, so the event stream sends it.
+
+No error text and no path go on the wire. An exception message from a file read holds the full path, with the user name in it, and the roster is served to whatever can reach the port. `muster doctor` runs locally and prints the paths.
+
+`muster ls` in plain mode prints a `source` line only for a failing source, after the last session. An absent agent is the normal state of most machines and would add up to five lines to every run. New facts in plain output are new line kinds (`resume`, `source`), never new fields on `session` or `child` lines, so those stay byte-compatible.
+
+Evidence: `SourceStatusTests`, `ListPlainTests.Ls_plain_puts_resume_after_the_children_and_failing_sources_last`, `PrettyOutputTests.Ls_names_a_failing_source_under_the_table`, and the e2e `Ls_json_lists_every_source_as_ok_on_a_fake_home`.
+
 ## 2026-12-10: Grok Build is read from its source code, without real data
 
 The Grok Build source follows the session writer in xAI's open-source [grok-build](https://github.com/xai-org/grok-build) repo: `<grok home>/sessions/<encoded cwd>/<session id>/` with `summary.json`, `signals.json` and `updates.jsonl`, grok home being `MUSTER_GROK_DIR`, else `GROK_HOME` (which Grok itself honors), else `~/.grok`. No machine available had a real Grok Build session, so the fixtures are written from that code, not copied from disk.
