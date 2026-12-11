@@ -7,7 +7,6 @@ import { compactModel, contextFill, contextPressure, CONTEXT_PRESSURE_RATIO, dis
 import { crossedUp, type SignalKind } from "../motion/change.ts";
 import type { Box } from "../motion/flip.ts";
 import { motionMode, type MotionMode } from "../motion/mode.ts";
-import { motionTokens } from "../motion/tokens.ts";
 import { pulsePaths, pulseTotal } from "../pulse.ts";
 import { sessionKey, type Session } from "../roster.ts";
 import { elapsedSince, formatDuration } from "../time.ts";
@@ -105,11 +104,9 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys
   pulse.setAttribute("viewBox", `0 0 ${PULSE_WIDTH} ${PULSE_HEIGHT}`);
   pulse.setAttribute("preserveAspectRatio", "none");
   pulse.setAttribute("role", "img");
-  const pulsePlot = svgEl("g", "pulse-plot");
   const pulseArea = svgEl("path", "pulse-area");
   const pulseLine = svgEl("path", "pulse-line");
-  pulsePlot.append(pulseArea, pulseLine);
-  pulse.append(pulsePlot);
+  pulse.append(pulseArea, pulseLine);
 
   const context = el("div", "strip-context");
   const meter = el("span", "strip-meter");
@@ -220,7 +217,6 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys
   // redrawn in place: the line is a reading, and a reading that slides once a minute is decoration
   function drawPulse(session: Session): void {
     if (session.pulse === lastPulse) return;
-    const advanced = mode === "full" && pulseAdvanced(lastPulse, session.pulse);
     lastPulse = session.pulse;
     const paths = pulsePaths(session.pulse, PULSE_WIDTH, PULSE_HEIGHT);
     setAttr(pulseLine, "d", paths.line);
@@ -228,15 +224,6 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys
     const total = pulseTotal(session.pulse);
     setAttr(pulse, "aria-label", `${total} events in the last 30 minutes`);
     pulse.classList.toggle("is-flat", total === 0);
-    if (!advanced) return;
-    // the line was one minute to the right a moment ago: let it walk left into place
-    const tokens = motionTokens();
-    const step = PULSE_WIDTH / (session.pulse.length - 1);
-    pulse.classList.add("is-advancing");
-    const walk = pulsePlot.animate([{ transform: `translateX(${step}px)` }, { transform: "none" }], { duration: tokens.move, easing: tokens.easeMove });
-    const done = (): void => pulse.classList.remove("is-advancing");
-    walk.onfinish = done;
-    walk.oncancel = done;
   }
 
   function drawContext(session: Session, mode: MotionMode): void {
@@ -322,7 +309,7 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys
       // a strip that comes back with its drawer open just shows it; nothing was toggled
       showMore(session, fresh ? "off" : mode);
 
-      drawPulse(session, fresh ? "off" : mode);
+      drawPulse(session);
       drawContext(session, mode);
 
       setAttr(root, "aria-label", `${name}, ${session.project}: ${BAY_COPY[bay].label.toLowerCase()}. activate to copy path`);

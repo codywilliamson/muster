@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 import { groupByAttention } from "../src/attention.ts";
 import { keyAction } from "../src/keys.ts";
 import { boardShape } from "../src/motion/board-shape.ts";
-import { bayByKey, changedSince, crossedUp, pulseAdvanced, rollDirection } from "../src/motion/change.ts";
-import { flipDelta, originFrom, planFlip, ringScale, staggerDelay, type Box } from "../src/motion/flip.ts";
+import { bayByKey, boardMotion, changedSince, crossedUp, rollDirection, stateSignal } from "../src/motion/change.ts";
+import { changesColumn, dampedMove, flipDelta, originFrom, planFlip, ringScale, staggerDelay, type Box } from "../src/motion/flip.ts";
 import { motionModeFor } from "../src/motion/mode.ts";
 import { parseMs, parsePx, readMotionTokens } from "../src/motion/tokens.ts";
 import { TIME } from "../src/time.ts";
@@ -88,11 +88,25 @@ describe("change detection", () => {
     assert.equal(rollDirection(null, 3), 0);
   });
 
-  it("sees a pulse that moved one minute along", () => {
-    assert.equal(pulseAdvanced([0, 1, 2, 3], [1, 2, 3, 9]), true);
-    assert.equal(pulseAdvanced([0, 1, 2, 3], [0, 1, 2, 4]), false);
-    assert.equal(pulseAdvanced([0, 0, 0], [0, 0, 0]), false);
-    assert.equal(pulseAdvanced([1, 2], [2, 3, 4]), false);
+  it("rings needs you on any way in, and turn done only after work or a question", () => {
+    assert.equal(stateSignal("working", "needs_you"), "needs");
+    assert.equal(stateSignal("standing_by", "needs_you"), "needs");
+    assert.equal(stateSignal("working", "your_move"), "done");
+    assert.equal(stateSignal("needs_you", "your_move"), "done");
+    // an old idle session crossing back over the freshness cutoff did not finish anything
+    assert.equal(stateSignal("standing_by", "your_move"), null);
+    assert.equal(stateSignal("your_move", "standing_by"), null);
+    assert.equal(stateSignal("needs_you", "working"), null);
+    assert.equal(stateSignal("working", "working"), null);
+  });
+
+  it("choreographs a roster change, snaps a filter change, and skips an unchanged or unseen board", () => {
+    assert.equal(boardMotion({ shapeChanged: true, mode: "full", hidden: false, instant: false }), "full");
+    assert.equal(boardMotion({ shapeChanged: true, mode: "reduced", hidden: false, instant: false }), "full");
+    assert.equal(boardMotion({ shapeChanged: true, mode: "full", hidden: false, instant: true }), "instant");
+    assert.equal(boardMotion({ shapeChanged: false, mode: "full", hidden: false, instant: false }), "none");
+    assert.equal(boardMotion({ shapeChanged: true, mode: "off", hidden: false, instant: false }), "none");
+    assert.equal(boardMotion({ shapeChanged: true, mode: "full", hidden: true, instant: true }), "none");
   });
 
   it("marks the context warning only on the way up", () => {

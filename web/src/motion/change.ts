@@ -10,14 +10,6 @@ export function rollDirection(from: number | null, to: number): 1 | -1 | 0 {
   return to > from ? 1 : -1;
 }
 
-/** true when the pulse is the old one moved a minute along, and there is something to see move */
-export function pulseAdvanced(previous: readonly number[], next: readonly number[]): boolean {
-  if (previous.length < 2 || previous.length !== next.length) return false;
-  if (!next.some((value) => value > 0)) return false;
-  for (let i = 1; i < previous.length; i++) if (previous[i] !== next[i - 1]) return false;
-  return true;
-}
-
 /** true the one time a ratio climbs over a threshold */
 export function crossedUp(previous: number | null, next: number | null, threshold: number): boolean {
   return previous !== null && next !== null && previous < threshold && next >= threshold;

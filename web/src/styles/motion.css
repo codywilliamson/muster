@@ -125,11 +125,6 @@
   }
 }
 
-/* the sparkline walks one minute left; clipped only while it walks */
-.strip-pulse.is-advancing {
-  overflow: hidden;
-}
-
 /* link status */
 
 .link-dot {
