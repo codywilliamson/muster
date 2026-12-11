@@ -16,8 +16,10 @@ public sealed class ParsedLine
     public long? ContextTokens { get; set; }
     // assistant: the newest text block. user: the text of the prompt
     public string? Text { get; set; }
-    // "Bash: dotnet test", set when the line holds a tool_use
-    public string? ToolActivity { get; set; }
+    // "Bash: dotnet test", the newest tool_use of the line
+    public string? ToolActivity => ToolActivities.Count > 0 ? ToolActivities[^1] : null;
+    // one per tool_use block, in the order the line holds them
+    public List<string> ToolActivities { get; } = [];
     public List<SubagentCall> SubagentCalls { get; } = [];
     public List<string> ToolResultIds { get; } = [];
 }

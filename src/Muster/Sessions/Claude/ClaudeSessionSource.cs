@@ -109,7 +109,10 @@ public sealed class ClaudeSessionSource : ISessionSource
             entry.Pid,
             entry.Entrypoint,
             transcript.Pulse(now),
-            children.Children);
+            children.Children)
+        {
+            Trail = transcript.Trail,
+        };
     }
 
     // an unknown or missing status counts as idle: never claim work or a need we cannot see
