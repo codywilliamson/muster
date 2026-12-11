@@ -16,7 +16,7 @@ export interface SharedElement {
   to(): HTMLElement | null;
 }
 
-type TransitionDocument = Document & { startViewTransition?: (update: () => void) => { finished: Promise<void> } };
+type TransitionDocument = Document & { startViewTransition?: (update: () => void) => { finished: Promise<void>; ready: Promise<void> } };
 
 export function transitionView(swap: () => void, shared: SharedElement, incoming: () => HTMLElement): void {
   const mode = motionMode();
@@ -44,4 +44,6 @@ export function transitionView(swap: () => void, shared: SharedElement, incoming
     shared.from?.style.removeProperty("view-transition-name");
   };
   transition.finished.then(clear, clear);
+  // a skipped transition (a resize mid-switch, say) still swapped the view; nothing to report
+  transition.ready.catch(() => undefined);
 }

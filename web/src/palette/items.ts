@@ -38,6 +38,8 @@ export interface ActionItem {
 export type PaletteItem = SessionItem | ActionItem;
 
 export const MAX_SESSION_ROWS = 7;
+/** with nothing typed, fewer sessions, so the commands show without scrolling */
+export const MAX_UNSEARCHED_ROWS = 5;
 
 /** a match in the title counts for more than one in the agent name */
 const FIELD_WEIGHT = { title: 1, project: 0.75, branch: 0.65, agent: 0.55 } as const;
@@ -92,7 +94,7 @@ export function rankSessions(sessions: readonly Session[], query: string, now: n
   const terms = paletteTerms(query);
   const ordered = groupByAttention(sessions, now).flatMap((group) => group.sessions.map((session) => ({ session, bay: group.bay })));
   const none: Record<Field, Range[]> = { title: [], project: [], branch: [], agent: [] };
-  if (terms.length === 0) return ordered.slice(0, MAX_SESSION_ROWS).map(({ session, bay }) => sessionItem(session, bay, none));
+  if (terms.length === 0) return ordered.slice(0, MAX_UNSEARCHED_ROWS).map(({ session, bay }) => sessionItem(session, bay, none));
   return ordered
     .flatMap(({ session, bay }, order) => {
       const texts = { title: displayTitle(session), project: session.project, branch: session.branch, agent: agentLabel(session.agent) };

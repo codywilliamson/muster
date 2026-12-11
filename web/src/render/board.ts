@@ -65,23 +65,12 @@ function createSection(bay: Bay): BaySection {
   return { root, heading, count, list };
 }
 
-type Movable = HTMLElement & { moveBefore?: (node: Node, before: Node | null) => void };
-
-// keeps child order matching `wanted` with the fewest moves. moveBefore, where
-// the browser has it, keeps a moved strip's focus and running animations.
-function placeInOrder(list: Movable, wanted: readonly HTMLElement[]): void {
+// keeps child order matching `wanted` with the fewest moves. (Element.moveBefore would keep a moved
+// strip's focus and animations, but chromium skipped the restyle for a data-bay written just before
+// the move, so strips kept the old bay's colors; a plain insert and a refocus is the safe path.)
+function placeInOrder(list: HTMLElement, wanted: readonly HTMLElement[]): void {
   wanted.forEach((node, index) => {
-    const before = list.children[index] ?? null;
-    if (before === node) return;
-    if (node.isConnected && list.moveBefore) {
-      try {
-        list.moveBefore(node, before);
-        return;
-      } catch {
-        // fall through to a plain insert
-      }
-    }
-    list.insertBefore(node, before);
+    if (list.children[index] !== node) list.insertBefore(node, list.children[index] ?? null);
   });
 }
 

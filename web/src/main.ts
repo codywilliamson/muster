@@ -360,7 +360,8 @@ function start(): void {
       announcer.textContent = `${keys.length} ${keys.length === 1 ? "session" : "sessions"} changed while you were away`;
     },
     () => {
-      awayBays = bayByKey(roster?.sessions ?? [], serverNow(Date.now(), offset));
+      // the first snapshot stands: a second hide event must not hide what changed in between
+      awayBays ??= bayByKey(roster?.sessions ?? [], serverNow(Date.now(), offset));
     },
   );
 
