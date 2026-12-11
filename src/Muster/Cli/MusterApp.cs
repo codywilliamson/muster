@@ -4,6 +4,7 @@ using System.Globalization;
 using Muster.Features.Doctor;
 using Muster.Features.List;
 using Muster.Features.Serve;
+using Muster.Features.Wait;
 using Muster.Shared;
 using Muster.Shared.Json;
 using Muster.Shared.Output;
@@ -64,6 +65,7 @@ public sealed class MusterApp(CliEnvironment env, CancellationToken ct)
             BLANK_LINE,
             Serve(),
             List(),
+            Wait(),
             Doctor(),
             Skill(),
         };
@@ -99,6 +101,26 @@ public sealed class MusterApp(CliEnvironment env, CancellationToken ct)
         [],
         (run, token) => new ListCommand(run).RunAsync(new ListOptions(), token),
         json: true);
+
+    Command Wait()
+    {
+        string? target = null;
+        string? session = null;
+        string? timeout = null;
+        return Define("wait", "Block until a session needs you or finishes its turn, then print it",
+            [
+                new Opt("for=", $"What to wait for: {WaitTargets.NEEDS_YOU} (default), {WaitTargets.DONE} or {WaitTargets.ANY}", v => target = v),
+                new Opt("session=", "Only sessions whose id starts with this", v => session = v),
+                new Opt("timeout=", $"Give up after this long, like 30s, 10m or 2h (exit {(int)ExitCode.TimedOut})", v => timeout = v),
+            ],
+            (run, token) => new WaitCommand(run).RunAsync(new WaitOptions(WaitTargets.Parse(target), SessionPrefix(session), WaitTimeout.Parse(timeout)), token),
+            json: true);
+    }
+
+    // an empty prefix would match every session, which is what an unset shell variable gives
+    static string? SessionPrefix(string? text) => text is { Length: 0 }
+        ? throw MusterException.Usage("--session needs an id prefix", $"try: {AppInfo.NAME} ls --json")
+        : text;
 
     Command Doctor() => Define("doctor", "Check which agent directories muster can read and what it finds",
         [],

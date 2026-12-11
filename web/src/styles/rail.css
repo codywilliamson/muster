@@ -1,12 +1,13 @@
-/* the slim header rail: brand, tally per bay, agent filter, link status */
+/* the slim header rail: brand, tally per bay, reader warning, search, agent filter, link status, tools */
 
 .rail {
   position: sticky;
   inset-block-start: 0;
   z-index: 2;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-2) var(--space-4);
   min-block-size: var(--rail-height);
   padding: var(--space-2) var(--space-5);
   background: var(--rail);
@@ -31,8 +32,11 @@
 .rail-status {
   display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  /* the tally holds the start; everything else, and any wrapped row, sits at the end */
+  justify-content: flex-end;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-2) var(--space-4);
   min-inline-size: 0;
 }
 
@@ -41,6 +45,7 @@
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-4);
   margin: 0;
+  margin-inline-end: auto;
   padding: 0;
   list-style: none;
 }
@@ -89,16 +94,20 @@
   color: var(--needs-text);
 }
 
+/* six agents don't fit a phone: the row scrolls sideways instead of clipping */
 .filter {
   display: flex;
-  margin-inline-start: auto;
+  max-inline-size: 100%;
   border: 1px solid var(--edge);
   border-radius: var(--radius-strip);
-  overflow: hidden;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
 }
 
 .filter-option {
-  padding: 0.2rem 0.6rem;
+  flex: none;
+  padding: 0.2rem 0.5rem;
   border: 0;
   background: transparent;
   color: var(--ink-3);
@@ -128,14 +137,9 @@
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  margin-inline-start: auto;
   font-size: 0.8125rem;
   color: var(--ink-3);
   white-space: nowrap;
-}
-
-.filter:not([hidden]) + .link {
-  margin-inline-start: 0;
 }
 
 .link-dot {
@@ -172,6 +176,7 @@
 
   .link {
     order: 1;
+    margin-inline-start: auto;
   }
 
   .tally {
@@ -180,13 +185,14 @@
     gap: var(--space-1) var(--space-3);
   }
 
-  .filter {
+  /* a row of its own, so the search and tools below keep theirs */
+  .source-warn {
     order: 3;
-    margin-inline-start: 0;
+    inline-size: 100%;
   }
 
-  .filter:not([hidden]) + .link {
-    margin-inline-start: auto;
+  .filter {
+    order: 5;
   }
 }
 
@@ -225,4 +231,160 @@
 
 .views-option:focus-visible {
   outline-offset: -2px;
+}
+
+/* a reader on the server keeps failing: outlined, with a mark and words */
+
+.source-warn {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-strip);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--warn);
+  white-space: nowrap;
+}
+
+.source-warn-icon {
+  inline-size: 0.9rem;
+  block-size: 0.9rem;
+  flex: none;
+}
+
+.source-warn-glyph,
+.search-glyph,
+.bell-glyph {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* search: quiet until used */
+
+.search {
+  display: flex;
+  flex: 1 1 8rem;
+  align-items: center;
+  gap: 0.35rem;
+  /* the input's own default width would otherwise force an early wrap */
+  min-inline-size: 7rem;
+  max-inline-size: 13rem;
+  block-size: 1.75rem;
+  padding-inline: 0.45rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-strip);
+  background: var(--ground);
+  color: var(--ink-3);
+  cursor: text;
+}
+
+.search:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+  color: var(--ink);
+}
+
+.search-icon {
+  inline-size: 0.85rem;
+  block-size: 0.85rem;
+  flex: none;
+}
+
+.search-input {
+  flex: 1;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8125rem;
+}
+
+.search-input::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+
+.search-input:not(:placeholder-shown) ~ .search-key,
+.search:focus-within .search-key {
+  display: none;
+}
+
+/* bell and legend buttons */
+
+.tools {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+}
+
+.tool {
+  display: grid;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-strip);
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tool:hover,
+.tool[aria-expanded="true"] {
+  color: var(--ink);
+  border-color: var(--ink-3);
+}
+
+.bell-glyph {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.bell-body {
+  fill: none;
+}
+
+.bell-strike {
+  display: none;
+}
+
+/* on: a filled bell on a raised button. blocked: struck through, dashed edge */
+.bell[data-state="on"] {
+  background: var(--strip-hover);
+  border-color: var(--ink-3);
+  color: var(--ink);
+}
+
+.bell[data-state="on"] .bell-body {
+  fill: currentColor;
+}
+
+.bell[data-state="blocked"] {
+  border-style: dashed;
+  cursor: help;
+}
+
+.bell[data-state="blocked"] .bell-strike {
+  display: inline;
+}
+
+/* narrow: the search takes the row it shares with the tools */
+@media (max-width: 40rem) {
+  .search {
+    order: 4;
+    max-inline-size: none;
+  }
+
+  .tools {
+    order: 4;
+  }
 }

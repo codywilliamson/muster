@@ -5,7 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark light" />
     <title>muster</title>
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#161a1f" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f7f9" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="manifest" href="manifest.json" />
     <link rel="stylesheet" href="app.css" />
     <script type="module" src="app.js"></script>
   </head>
@@ -64,6 +67,11 @@
             Start a Claude Code, Codex, Antigravity, opencode, Cursor or Grok Build session on this machine and it reports in here as a strip. Sessions waiting on
             you rise to the top, the ones that just finished sit under them, and the quiet ones settle at the bottom.
           </p>
+        </section>
+
+        <section id="no-match" class="empty" hidden aria-labelledby="no-match-title">
+          <h2 id="no-match-title" class="empty-title">No session matches</h2>
+          <p class="empty-text">Nothing on the roster fits that search and agent filter. Press <kbd class="key">Esc</kbd> to clear the search.</p>
         </section>
 
         <noscript><p class="empty-text">muster needs JavaScript to show live sessions.</p></noscript>

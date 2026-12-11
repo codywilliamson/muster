@@ -1,4 +1,4 @@
-using Muster.Features.List;
+using Muster.Shared.Output;
 
 namespace Muster.Tests;
 
@@ -30,7 +30,7 @@ public class PlainFieldTests
     {
         var session = Sessions.Make("s1", project: "My Project") with { Activity = "Bash: dotnet test", Branch = null };
 
-        var line = ListPlainWriter.Line(session, Sessions.T0);
+        var line = SessionLines.Session(session, Sessions.T0);
 
         await Assert.That(line).IsEqualTo("session working claude \"My Project\" - 1m \"Bash: dotnet test\"");
     }

@@ -50,3 +50,12 @@ export function contextFill(session: Session): ContextFill | null {
   const ratio = Math.min(1, tokens / window);
   return { text: `${compactTokens(tokens)} / ${compactTokens(window)}`, ratio };
 }
+
+export const CONTEXT_PRESSURE_RATIO = 0.85;
+
+/** "context 91%" once the window is nearly full, otherwise null */
+export function contextPressure(session: Session): string | null {
+  const fill = contextFill(session);
+  if (fill === null || fill.ratio === null || fill.ratio < CONTEXT_PRESSURE_RATIO) return null;
+  return `context ${Math.floor(fill.ratio * 100)}%`;
+}

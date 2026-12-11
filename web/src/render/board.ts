@@ -14,6 +14,8 @@ interface BaySection {
 export interface Board {
   /** renders the sessions; returns titles of sessions that just moved into needs_you */
   render(sessions: readonly Session[], now: number): string[];
+  /** shows a short message on one session's strip */
+  flash(key: string, text: string): void;
 }
 
 function createSection(bay: Bay): BaySection {
@@ -40,7 +42,7 @@ function placeInOrder(list: HTMLElement, wanted: readonly HTMLElement[]): void {
   });
 }
 
-export function createBoard(host: HTMLElement, onCopy: (cwd: string) => Promise<boolean>): Board {
+export function createBoard(host: HTMLElement, onCopy: (text: string) => Promise<boolean>): Board {
   const sections = new Map<Bay, BaySection>();
   for (const bay of BAY_ORDER) {
     const section = createSection(bay);
@@ -58,6 +60,9 @@ export function createBoard(host: HTMLElement, onCopy: (cwd: string) => Promise<
   }
 
   return {
+    flash(key, text) {
+      strips.get(key)?.flash(text);
+    },
     render(sessions, now) {
       const arrivals: string[] = [];
       const seen = new Set<string>();

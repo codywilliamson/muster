@@ -13,17 +13,19 @@ import { createFleetBand } from "./fleet-band.ts";
 
 export interface MapView {
   render(sessions: readonly Session[], now: number): void;
+  /** shows a short message in the detail card of one session's node */
+  flash(key: string, text: string): void;
 }
 
-export function createMap(host: HTMLElement, onCopy: (cwd: string) => Promise<boolean>): MapView {
+export function createMap(host: HTMLElement, onCopy: (text: string) => Promise<boolean>): MapView {
   const band = createFleetBand();
   const clustersHost = el("ul", "map-clusters");
   clustersHost.setAttribute("role", "list");
   clustersHost.setAttribute("aria-label", "projects");
   const detail = createMapDetail(host);
-  const callout = createMapCallout((key) =>
-    clustersHost.querySelector<HTMLElement>(`.map-node[data-key="${CSS.escape(key)}"]`),
-  );
+  const findNode = (key: string): HTMLElement | null =>
+    clustersHost.querySelector<HTMLElement>(`.map-node[data-key="${CSS.escape(key)}"]`);
+  const callout = createMapCallout(findNode);
   host.append(callout.root, band.root, clustersHost, detail.root);
 
   const views = new Map<string, ClusterView>();
@@ -62,5 +64,11 @@ export function createMap(host: HTMLElement, onCopy: (cwd: string) => Promise<bo
     if (last && !host.hidden && clustersHost.clientWidth !== width) render(last.sessions, last.now);
   }).observe(clustersHost);
 
-  return { render };
+  return {
+    render,
+    flash(key, text) {
+      const node = findNode(key);
+      if (node) detail.flash(node, text);
+    },
+  };
 }

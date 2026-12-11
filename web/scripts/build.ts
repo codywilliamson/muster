@@ -23,10 +23,13 @@ await build({
   logLevel: "warning",
 });
 
-await copyFile(join(root, "index.html"), join(dist, "index.html"));
-await copyFile(join(root, "public", "favicon.svg"), join(dist, "favicon.svg"));
+// everything the exe serves besides the bundle; the manifest and icons make the page installable
+const STATIC_FILES = ["favicon.svg", "manifest.json", "icon.svg", "icon-maskable.svg"];
 
-for (const file of ["index.html", "app.js", "app.css", "favicon.svg"]) {
+await copyFile(join(root, "index.html"), join(dist, "index.html"));
+for (const file of STATIC_FILES) await copyFile(join(root, "public", file), join(dist, file));
+
+for (const file of ["index.html", "app.js", "app.css", ...STATIC_FILES]) {
   const { size } = await stat(join(dist, file));
-  console.log(`${file.padEnd(12)} ${(size / 1024).toFixed(1).padStart(6)} KB`);
+  console.log(`${file.padEnd(18)} ${(size / 1024).toFixed(1).padStart(6)} KB`);
 }

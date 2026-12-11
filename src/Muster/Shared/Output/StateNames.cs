@@ -22,6 +22,13 @@ public static class StateNames
         _ => "claude",
     };
 
+    public static string Wire(SourceHealth health) => health switch
+    {
+        SourceHealth.Failing => "failing",
+        SourceHealth.Absent => "absent",
+        _ => "ok",
+    };
+
     public static string Human(SessionState state) => state switch
     {
         SessionState.NeedsYou => "needs you",

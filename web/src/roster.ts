@@ -37,14 +37,27 @@ export interface Session {
   subagents: number;
   pid: number | null;
   entrypoint: string | null;
+  /** the command that reopens this session in its agent; null when the agent has none */
+  resume_command: string | null;
   /** events per minute for the last 30 minutes, oldest first */
   pulse: number[];
   /** subagents / child threads; an older server omits it, parsed as empty */
   children: Child[];
 }
 
+export type SourceStatus = "ok" | "failing" | "absent";
+
+/** how one agent's reader is doing on the server */
+export interface SourceHealth {
+  agent: AgentKind;
+  status: SourceStatus;
+  sessions: number;
+}
+
 export interface Roster {
   generated_at: string;
+  /** one entry per agent reader; an older server omits it, parsed as empty */
+  sources: SourceHealth[];
   sessions: Session[];
 }
 
@@ -78,7 +91,27 @@ function readChildren(value: unknown): Child[] {
   return value.filter(isChild).map((c) => ({ ...c, activity: c.activity ?? null, started_at: c.started_at ?? null }));
 }
 
-type WireSession = Omit<Session, "children"> & { children?: unknown };
+type WireSession = Omit<Session, "children" | "resume_command"> & { children?: unknown; resume_command?: unknown };
+
+const SOURCE_STATUSES: readonly string[] = ["ok", "failing", "absent"];
+
+function isSource(value: unknown): value is SourceHealth {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.agent === "string" &&
+    value.agent.trim() !== "" &&
+    typeof value.status === "string" &&
+    SOURCE_STATUSES.includes(value.status) &&
+    typeof value.sessions === "number"
+  );
+}
+
+function readSources(value: unknown): SourceHealth[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(isSource).map((s) => ({ agent: s.agent, status: s.status, sessions: s.sessions }));
+}
+
+const readResume = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value : null);
 
 function isSession(value: unknown): value is WireSession {
   if (!isRecord(value)) return false;
@@ -105,6 +138,8 @@ export function parseRoster(text: string): Roster | null {
   }
   if (!isRecord(raw) || !Array.isArray(raw.sessions)) return null;
   const generatedAt = typeof raw.generated_at === "string" ? raw.generated_at : new Date().toISOString();
-  const sessions = raw.sessions.filter(isSession).map((s) => ({ ...s, children: readChildren(s.children) }));
-  return { generated_at: generatedAt, sessions };
+  const sessions = raw.sessions
+    .filter(isSession)
+    .map((s) => ({ ...s, children: readChildren(s.children), resume_command: readResume(s.resume_command) }));
+  return { generated_at: generatedAt, sources: readSources(raw.sources), sessions };
 }

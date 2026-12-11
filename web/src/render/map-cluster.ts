@@ -43,7 +43,7 @@ function folderCount(cluster: Cluster): string {
   return cluster.workspaces.length > 1 ? `${sessions} · ${cluster.workspaces.length} folders` : sessions;
 }
 
-export function createClusterView(detail: MapDetail, onCopy: (cwd: string) => Promise<boolean>): ClusterView {
+export function createClusterView(detail: MapDetail, onCopy: (text: string) => Promise<boolean>): ClusterView {
   const root = el("li", "cluster");
   const headingId = `cluster-${++clusterCount}`;
   root.setAttribute("aria-labelledby", headingId);

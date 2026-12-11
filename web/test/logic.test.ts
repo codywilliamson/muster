@@ -34,6 +34,7 @@ function session(overrides: Partial<Session>): Session {
     subagents: 0,
     pid: null,
     entrypoint: null,
+    resume_command: null,
     pulse: [],
     children: [],
     ...overrides,
