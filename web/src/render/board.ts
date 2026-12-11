@@ -9,7 +9,6 @@ import { sessionKey, type Session } from "../roster.ts";
 import { el, setHidden } from "./dom.ts";
 import { arrive, boxOf, depart, measure, settle, travel } from "./flip-play.ts";
 import { createRoller, type Roller } from "./roller.ts";
-import type { SignalKind } from "./signals.ts";
 import { createStrip, type StripView } from "./strip.ts";
 
 interface BaySection {
@@ -41,12 +40,15 @@ const RIPPLE_STEP_MS = 6;
 const RIPPLE_CAP_MS = 72;
 const MOVING_CLASS = "is-moving";
 
+interface BayChange {
+  from: Bay;
+  to: Bay;
+}
+
 // a strip that changed bay: which one-shot it plays on landing
-function signalFor(bay: Bay, mode: MotionMode): SignalKind | null {
-  if (bay === "needs_you") return "needs";
-  if (bay === "your_move") return "done";
+function signalFor(change: BayChange, mode: MotionMode): SignalKind | null {
   // with motion on, the travel itself says "this one moved"
-  return mode === "reduced" ? "moved" : null;
+  return stateSignal(change.from, change.to) ?? (mode === "reduced" ? "moved" : null);
 }
 
 function createSection(bay: Bay): BaySection {
@@ -141,7 +143,8 @@ export function createBoard(host: HTMLElement, onCopy: (text: string) => Promise
       if (before) settle(before.values());
       if (before && mode === "full") holdLayers();
       const focused = document.activeElement;
-      const changed = new Map<string, Bay>();
+      const changed = new Map<string, BayChange>();
+      const created: HTMLElement[] = [];
 
       for (const group of groups) {
         const section = sections.get(group.bay);
@@ -158,7 +161,7 @@ export function createBoard(host: HTMLElement, onCopy: (text: string) => Promise
           const previous = view.bay;
           view.update(session, group.bay, now, mode);
           if (previous !== null && previous !== group.bay) {
-            changed.set(key, group.bay);
+            changed.set(key, { from: previous, to: group.bay });
             if (group.bay === "needs_you") arrivals.push(displayTitle(session));
           }
           return view.root;
@@ -216,8 +219,8 @@ export function createBoard(host: HTMLElement, onCopy: (text: string) => Promise
 
       // the signal lands as the strip does
       const landing = mode === "full" ? tokens.move / 2 : 0;
-      for (const [key, bay] of changed) {
-        const kind = signalFor(bay, mode);
+      for (const [key, change] of changed) {
+        const kind = signalFor(change, mode);
         const box: Box | null = last.get(key) ?? null;
         if (kind && box) strips.get(key)?.signal(kind, mode, box, landing);
       }

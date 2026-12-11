@@ -4,7 +4,7 @@ import { BAY_COPY, BAY_GLYPH } from "../bays.ts";
 import { COPIED_GLYPH, COPY_FEEDBACK, RESUME_GLYPH } from "../copy.ts";
 import { TRAIL_KEY } from "../keys.ts";
 import { compactModel, contextFill, contextPressure, CONTEXT_PRESSURE_RATIO, displayTitle, hasOwnTitle } from "../labels.ts";
-import { crossedUp, pulseAdvanced } from "../motion/change.ts";
+import { crossedUp, type SignalKind } from "../motion/change.ts";
 import type { Box } from "../motion/flip.ts";
 import { motionMode, type MotionMode } from "../motion/mode.ts";
 import { motionTokens } from "../motion/tokens.ts";

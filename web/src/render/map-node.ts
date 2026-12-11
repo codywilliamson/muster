@@ -8,6 +8,7 @@ import { GEOMETRY, CHILD_W } from "../map-layout.ts";
 import { sessionKey, type Child, type Session } from "../roster.ts";
 import { elapsedSince, formatDuration } from "../time.ts";
 import { mapTrailRows } from "../trail.ts";
+import { stateSignal } from "../motion/change.ts";
 import { motionMode } from "../motion/mode.ts";
 import { el, setAttr, setText } from "./dom.ts";
 import { createRing, playSignal } from "./signals.ts";
@@ -122,7 +123,7 @@ export function createSessionNode(detail: MapDetail, onCopy: (text: string) => P
         root.dataset.bay = bay;
         setText(stateLabel, BAY_COPY[bay].label);
         // nodes never change place, so the same one-shots as the board mark the change
-        const kind = bay === "needs_you" ? "needs" : bay === "your_move" ? "done" : null;
+        const kind = current ? stateSignal(current.bay, bay) : null;
         const glyph = head.firstElementChild;
         if (current && kind && glyph && !quiet) playSignal(kind, { ring, glyph }, motionMode(), size);
       }

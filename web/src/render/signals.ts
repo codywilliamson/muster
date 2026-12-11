@@ -1,3 +1,4 @@
+import type { SignalKind } from "../motion/change.ts";
 import { ringScale, type Box } from "../motion/flip.ts";
 import type { MotionMode } from "../motion/mode.ts";
 import { motionTokens } from "../motion/tokens.ts";
