@@ -12,7 +12,9 @@
   border-radius: var(--radius-strip);
   box-shadow: 0 1px 2px oklch(0 0 0 / 0.18);
   cursor: copy;
-  transition: background-color 160ms var(--ease-out), border-color 300ms var(--ease-out);
+  /* hover only. a change of state is carried by the strip's travel and its signal,
+     both on the compositor; fading twenty state blocks would repaint every frame */
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
 
 .strip:hover {
@@ -34,7 +36,7 @@
 .map-node.is-located {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
-  animation: located 1200ms var(--ease-out) 2;
+  animation: located var(--dur-signal) var(--ease-out) 1;
 }
 
 @keyframes located {
@@ -57,7 +59,6 @@
   border-start-start-radius: calc(var(--radius-strip) - 1px);
   border-end-start-radius: calc(var(--radius-strip) - 1px);
   border-inline-end: 1px solid var(--edge);
-  transition: background-color 300ms var(--ease-out), color 300ms var(--ease-out);
 }
 
 .strip-glyph {
@@ -172,6 +173,41 @@
 .strip-resume:hover {
   color: var(--ink);
   border-color: var(--ink-3);
+}
+
+/* the arrow and the check share one box; a copy swaps them in place */
+.strip-resume-mark {
+  display: grid;
+  inline-size: 0.8rem;
+  block-size: 0.8rem;
+}
+
+.strip-resume-mark > svg {
+  grid-area: 1 / 1;
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-base) var(--ease-out);
+}
+
+.copied-glyph {
+  display: block;
+  inline-size: 0.8rem;
+  block-size: 0.8rem;
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+.strip-resume.is-done {
+  color: var(--move-ink);
+  border-color: var(--move);
+}
+
+.strip-resume.is-done .resume-glyph {
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+.strip-resume.is-done .copied-glyph {
+  opacity: 1;
+  transform: none;
 }
 
 /* the meta line clips, so the ring sits inside the button */
@@ -290,7 +326,7 @@
   border-inline-end: 1.5px solid currentColor;
   border-block-end: 1.5px solid currentColor;
   transform: translateY(-0.1rem) rotate(45deg);
-  transition: transform 160ms var(--ease-out);
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
 .strip-subagents[aria-expanded="true"]::after,
@@ -309,7 +345,15 @@
 
 .strip-more {
   grid-column: 1 / -1;
+  /* one row that runs between 0fr and 1fr while the drawer opens and closes */
+  display: grid;
+  grid-template-rows: 1fr;
   cursor: default;
+}
+
+.strip-more-inner {
+  min-block-size: 0;
+  overflow: hidden;
 }
 
 .strip-more-section {
@@ -329,7 +373,7 @@
 .strip-trail,
 .strip-children {
   display: grid;
-  gap: 0.3rem;
+  gap: var(--trail-gap);
   margin: 0;
   padding: 0 var(--space-3) 0 var(--space-4);
   list-style: none;
@@ -370,7 +414,7 @@
 .strip-step.is-live .strip-step-mark {
   border-color: var(--work);
   background: var(--work);
-  animation: breathe 2.8s ease-in-out infinite;
+  animation: breathe var(--dur-breathe) ease-in-out infinite;
 }
 
 .strip-step.is-live .strip-step-text {
@@ -428,7 +472,7 @@
 
 .strip-child[data-state="working"] .glyph-core {
   transform-origin: 12px 12px;
-  animation: breathe 2.8s ease-in-out infinite;
+  animation: breathe var(--dur-breathe) ease-in-out infinite;
 }
 
 .strip-pulse {
@@ -479,10 +523,12 @@
 
 .strip-meter-fill {
   position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
+  inset: 0;
   background: var(--ink-3);
-  transition: inline-size 600ms var(--ease-out);
+  /* full width, scaled from the start edge: the fill eases on the compositor */
+  transform: scaleX(var(--fill, 0));
+  transform-origin: 0 50%;
+  transition: transform var(--dur-move) var(--ease-out);
 }
 
 .strip-context.is-full {
@@ -581,7 +627,7 @@
 
 .strip[data-bay="working"] .glyph-core {
   transform-origin: 12px 12px;
-  animation: breathe 2.8s ease-in-out infinite;
+  animation: breathe var(--dur-breathe) ease-in-out infinite;
 }
 
 @keyframes breathe {
@@ -618,58 +664,6 @@
 
 .strip[data-bay="standing_by"] .strip-title {
   font-weight: 550;
-}
-
-/* the one cue: a session that just started needing you rings twice */
-
-.strip.is-arriving {
-  animation: summon 900ms var(--ease-out) 2;
-}
-
-@keyframes summon {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in oklch, var(--needs) 70%, transparent);
-  }
-  100% {
-    box-shadow: 0 0 0 0.9rem color-mix(in oklch, var(--needs) 0%, transparent);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .strip[data-bay="working"] .glyph-core,
-  .strip-child[data-state="working"] .glyph-core,
-  .strip-step.is-live .strip-step-mark {
-    animation: none;
-  }
-
-  .strip.is-arriving {
-    animation: summon-still 1800ms steps(1) 1;
-  }
-
-  .strip.is-located,
-  .map-node.is-located {
-    animation: none;
-  }
-
-  /* no motion, but still one visible beat: a thick outline that clears */
-  @keyframes summon-still {
-    0% {
-      outline: 3px solid var(--needs);
-      outline-offset: 3px;
-    }
-    100% {
-      outline: none;
-    }
-  }
-
-  .strip,
-  .strip-state,
-  .strip-meter-fill,
-  .strip-subagents::after,
-  .strip-trail-toggle::after,
-  .board {
-    transition: none;
-  }
 }
 
 /* narrow: head becomes a band across the top, instruments a row below */

@@ -31,10 +31,16 @@ export function createMap(host: HTMLElement, onCopy: (text: string) => Promise<b
   const views = new Map<string, ClusterView>();
   let last: { sessions: readonly Session[]; now: number } | null = null;
   let width = 0;
+  let wasHidden = true;
 
   function render(sessions: readonly Session[], now: number): void {
     last = { sessions, now };
-    if (host.hidden) return;
+    if (host.hidden) {
+      wasHidden = true;
+      return;
+    }
+    const quiet = wasHidden;
+    wasHidden = false;
     callout.render(sessions, now);
     band.render(sessions);
     width = clustersHost.clientWidth;
@@ -47,7 +53,7 @@ export function createMap(host: HTMLElement, onCopy: (text: string) => Promise<b
         view = createClusterView(detail, onCopy);
         views.set(cluster.key, view);
       }
-      view.update(cluster, layoutCluster(cluster, perRow), now);
+      view.update(cluster, layoutCluster(cluster, perRow), now, quiet);
       if (clustersHost.children[index] !== view.root) clustersHost.insertBefore(view.root, clustersHost.children[index] ?? null);
     });
     for (const [key, view] of views) {

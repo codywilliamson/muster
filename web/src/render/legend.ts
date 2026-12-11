@@ -4,6 +4,7 @@ import type { AlertPrefs } from "../prefs.ts";
 import type { SourceHealth } from "../roster.ts";
 import { sourceLine } from "../sources.ts";
 import { el, setAttr, setHidden, setText } from "./dom.ts";
+import { closeThen, openFrom } from "./popover-motion.ts";
 
 // the `?` panel: key legend, the quieter alert options, and every reader's
 // status. it is a plain disclosure, not a modal: the board stays live behind it.
@@ -87,13 +88,23 @@ export function createLegend(onPrefs: (patch: Partial<AlertPrefs>) => void): Leg
     sourcesEmpty,
   );
 
-  function setOpen(open: boolean): void {
-    setHidden(panel, !open);
-    button.setAttribute("aria-expanded", String(open));
+  // `open` is what was asked for; the panel itself stays in the page a moment longer while it fades
+  let open = false;
+
+  function setOpen(next: boolean): void {
+    if (next === open) return;
+    open = next;
+    button.setAttribute("aria-expanded", String(next));
+    if (next) {
+      setHidden(panel, false);
+      openFrom(panel, button);
+    } else {
+      closeThen(panel, () => setHidden(panel, !open));
+    }
   }
 
   function close(): boolean {
-    if (panel.hidden) return false;
+    if (!open) return false;
     const hadFocus = panel.contains(document.activeElement);
     setOpen(false);
     if (hadFocus) button.focus();
@@ -101,7 +112,7 @@ export function createLegend(onPrefs: (patch: Partial<AlertPrefs>) => void): Leg
   }
 
   function toggle(): void {
-    if (!panel.hidden) {
+    if (open) {
       close();
       return;
     }
@@ -112,7 +123,7 @@ export function createLegend(onPrefs: (patch: Partial<AlertPrefs>) => void): Leg
   button.addEventListener("click", toggle);
   // a click anywhere else puts the panel away
   document.addEventListener("pointerdown", (event) => {
-    if (panel.hidden || !(event.target instanceof Node)) return;
+    if (!open || !(event.target instanceof Node)) return;
     if (!panel.contains(event.target) && !button.contains(event.target)) setOpen(false);
   });
 

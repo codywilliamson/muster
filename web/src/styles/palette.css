@@ -1,0 +1,216 @@
+/* the command palette: a field over a list, hung a little above center so the
+   list has room to grow. it is the one modal on the page, because typing into
+   it needs the keyboard to itself. */
+
+.palette {
+  inline-size: min(38rem, calc(100vw - 2 * var(--space-3)));
+  max-block-size: none;
+  margin-block: 12vh 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  overflow: visible;
+}
+
+.palette::backdrop {
+  background: color-mix(in oklch, var(--ground) 62%, transparent);
+  animation: backdrop-in var(--dur-base) var(--ease-out);
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.palette-box {
+  display: grid;
+  background: var(--rail);
+  border: 1px solid var(--edge);
+  border-radius: calc(var(--radius-strip) + 3px);
+  box-shadow: 0 18px 48px oklch(0 0 0 / 0.38), 0 2px 6px oklch(0 0 0 / 0.2);
+  overflow: hidden;
+}
+
+.palette-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-block-end: 1px solid var(--edge);
+  cursor: text;
+}
+
+.palette-input {
+  flex: 1;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  caret-color: var(--focus);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.palette-input::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+
+/* the field is the only place focus can be, and the caret shows it; the edge confirms */
+.palette-field:focus-within {
+  box-shadow: inset 0 -2px 0 var(--focus);
+}
+
+.palette-list {
+  max-block-size: min(26rem, 58vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  scrollbar-color: var(--edge) transparent;
+}
+
+.palette-group-label {
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  font-size: 0.75rem;
+  font-weight: 650;
+  color: var(--ink-3);
+}
+
+.palette-option {
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0.4rem var(--space-2);
+  border-radius: var(--radius-strip);
+  scroll-margin-block: var(--space-2);
+  cursor: pointer;
+}
+
+/* the highlighted row: a filled bar and a mark at its head, so it reads without color */
+.palette-option[aria-selected="true"] {
+  background: var(--strip-hover);
+  box-shadow: inset 2px 0 0 var(--focus);
+}
+
+.palette-option:active {
+  background: var(--strip-press);
+}
+
+.palette-glyph {
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+  color: var(--ink-3);
+}
+
+.palette-action-glyph {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.palette-option[data-bay="needs_you"] .palette-glyph { color: var(--needs); }
+.palette-option[data-bay="needs_you"] .glyph-cut { stroke: var(--needs-ink); }
+.palette-option[data-bay="your_move"] .palette-glyph { color: var(--move); }
+.palette-option[data-bay="your_move"] .glyph-cut { stroke: var(--rail); }
+.palette-option[data-bay="working"] .palette-glyph { color: var(--work); }
+.palette-option[data-bay="standing_by"] .palette-glyph { color: var(--rest); }
+/* a list of results is not the place for the working loop */
+.palette-option .glyph-core { animation: none; }
+
+.palette-text {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.palette-title,
+.palette-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.palette-detail {
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+}
+
+.palette-project {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.palette-branch {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+/* a match: underlined and full ink, so it shows in both themes and in grayscale */
+.palette-hit {
+  background: transparent;
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--focus);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+
+.palette-status {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.palette-option[data-bay="needs_you"] .palette-status {
+  color: var(--needs-text);
+  font-weight: 650;
+}
+
+.palette-empty {
+  padding: var(--space-5) var(--space-4);
+  color: var(--ink-2);
+}
+
+.palette-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-block-start: 1px solid var(--edge);
+  font-size: 0.75rem;
+  color: var(--ink-3);
+}
+
+.palette-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.palette-button-glyph {
+  display: block;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+@media (max-width: 40rem) {
+  .palette {
+    margin-block-start: var(--space-4);
+  }
+
+  .palette-status {
+    display: none;
+  }
+}

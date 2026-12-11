@@ -6,7 +6,7 @@
   position: relative;
   display: grid;
   gap: var(--space-5);
-  transition: opacity 400ms var(--ease-out), filter 400ms var(--ease-out);
+  transition: opacity var(--dur-slow) var(--ease-out), filter var(--dur-slow) var(--ease-out);
 }
 
 .map-clusters,
@@ -85,7 +85,7 @@
   fill: none;
   stroke: var(--ink-3);
   stroke-linecap: round;
-  transition: d 350ms var(--ease-out);
+  transition: d var(--dur-move) var(--ease-move);
 }
 
 .cluster-links {
@@ -119,8 +119,8 @@
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;
-  transition: transform 350ms var(--ease-out);
-  animation: map-enter 300ms var(--ease-out);
+  transition: transform var(--dur-move) var(--ease-move);
+  animation: map-enter var(--dur-base) var(--ease-out);
 }
 
 @keyframes map-enter {
@@ -132,6 +132,8 @@
 /* session node: a pocket strip, state head on the left */
 
 .map-node {
+  /* anchors the signal ring and the travelling focus ring */
+  position: relative;
   display: grid;
   grid-template-columns: 2.6rem minmax(0, 1fr);
   background: var(--strip);
@@ -139,7 +141,7 @@
   border-radius: var(--radius-strip);
   box-shadow: 0 1px 2px oklch(0 0 0 / 0.18);
   cursor: copy;
-  transition: background-color 160ms var(--ease-out), border-color 300ms var(--ease-out), box-shadow 300ms var(--ease-out);
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
 }
 
 .map-node:hover {
@@ -156,7 +158,7 @@
   border-inline-end: 1px solid var(--edge);
   border-start-start-radius: calc(var(--radius-strip) - 1px);
   border-end-start-radius: calc(var(--radius-strip) - 1px);
-  transition: background-color 300ms var(--ease-out);
+  transition: background-color var(--dur-base) var(--ease-out);
 }
 
 .map-node-head .glyph {
@@ -252,7 +254,7 @@
 .map-node[data-bay="working"] .glyph-core,
 .map-child[data-state="working"] .glyph-core {
   transform-origin: 12px 12px;
-  animation: breathe 2.8s ease-in-out infinite;
+  animation: breathe var(--dur-breathe) ease-in-out infinite;
 }
 
 .map-node[data-bay="standing_by"] {
@@ -456,25 +458,6 @@
 @media (max-width: 40rem) {
   .cluster {
     min-inline-size: 100%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .map-session,
-  .map-child,
-  .map-more,
-  .map-node,
-  .map-node-head,
-  .cluster-links,
-  .cluster-child-links,
-  .map {
-    transition: none;
-    animation: none;
-  }
-
-  .map-node[data-bay="working"] .glyph-core,
-  .map-child[data-state="working"] .glyph-core {
-    animation: none;
   }
 }
 

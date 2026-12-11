@@ -13,7 +13,7 @@ export type SignalKind = "needs" | "done" | "moved";
 
 export interface SignalParts {
   ring: HTMLElement;
-  glyph: HTMLElement;
+  glyph: Element;
 }
 
 const RING_REACH_PX = 7;

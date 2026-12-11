@@ -1,0 +1,279 @@
+/* the motion layer. the rule: something moves only when it changed, and it
+   moves on transform and opacity. script-driven motion (flip, signals, rolls)
+   lives in src/render and reads the same tokens; this file holds the parts
+   css can do alone, and the one reduced-motion block for the whole page. */
+
+/* the frame a signal draws around a strip or node; invisible at rest */
+
+.signal-ring {
+  position: absolute;
+  inset: -1px;
+  border: 2px solid var(--needs);
+  border-radius: calc(var(--radius-strip) + 1px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.signal-ring[data-tone="done"] {
+  border-color: var(--move);
+}
+
+.signal-ring[data-tone="moved"] {
+  border-color: var(--ink-2);
+}
+
+/* layers are held for the length of a reorder, then released together (see board.ts) */
+.board.is-moving .strip {
+  will-change: transform;
+}
+
+/* the strip that changed bay rides above the ones making room for it */
+.strip.is-traveling {
+  z-index: 1;
+}
+
+/* strips and headings that left the board fade here, out of reach */
+
+.board-ghosts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.is-ghost {
+  position: absolute;
+  margin: 0;
+}
+
+/* rolling counts */
+
+.roll {
+  position: relative;
+  display: inline-block;
+}
+
+.roll-value {
+  display: inline-block;
+}
+
+.roll-ghost {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+}
+
+.tally-item,
+.tally-count,
+.tally-glyph {
+  transition: color var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out);
+}
+
+/* the copy of the focus ring that flies between sessions on j and k; the real
+   outline is held back only while it is in the air */
+
+.focus-flight {
+  position: absolute;
+  inset: -5px;
+  border: 2px solid var(--focus);
+  border-radius: calc(var(--radius-strip) + 3px);
+  pointer-events: none;
+}
+
+.is-ring-landing:focus-visible {
+  outline-color: transparent;
+}
+
+/* "changed while away": sits on the strip's top edge, covers nothing */
+
+.strip-news {
+  position: absolute;
+  inset-block-start: -0.6rem;
+  inset-inline-start: var(--space-3);
+  padding: 0 0.4rem;
+  border: 1px solid var(--ink-3);
+  border-radius: 2px;
+  background: var(--ground);
+  color: var(--ink);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  line-height: 1.5;
+  pointer-events: none;
+}
+
+/* confirmations appear where the action happened */
+
+.strip-copied,
+.map-detail-flash {
+  animation: confirm-in var(--dur-fast) var(--ease-out);
+}
+
+@keyframes confirm-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--shift-1));
+  }
+}
+
+.map-detail {
+  animation: detail-in var(--dur-fast) var(--ease-out);
+}
+
+@keyframes detail-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* the sparkline walks one minute left; clipped only while it walks */
+.strip-pulse.is-advancing {
+  overflow: hidden;
+}
+
+/* link status */
+
+.link-dot {
+  position: relative;
+  transition: background-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+}
+
+.link-ping {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--move);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* panels grow out of their trigger; the script sets the exact origin */
+.legend {
+  transform-origin: 100% 0;
+}
+
+/* every control answers the hand: color on hover, a small give on press */
+
+.filter-option,
+.views-option,
+.tool,
+.search,
+.strip-resume,
+.strip-subagents,
+.strip-trail-toggle,
+.map-callout-item,
+.map-detail-action,
+.legend-option {
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
+}
+
+.tool:active,
+.strip-resume:active,
+.strip-subagents:not(:disabled):active,
+.strip-trail-toggle:active,
+.map-callout-item:active,
+.map-detail-action:active {
+  transform: scale(0.94);
+}
+
+.filter-option:active,
+.views-option:not([aria-pressed="true"]):active {
+  background: var(--strip-hover);
+  color: var(--ink);
+}
+
+.search:hover {
+  border-color: var(--ink-3);
+}
+
+.legend-option:hover {
+  color: var(--ink);
+}
+
+.legend-option input {
+  cursor: pointer;
+}
+
+/* pressing a strip copies its path: it gives under the pointer, unless a button inside took the press */
+.strip:active:not(.is-pressing-inside),
+.map-node:active {
+  background: var(--strip-press);
+}
+
+/* nothing runs in a tab nobody is looking at */
+.app[data-asleep] .glyph-core,
+.app[data-asleep] .strip-step-mark {
+  animation-play-state: paused;
+}
+
+/* board <-> map: the page cross-fades, the rail holds still, and the session
+   you were on travels to where it sits in the other view */
+
+.rail {
+  view-transition-name: rail;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-base);
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-group(kept-session) {
+  animation-duration: var(--dur-move);
+  animation-timing-function: var(--ease-move);
+}
+
+::view-transition-old(kept-session),
+::view-transition-new(kept-session) {
+  animation-duration: var(--dur-base);
+  /* a strip and a map node have different shapes: fill the travelling box instead of letterboxing */
+  block-size: 100%;
+  object-fit: fill;
+}
+
+/* reduced motion: nothing travels, loops stop, and every change still shows
+   as a fade or a mark. distances are already zero through the shift tokens. */
+
+@media (prefers-reduced-motion: reduce) {
+  .glyph-core,
+  .strip-step.is-live .strip-step-mark {
+    animation: none !important;
+  }
+
+  .strip.is-located,
+  .map-node.is-located {
+    animation: none;
+  }
+
+  .map-session,
+  .map-child,
+  .map-more,
+  .cluster-links,
+  .cluster-child-links,
+  .strip-meter-fill,
+  .strip-subagents::after,
+  .strip-trail-toggle::after {
+    transition: none;
+  }
+
+  .strip-resume-mark > svg {
+    transition: opacity var(--dur-fast) var(--ease-out);
+    transform: none !important;
+  }
+
+  .tool:active,
+  .strip-resume:active,
+  .strip-subagents:not(:disabled):active,
+  .strip-trail-toggle:active,
+  .map-callout-item:active,
+  .map-detail-action:active {
+    transform: none;
+  }
+
+  ::view-transition-group(*) {
+    animation: none;
+  }
+}

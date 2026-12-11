@@ -44,6 +44,7 @@
   --rail: oklch(0.215 0.012 255);
   --strip: oklch(0.245 0.013 255);
   --strip-hover: oklch(0.275 0.014 255);
+  --strip-press: oklch(0.3 0.015 255);
   --edge: oklch(0.33 0.014 255);
   --ink: oklch(0.96 0.004 255);
   --ink-2: oklch(0.82 0.01 255);
@@ -79,6 +80,7 @@
     --rail: oklch(0.975 0.003 255);
     --strip: oklch(0.995 0.001 255);
     --strip-hover: oklch(0.97 0.004 255);
+    --strip-press: oklch(0.945 0.006 255);
     --edge: oklch(0.86 0.007 255);
     --ink: oklch(0.2 0.015 255);
     --ink-2: oklch(0.36 0.015 255);

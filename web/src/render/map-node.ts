@@ -8,7 +8,9 @@ import { GEOMETRY, CHILD_W } from "../map-layout.ts";
 import { sessionKey, type Child, type Session } from "../roster.ts";
 import { elapsedSince, formatDuration } from "../time.ts";
 import { mapTrailRows } from "../trail.ts";
+import { motionMode } from "../motion/mode.ts";
 import { el, setAttr, setText } from "./dom.ts";
+import { createRing, playSignal } from "./signals.ts";
 import type { DetailActionSource, DetailRow, MapDetail } from "./map-detail.ts";
 
 // the two kinds of node on the map: a session (state head, title, state +
@@ -17,7 +19,8 @@ import type { DetailActionSource, DetailRow, MapDetail } from "./map-detail.ts";
 
 export interface SessionNode {
   root: HTMLElement;
-  update(session: Session, bay: Bay, now: number): void;
+  /** `quiet` skips the state signal: the map was hidden, so the change is not news to play now */
+  update(session: Session, bay: Bay, now: number, quiet: boolean): void;
 }
 
 export interface ChildNode {
@@ -78,7 +81,9 @@ export function createSessionNode(detail: MapDetail, onCopy: (text: string) => P
   const subs = el("span", "map-node-subs");
   crewLine.append(crew, subs);
   body.append(title, state, crewLine);
-  root.append(head, body);
+  const ring = createRing();
+  root.append(head, body, ring);
+  const size = { w: GEOMETRY.sessionW, h: GEOMETRY.sessionH };
 
   let current: { session: Session; bay: Bay; now: number } | null = null;
 
@@ -111,11 +116,15 @@ export function createSessionNode(detail: MapDetail, onCopy: (text: string) => P
 
   return {
     root,
-    update(session, bay, now) {
+    update(session, bay, now, quiet) {
       if (current?.bay !== bay) {
         head.innerHTML = BAY_GLYPH[bay];
         root.dataset.bay = bay;
         setText(stateLabel, BAY_COPY[bay].label);
+        // nodes never change place, so the same one-shots as the board mark the change
+        const kind = bay === "needs_you" ? "needs" : bay === "your_move" ? "done" : null;
+        const glyph = head.firstElementChild;
+        if (current && kind && glyph && !quiet) playSignal(kind, { ring, glyph }, motionMode(), size);
       }
       current = { session, bay, now };
       root.dataset.key = sessionKey(session);

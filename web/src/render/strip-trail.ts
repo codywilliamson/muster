@@ -1,4 +1,5 @@
 import type { TrailRow } from "../trail.ts";
+import { motionTokens } from "../motion/tokens.ts";
 import { el, setAttr, setText } from "./dom.ts";
 
 // a strip's recent steps, newest first, one line each: mark, text, age.
@@ -6,7 +7,8 @@ import { el, setAttr, setText } from "./dom.ts";
 
 export interface StripTrail {
   root: HTMLElement;
-  update(rows: readonly TrailRow[]): void;
+  /** with `slide`, a step that is new since the last update pushes the list down instead of replacing it */
+  update(rows: readonly TrailRow[], slide: boolean): void;
 }
 
 interface Line {
@@ -34,10 +36,22 @@ export function createStripTrail(): StripTrail {
   root.setAttribute("role", "list");
   root.setAttribute("aria-label", "recent steps, newest first");
   const lines: Line[] = [];
+  let newest: string | null = null;
+
+  // lines are reused by position, so the list itself slides down one row and the top line fades in
+  function slideIn(count: number): void {
+    const tokens = motionTokens();
+    const timing = { duration: tokens.move, easing: tokens.easeOut };
+    root.animate([{ transform: `translateY(calc((-100% - var(--trail-gap)) / ${count}))` }, { transform: "none" }], timing);
+    lines[0]?.root.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+  }
 
   return {
     root,
-    update(rows) {
+    update(rows, slide) {
+      const first = rows[0]?.at ?? null;
+      const advanced = newest !== null && first !== null && first !== newest;
+      newest = first;
       rows.forEach((row, index) => {
         let line = lines[index];
         if (!line) {
@@ -53,6 +67,7 @@ export function createStripTrail(): StripTrail {
         setAttr(line.age, "datetime", row.at);
       });
       for (const line of lines.splice(rows.length)) line.root.remove();
+      if (advanced && slide) slideIn(rows.length);
     },
   };
 }

@@ -1,3 +1,5 @@
+import { motionMode } from "../motion/mode.ts";
+import { motionTokens } from "../motion/tokens.ts";
 import { el, setAttr } from "./dom.ts";
 
 // the bell in the header: desktop notifications on or off. when the browser
@@ -23,12 +25,24 @@ export function createAlertToggle(onClick: () => void): AlertToggle {
   root.type = "button";
   root.innerHTML = BELL;
   root.addEventListener("click", onClick);
+  let was: string | null = null;
+
+  // turning notifications on swings the bell once: the answer to the click, and a preview of being rung
+  function swing(): void {
+    if (motionMode() !== "full") return;
+    const tokens = motionTokens();
+    const turns = ["0deg", "16deg", "-12deg", "7deg", "0deg"].map((angle) => ({ transform: `rotate(${angle})` }));
+    root.firstElementChild?.animate(turns, { duration: tokens.slow, easing: tokens.easeOut });
+  }
 
   return {
     root,
     set({ on, blocked }) {
       const unavailable = blocked !== null;
-      root.dataset.state = unavailable ? "blocked" : on ? "on" : "off";
+      const state = unavailable ? "blocked" : on ? "on" : "off";
+      if (was === "off" && state === "on") swing();
+      was = state;
+      root.dataset.state = state;
       setAttr(root, "aria-pressed", unavailable ? null : String(on));
       setAttr(root, "aria-disabled", unavailable ? "true" : null);
       const name = unavailable

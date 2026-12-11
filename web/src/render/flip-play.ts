@@ -33,12 +33,14 @@ export function settle(nodes: Iterable<HTMLElement>): void {
 }
 
 /** glides a node from where it was to where it now sits; `lifted` keeps the one that changed above its neighbours */
-export function travel(node: HTMLElement, move: FlipMove, lifted: boolean): void {
+export function travel(node: HTMLElement, move: FlipMove, lifted: boolean, delay: number): void {
   const tokens = motionTokens();
   if (lifted) node.classList.add(TRAVELING_CLASS);
   const flight = node.animate([{ transform: `translate(${move.dx}px, ${move.dy}px)` }, { transform: "none" }], {
     duration: tokens.move,
     easing: tokens.easeMove,
+    delay,
+    fill: "backwards",
   });
   travels.set(node, flight);
   const done = (): void => {
