@@ -8,6 +8,8 @@ static class OpencodeTrailReader
 {
     const string ROLE_ASSISTANT = "assistant";
     const string TOOL_TYPE = "tool";
+    // year 9999 in unix ms, the most FromUnixTimeMilliseconds takes
+    const long MAX_UNIX_MS = 253_402_300_799_999;
 
     // messages are newest first, as OpencodeTurnReader.ReadMessages returns them. a failed query only loses the trail
     public static IReadOnlyList<TrailStep> Read(SqliteConnection connection, IReadOnlyList<OpencodeMessage> messages)
@@ -45,7 +47,8 @@ static class OpencodeTrailReader
             while (reader.Read())
             {
                 var createdMs = reader.GetInt64(0);
-                if (OpencodePartJson.Parse(createdMs, reader.GetString(1)).Activity is { } text)
+                // a time outside what DateTimeOffset takes would throw out of the scan
+                if (createdMs is >= 0 and <= MAX_UNIX_MS && OpencodePartJson.Parse(createdMs, reader.GetString(1)).Activity is { } text)
                 {
                     newestFirst.Add(new TrailStep(DateTimeOffset.FromUnixTimeMilliseconds(createdMs), text));
                 }
