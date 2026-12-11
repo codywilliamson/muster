@@ -1,5 +1,37 @@
 {
   "generated_at": "2026-12-09T15:04:05Z",
+  "sources": [
+    {
+      "agent": "claude",
+      "status": "ok",
+      "sessions": 3
+    },
+    {
+      "agent": "codex",
+      "status": "ok",
+      "sessions": 1
+    },
+    {
+      "agent": "antigravity",
+      "status": "ok",
+      "sessions": 1
+    },
+    {
+      "agent": "opencode",
+      "status": "ok",
+      "sessions": 1
+    },
+    {
+      "agent": "cursor",
+      "status": "ok",
+      "sessions": 1
+    },
+    {
+      "agent": "grok",
+      "status": "ok",
+      "sessions": 1
+    }
+  ],
   "sessions": [
     {
       "id": "0b1c2d3e-0000-4000-8000-000000000001",
@@ -19,6 +51,7 @@
       "subagents": 3,
       "pid": 25644,
       "entrypoint": "claude-desktop",
+      "resume_command": "claude --resume 0b1c2d3e-0000-4000-8000-000000000001",
       "pulse": [
         0,
         0,
@@ -93,6 +126,7 @@
       "subagents": 0,
       "pid": 61640,
       "entrypoint": "cli",
+      "resume_command": "claude --resume 0b1c2d3e-0000-4000-8000-000000000002",
       "pulse": [
         3,
         4,
@@ -145,6 +179,7 @@
       "subagents": 0,
       "pid": null,
       "entrypoint": null,
+      "resume_command": "codex resume 0b1c2d3e-0000-4000-8000-000000000003",
       "pulse": [
         0,
         0,
@@ -197,6 +232,7 @@
       "subagents": 0,
       "pid": 65028,
       "entrypoint": "cli",
+      "resume_command": "claude --resume 0b1c2d3e-0000-4000-8000-000000000004",
       "pulse": [
         0,
         0,
@@ -249,6 +285,7 @@
       "subagents": 1,
       "pid": 30212,
       "entrypoint": null,
+      "resume_command": null,
       "pulse": [
         0,
         0,
@@ -309,6 +346,7 @@
       "subagents": 0,
       "pid": null,
       "entrypoint": "tui",
+      "resume_command": "opencode --session oc-ses_3f2a9b",
       "pulse": [
         0,
         0,
@@ -361,6 +399,7 @@
       "subagents": 0,
       "pid": null,
       "entrypoint": "ide",
+      "resume_command": null,
       "pulse": [
         0,
         0,
@@ -413,6 +452,7 @@
       "subagents": 0,
       "pid": null,
       "entrypoint": "cli",
+      "resume_command": null,
       "pulse": [
         0,
         0,
