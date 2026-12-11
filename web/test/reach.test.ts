@@ -338,7 +338,7 @@ describe("quick copy", () => {
   it("prefers the resume command and falls back to the path", () => {
     assert.deepEqual(quickCopyTarget({ resume_command: "codex resume abc", cwd: "/x" }), {
       text: "codex resume abc",
-      done: "resume command copied",
+      done: "resume copied, run it in this folder",
     });
     assert.deepEqual(quickCopyTarget({ resume_command: null, cwd: "/x" }), { text: "/x", done: "path copied" });
   });

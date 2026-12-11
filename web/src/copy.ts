@@ -4,7 +4,7 @@ import type { Session } from "./roster.ts";
 
 export const COPY_FEEDBACK = {
   path: "path copied",
-  resume: "resume command copied",
+  resume: "resume copied, run it in this folder",
   blocked: "copy blocked",
 } as const;
 

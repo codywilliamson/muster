@@ -170,7 +170,8 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>): StripVi
       setHidden(branch, session.branch === null);
       setAttr(meta, "title", session.cwd);
       setHidden(resume, session.resume_command === null);
-      setAttr(resume, "title", session.resume_command);
+      // claude and grok look a session up by folder, so say where to run it
+      setAttr(resume, "title", session.resume_command === null ? null : `${session.resume_command}\nrun it from ${session.cwd}`);
       setAttr(resume, "aria-label", `copy resume command for ${name}`);
 
       const activityText = session.activity ?? QUIET_ACTIVITY[bay];
