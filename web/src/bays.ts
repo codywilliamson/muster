@@ -1,4 +1,5 @@
 import type { Bay } from "./attention.ts";
+import type { Session } from "./roster.ts";
 
 // words and shapes for each bay. state never rides on color alone:
 // every bay has its own glyph silhouette and its own label.
@@ -15,6 +16,14 @@ export const BAY_COPY: Record<Bay, BayCopy> = {
   working: { label: "Working", heading: "Working", agePrefix: "for" },
   standing_by: { label: "Standing by", heading: "Standing by", agePrefix: "idle" },
 };
+
+/** the word before the duration: a stale session has not been idle, it has been quiet */
+export function agePrefixOf(session: Pick<Session, "stale">, bay: Bay): string {
+  return session.stale ? STALE_AGE_PREFIX : BAY_COPY[bay].agePrefix;
+}
+
+export const STALE_AGE_PREFIX = "quiet";
+export const STALE_NOTE = "may still be running";
 
 const SVG_OPEN = '<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">';
 

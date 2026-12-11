@@ -58,6 +58,7 @@
       "pid": 25644,
       "entrypoint": "claude-desktop",
       "resume_command": "claude --resume 0b1c2d3e-0000-4000-8000-000000000001",
+      "stale": false,
       "pulse": [
         0,
         0,
@@ -155,6 +156,7 @@
       "pid": 61640,
       "entrypoint": "cli",
       "resume_command": "claude --resume 0b1c2d3e-0000-4000-8000-000000000002",
+      "stale": false,
       "pulse": [
         3,
         4,
@@ -222,6 +224,7 @@
       "pid": null,
       "entrypoint": null,
       "resume_command": "codex resume 0b1c2d3e-0000-4000-8000-000000000003",
+      "stale": false,
       "pulse": [
         0,
         0,
@@ -285,6 +288,7 @@
       "pid": 65028,
       "entrypoint": "cli",
       "resume_command": "claude --resume 0b1c2d3e-0000-4000-8000-000000000004",
+      "stale": false,
       "pulse": [
         0,
         0,
@@ -348,6 +352,7 @@
       "pid": 30212,
       "entrypoint": null,
       "resume_command": null,
+      "stale": false,
       "pulse": [
         0,
         0,
@@ -410,6 +415,7 @@
       "pid": null,
       "entrypoint": "tui",
       "resume_command": "opencode --session oc-ses_3f2a9b",
+      "stale": false,
       "pulse": [
         0,
         0,
@@ -473,6 +479,7 @@
       "pid": null,
       "entrypoint": "ide",
       "resume_command": null,
+      "stale": false,
       "pulse": [
         0,
         0,
@@ -530,9 +537,9 @@
       "branch": "feat/export",
       "model": "grok-code-fast-1",
       "state": "idle",
-      "state_since": "2026-12-09T14:58:40Z",
+      "state_since": "2026-12-09T14:50:00Z",
       "started_at": null,
-      "last_activity_at": "2026-12-09T14:58:40Z",
+      "last_activity_at": "2026-12-09T14:50:00Z",
       "activity": null,
       "context_tokens": 18600,
       "context_window": null,
@@ -540,6 +547,7 @@
       "pid": null,
       "entrypoint": "cli",
       "resume_command": "grok --resume grok-9a2b5f",
+      "stale": true,
       "pulse": [
         0,
         0,

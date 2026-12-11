@@ -1,6 +1,6 @@
 import type { Bay } from "../attention.ts";
 import { agentLabel } from "../agents.ts";
-import { BAY_COPY, BAY_GLYPH } from "../bays.ts";
+import { agePrefixOf, BAY_COPY, BAY_GLYPH, STALE_NOTE } from "../bays.ts";
 import { COPIED_GLYPH, COPY_FEEDBACK, RESUME_GLYPH } from "../copy.ts";
 import { TRAIL_KEY } from "../keys.ts";
 import { compactModel, contextFill, contextPressure, CONTEXT_PRESSURE_RATIO, displayTitle, hasOwnTitle } from "../labels.ts";
@@ -267,10 +267,10 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys
       if (view.bay !== bay) {
         glyph.innerHTML = BAY_GLYPH[bay];
         setText(stateLabel, BAY_COPY[bay].label);
-        setText(agePrefix, BAY_COPY[bay].agePrefix);
         root.dataset.bay = bay;
         view.bay = bay;
       }
+      setText(agePrefix, agePrefixOf(session, bay));
       root.dataset.agent = session.agent;
       root.dataset.key = sessionKey(session);
 
@@ -287,10 +287,10 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys
       setAttr(resume, "title", session.resume_command === null ? null : `${session.resume_command}\nrun it from ${session.cwd}`);
       setAttr(resume, "aria-label", `copy resume command for ${name}`);
 
-      const activityText = session.activity ?? QUIET_ACTIVITY[bay];
+      const activityText = session.stale ? STALE_NOTE : (session.activity ?? QUIET_ACTIVITY[bay]);
       setText(activity, activityText);
       setAttr(activity, "title", session.activity);
-      activity.classList.toggle("is-quiet", session.activity === null);
+      activity.classList.toggle("is-quiet", session.stale || session.activity === null);
 
       setText(agent, agentLabel(session.agent));
       setAttr(agent, "title", session.agent);

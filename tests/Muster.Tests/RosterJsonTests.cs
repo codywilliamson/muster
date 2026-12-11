@@ -48,10 +48,20 @@ public class RosterJsonTests
         var written = RosterJson.Serialize(roster);
 
         await Assert.That(written).Contains("""
-            "entrypoint":"cli","resume_command":"codex resume abc","pulse":[
+            "entrypoint":"cli","resume_command":"codex resume abc","stale":false,"pulse":[
             """.Trim());
         await Assert.That(written).StartsWith("""
             {"generated_at":"2026-12-09T15:00:00Z","sources":[{"agent":"cursor","status":"absent","sessions":0,"skipped":0}],"sessions":[{"id":"abc"
+            """.Trim());
+    }
+
+    [Test]
+    public async Task A_stale_session_writes_stale_true_after_resume_command()
+    {
+        var roster = new Roster(Sessions.T0, [], [Sessions.Make("abc", SessionState.Idle, agent: AgentKind.Grok) with { Stale = true }]);
+
+        await Assert.That(RosterJson.Serialize(roster)).Contains("""
+            "resume_command":"grok --resume abc","stale":true,"pulse":[
             """.Trim());
     }
 
