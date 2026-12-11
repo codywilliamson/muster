@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/codywilliamson/muster/compare/v1.1.0...v1.2.0) (2026-12-11)
+
+
+### Features
+
+* muster wait, resume commands, and a dashboard that reaches you ([#7](https://github.com/codywilliamson/muster/issues/7)) ([8c18ccc](https://github.com/codywilliamson/muster/commit/8c18ccc19cd8e513beca0e8513d120faeadb3c4e))
+
 ## [1.1.0](https://github.com/codywilliamson/muster/compare/v1.0.0...v1.1.0) (2026-12-10)
 
 
