@@ -1,10 +1,12 @@
 import { motionMode } from "./mode.ts";
 import { motionTokens } from "./tokens.ts";
 
-// board <-> map. where the browser has view transitions, the page cross-fades
-// and one shared element (the session you were on) travels to its place in
-// the other view. where it doesn't, the new view fades in. the css in
-// motion.css times it from the same tokens and stills it for reduced motion.
+// board <-> map. the new view fades in, and where the browser has view
+// transitions one shared element (the session you were on) travels to its
+// place in the other view. only that element is captured: a captured element
+// takes no clicks while the transition runs, and capturing the root (the
+// default) made the whole page deaf for the length of every switch. the css in
+// motion.css times the travel from the same tokens and stills it for reduced motion.
 
 /** must match ::view-transition-group(kept-session) in motion.css */
 const SHARED_NAME = "kept-session";
@@ -18,6 +20,11 @@ export interface SharedElement {
 
 type TransitionDocument = Document & { startViewTransition?: (update: () => void) => { finished: Promise<void>; ready: Promise<void> } };
 
+function fadeIn(node: HTMLElement): void {
+  const tokens = motionTokens();
+  node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: tokens.base, easing: tokens.easeOut });
+}
+
 export function transitionView(swap: () => void, shared: SharedElement, incoming: () => HTMLElement): void {
   const mode = motionMode();
   const doc: TransitionDocument = document;
@@ -27,8 +34,7 @@ export function transitionView(swap: () => void, shared: SharedElement, incoming
   }
   if (!doc.startViewTransition) {
     swap();
-    const tokens = motionTokens();
-    incoming().animate([{ opacity: 0 }, { opacity: 1 }], { duration: tokens.base, easing: tokens.easeOut });
+    fadeIn(incoming());
     return;
   }
   shared.from?.style.setProperty("view-transition-name", SHARED_NAME);
@@ -36,6 +42,7 @@ export function transitionView(swap: () => void, shared: SharedElement, incoming
   const transition = doc.startViewTransition(() => {
     shared.from?.style.removeProperty("view-transition-name");
     swap();
+    fadeIn(incoming());
     landed = shared.to();
     landed?.style.setProperty("view-transition-name", SHARED_NAME);
   });

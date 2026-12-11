@@ -69,6 +69,10 @@ function start(): void {
   let lastFreshAt: number | null = null;
   let offset = 0;
   let view: View = viewFromHash(location.hash);
+  // the view asked for; it leads `view` while a transition's callback is still to run
+  let wantedView: View = view;
+  // the tally shows its first real values plainly and rolls only on later changes
+  let counted = false;
   // the session you were last on: it keeps your place across a view switch
   let keptKey: string | null = null;
   // where every session stood when the tab was hidden
@@ -77,7 +81,7 @@ function start(): void {
   const board = createBoard(boardHost, copyText);
   const map = createMap(mapHost, copyText);
   function pickView(next: View): void {
-    if (next === view) return;
+    if (next === wantedView) return;
     history.pushState(null, "", hashForView(next) || `${location.pathname}${location.search}`);
     showView(next);
   }
@@ -94,6 +98,7 @@ function start(): void {
 
   function setView(next: View): void {
     view = next;
+    wantedView = next;
     app.dataset.view = next;
     views.setActive(next);
     render();
@@ -102,7 +107,9 @@ function start(): void {
   // switching keeps your place: the session you were on is brought into view,
   // keeps focus if it had it, and is the shared element of the transition
   function showView(next: View): void {
-    if (next === view) return;
+    // back and forward fire popstate and then hashchange for the same view: the second is not a new request
+    if (next === wantedView) return;
+    wantedView = next;
     const focused = focusedKey();
     const kept = focused ?? keptKey;
     const swap = (): void => {

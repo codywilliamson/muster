@@ -209,17 +209,22 @@
   animation-play-state: paused;
 }
 
-/* board <-> map: the page cross-fades, the rail holds still, and the session
-   you were on travels to where it sits in the other view */
+/* board <-> map: the new view fades in (script), and the session you were on
+   travels to where it sits in the other view. the root is left out of the
+   transition on purpose: a captured element takes no clicks until the
+   transition ends, and with the root captured that was the whole page */
 
-.rail {
-  view-transition-name: rail;
+:root {
+  view-transition-name: none;
 }
 
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: var(--dur-base);
-  animation-timing-function: var(--ease-out);
+/* the travelling snapshot never takes a click meant for what is under it */
+::view-transition,
+::view-transition-group(*),
+::view-transition-image-pair(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  pointer-events: none;
 }
 
 ::view-transition-group(kept-session) {
