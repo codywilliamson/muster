@@ -83,19 +83,105 @@ public class FileSwapTests
     }
 
     [Test]
-    public async Task DeleteLeftovers_removes_muster_old_files_and_nothing_else()
+    public async Task DeleteLeftovers_removes_exact_known_names_and_nothing_else()
     {
         using var install = TempDir.Create();
-        install.Write("muster.exe.old", "x");
-        install.Write("muster.old", "x");
-        install.Write("e_sqlite3.dll.old", "x");
-        install.Write("libe_sqlite3.so.old", "x");
-        install.Write("notes.old", "keep");
-        install.Write("muster.exe", "keep");
+        foreach (var name in new[] { "muster.old", "muster.exe.old", "muster.pdb.old", "e_sqlite3.dll.old", "libe_sqlite3.so.old", "libe_sqlite3.dylib.old", "muster.exe.old.1", "e_sqlite3.dll.old.12" })
+        {
+            install.Write(name, "x");
+        }
+
+        foreach (var name in new[] { "notes.old", "muster-notes.old", "muster.exe", "muster.exe.old.x", "mustering.old", "e_sqlite3_backup.old" })
+        {
+            install.Write(name, "keep");
+        }
 
         FileSwap.DeleteLeftovers(install.Path);
 
         var left = Directory.GetFiles(install.Path).Select(f => Path.GetFileName(f)!).Order().ToArray();
-        await Assert.That(left).IsEquivalentTo(new[] { "muster.exe", "notes.old" });
+        await Assert.That(left).IsEquivalentTo(new[] { "e_sqlite3_backup.old", "muster-notes.old", "muster.exe", "muster.exe.old.x", "mustering.old", "notes.old" });
+    }
+
+    [Test]
+    public async Task Apply_clears_old_and_numbered_old_copies_of_any_file_it_installs()
+    {
+        using var install = TempDir.Create();
+        using var stage = TempDir.Create();
+        install.Write("extra.dll.old", "x");
+        install.Write("extra.dll.old.2", "x");
+        install.Write("other.dll.old", "keep");
+        stage.Write("extra.dll", "new");
+
+        FileSwap.Apply([new SwapItem(Path.Combine(stage.Path, "extra.dll"), Path.Combine(install.Path, "extra.dll"))]);
+
+        await Assert.That(Directory.GetFiles(install.Path).Select(f => Path.GetFileName(f)!).Order().ToArray()).IsEquivalentTo(new[] { "extra.dll", "other.dll.old" });
+    }
+
+    [Test]
+    public async Task DeleteLeftovers_sweeps_stale_stage_folders_only()
+    {
+        using var install = TempDir.Create();
+        install.Write(".muster-update-abc/files/muster.exe", "x");
+        install.Write(".muster-updates/keep.txt", "keep");
+        install.Write("other/keep.txt", "keep");
+
+        FileSwap.DeleteLeftovers(install.Path);
+
+        var left = Directory.GetDirectories(install.Path).Select(d => Path.GetFileName(d)!).Order().ToArray();
+        await Assert.That(left).IsEquivalentTo(new[] { ".muster-updates", "other" });
+    }
+
+    [Test]
+    public async Task Apply_moves_the_current_file_aside_under_a_numbered_name_when_the_old_copy_is_locked()
+    {
+        using var install = TempDir.Create();
+        using var stage = TempDir.Create();
+        install.Write("muster.exe", "current");
+        var locked = install.Write("muster.exe.old", "still running");
+        stage.Write("muster.exe", "new exe");
+        // a running process holds its image like this on windows: it can be renamed but not deleted
+        using var hold = new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+        FileSwap.Apply([new SwapItem(Path.Combine(stage.Path, "muster.exe"), Path.Combine(install.Path, "muster.exe"))]);
+
+        await Assert.That(Read(install.Path, "muster.exe")).IsEqualTo("new exe");
+        var aside = Directory.GetFiles(install.Path, "muster.exe.old*").Select(f => File.Exists(f) ? File.ReadAllText(f) : "").Order().ToArray();
+        await Assert.That(aside).Contains("current");
+    }
+
+    [Test]
+    public async Task Rollback_puts_back_a_file_moved_aside_under_a_numbered_name()
+    {
+        using var install = TempDir.Create();
+        using var stage = TempDir.Create();
+        install.Write("muster.exe", "current");
+        var locked = install.Write("muster.exe.old", "still running");
+        stage.Write("muster.exe", "new exe");
+        using var hold = new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+        await Assert.That(() => FileSwap.Apply(
+        [
+            new SwapItem(Path.Combine(stage.Path, "muster.exe"), Path.Combine(install.Path, "muster.exe")),
+            new SwapItem(Path.Combine(stage.Path, "missing.dll"), Path.Combine(install.Path, "missing.dll")),
+        ])).Throws<MusterException>();
+
+        await Assert.That(Read(install.Path, "muster.exe")).IsEqualTo("current");
+        await Assert.That(Directory.GetFiles(install.Path).Select(f => Path.GetFileName(f)!).Order().ToArray()).IsEquivalentTo(new[] { "muster.exe", "muster.exe.old" });
+    }
+
+    [Test]
+    public async Task Rollback_removes_the_folders_apply_created()
+    {
+        using var install = TempDir.Create();
+        using var stage = TempDir.Create();
+        stage.Write("sub/deeper/lib.dll", "new");
+
+        await Assert.That(() => FileSwap.Apply(
+        [
+            new SwapItem(Path.Combine(stage.Path, "sub", "deeper", "lib.dll"), Path.Combine(install.Path, "sub", "deeper", "lib.dll")),
+            new SwapItem(Path.Combine(stage.Path, "missing.dll"), Path.Combine(install.Path, "missing.dll")),
+        ])).Throws<MusterException>();
+
+        await Assert.That(Directory.GetFileSystemEntries(install.Path)).IsEmpty();
     }
 }
