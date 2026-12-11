@@ -5,16 +5,16 @@ namespace Muster.Sessions.Opencode;
 // bounded queries for one session: the newest messages, the newest parts of the newest reply, and recent part times
 static class OpencodeTurnReader
 {
-    const int MESSAGE_LOOKBACK = 20;
+    public const int MESSAGE_LOOKBACK = 20;
     const int PART_LOOKBACK = 8;
     const string ROLE_ASSISTANT = "assistant";
     const string TOOL_QUESTION = "question";
     const string STATUS_RUNNING = "running";
     const string STATUS_PENDING = "pending";
 
-    public static OpencodeTurn ReadTurn(SqliteConnection connection, OpencodeSessionRow session)
+    // messages are the session's newest, newest first, from ReadMessages
+    public static OpencodeTurn ReadTurn(SqliteConnection connection, OpencodeSessionRow session, IReadOnlyList<OpencodeMessage> messages)
     {
-        var messages = ReadMessages(connection, session.Id);
         if (messages.Count == 0)
         {
             return OpencodeTurn.Empty(session.UpdatedMs);
@@ -55,7 +55,7 @@ static class OpencodeTurnReader
         return times;
     }
 
-    static List<OpencodeMessage> ReadMessages(SqliteConnection connection, string sessionId)
+    public static List<OpencodeMessage> ReadMessages(SqliteConnection connection, string sessionId)
     {
         using var command = connection.CreateCommand();
         command.CommandText = """
