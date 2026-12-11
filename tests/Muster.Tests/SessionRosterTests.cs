@@ -200,6 +200,20 @@ public class SessionRosterTests
         await Assert.That(roster.Poll()).IsFalse();
     }
 
+    [Test]
+    public async Task A_stale_flip_alone_counts_as_a_change()
+    {
+        var claude = new FakeSource(AgentKind.Claude);
+        claude.Sessions.Add(Sessions.Make("c1", SessionState.Idle));
+        var roster = new SessionRoster([claude], new FixedClock(Sessions.T0));
+        roster.Poll();
+
+        claude.Sessions[0] = claude.Sessions[0] with { Stale = true };
+
+        await Assert.That(roster.Poll()).IsTrue();
+        await Assert.That(roster.Current.Sessions[0].Stale).IsTrue();
+    }
+
     static TrailStep Step(string text, int minutesAgo) => new(Sessions.T0.AddMinutes(-minutesAgo), text);
 
     [Test]

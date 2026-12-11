@@ -105,6 +105,26 @@ public class GrokStateTests
     }
 
     [Test]
+    public async Task Open_turn_quiet_past_the_cutoff_is_stale()
+    {
+        using var dir = TempDir.Create();
+        new GrokSessionDir(dir, "s1").Summary(Ago(3600))
+            .UserMessage(Ago(TimeSpan.FromMinutes(12)), "go")
+            .Touch(Ago(TimeSpan.FromMinutes(11)));
+
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().Stale).IsTrue();
+    }
+
+    [Test]
+    public async Task Idle_session_with_no_turn_is_not_stale()
+    {
+        using var dir = TempDir.Create();
+        new GrokSessionDir(dir, "s1").Summary(Ago(3600)).Touch(Ago(TimeSpan.FromMinutes(11)));
+
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().Stale).IsFalse();
+    }
+
+    [Test]
     public async Task Session_with_no_turn_yet_is_idle_since_it_started()
     {
         using var dir = TempDir.Create();

@@ -68,6 +68,31 @@ public class OpencodeStateTests
     }
 
     [Test]
+    public async Task Reply_that_stopped_writing_long_ago_is_stale()
+    {
+        using var dir = TempDir.Create();
+        var crashed = Ago(OpencodeSnapshotBuilder.WORKING_STALE_AFTER + TimeSpan.FromMinutes(1));
+        var db = OpencodeDb.Create(dir);
+        db.Session("s1", crashed);
+        db.Assistant("s1", crashed, completed: null);
+
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().Stale).IsTrue();
+    }
+
+    [Test]
+    public async Task Completed_reply_quiet_for_a_long_time_is_not_stale()
+    {
+        using var dir = TempDir.Create();
+        var quiet = Ago(OpencodeSnapshotBuilder.WORKING_STALE_AFTER + TimeSpan.FromMinutes(1));
+        var db = OpencodeDb.Create(dir);
+        db.Session("s1", quiet);
+        db.User("s1", quiet.AddMinutes(-2));
+        db.Assistant("s1", quiet.AddMinutes(-1), completed: quiet);
+
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().Stale).IsFalse();
+    }
+
+    [Test]
     public async Task A_running_question_tool_needs_you_even_after_the_working_cutoff()
     {
         using var dir = TempDir.Create();

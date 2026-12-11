@@ -59,6 +59,10 @@ public sealed record SessionSnapshot(
 
     // worked out from agent and id in one place, so no source has to know it
     public string? ResumeCommand => ResumeCommands.For(Agent, Id);
+
+    // the agent's own data says the turn is still active, but it has been quiet past WORKING_STALE_AFTER, so State is Idle.
+    // not a finish: a wait for done must not count it. only sources that parse their own turn signal set it
+    public bool Stale { get; init; }
 }
 
 // sources has one entry per agent muster reads, in AgentKind order

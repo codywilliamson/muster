@@ -120,6 +120,7 @@ public sealed class GrokSessionSource : ISessionSource
             Pulse: PulseBuckets.FromSeconds(state.LineSeconds, now),
             Children: children.Children)
         {
+            Stale = state.TurnActive && !working,
             Trail = state.Trail.Steps,
         };
     }
