@@ -3,7 +3,7 @@ namespace Muster.Cli;
 // copy-pasteable examples for agents, kept apart from the wiring
 static class HelpText
 {
-    const string EXIT_CODES = "Exit codes: 0 ok, 1 failed, 2 usage, 3 cancelled, 4 declined";
+    const string EXIT_CODES = "Exit codes: 0 ok, 1 failed, 2 usage, 3 cancelled, 4 declined, 5 timed out";
 
     public static readonly string[] RootExamples =
     [
@@ -11,6 +11,7 @@ static class HelpText
         "  muster --open                  dashboard at http://127.0.0.1:4590/, opened in the browser",
         "  muster ls                      the live sessions as a table",
         "  muster ls --json               the roster once, as json",
+        "  muster wait --timeout 10m      block until a session needs you, then print it",
         "  muster skill > ~/.claude/skills/muster/SKILL.md",
         "",
         EXIT_CODES,
@@ -30,6 +31,12 @@ static class HelpText
         [
             "muster ls                      table: state, project, branch, agent, age, activity",
             "muster ls --json               one object, same shape as /api/roster",
+        ],
+        ["wait"] =
+        [
+            "muster wait                    block until a session needs you, then print it",
+            "muster wait --for done --session 0b1c --timeout 30m",
+            "muster wait --for any --json   one object with the reason and the session",
         ],
         ["doctor"] = ["muster doctor                  which agent dirs were found and what one scan sees",
             "muster doctor --json           one json line per check, then a done line"],

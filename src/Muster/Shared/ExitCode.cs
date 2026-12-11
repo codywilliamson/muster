@@ -7,4 +7,5 @@ public enum ExitCode
     Usage = 2,
     Aborted = 3,
     Declined = 4,
+    TimedOut = 5,
 }
