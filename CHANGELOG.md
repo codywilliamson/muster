@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.1](https://github.com/codywilliamson/muster/compare/v1.5.0...v1.5.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* wait --for done waits out stale turns, and cursor subagents read as working ([#16](https://github.com/codywilliamson/muster/issues/16)) ([4730712](https://github.com/codywilliamson/muster/commit/4730712e4d3cab731a0ee7d93bbfdb4ba5470062))
+
 ## [1.5.0](https://github.com/codywilliamson/muster/compare/v1.4.0...v1.5.0) (2026-12-11)
 
 
