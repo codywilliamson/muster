@@ -10,7 +10,7 @@ Reads the session files that local coding agents already write and reports every
 ## Commands
 
 - `muster ls` prints the live sessions once. Use `--json` to parse them.
-- `muster wait` blocks until a session needs the human, prints that session and exits 0. `--for done` waits for a session to go from working to idle instead, `--for any` for either. `--session <id-prefix>` limits it to matching ids. Always pass `--timeout` (`30s`, `10m`, `2h`): without one it runs until a match, and on a timeout it exits 5 with nothing on stdout. For every agent but Claude Code, `done` can also mean the session went 10 minutes without writing, so check `last_activity_at` before trusting it on a long tool call.
+- `muster wait` blocks until a session needs the human, prints that session and exits 0. `--for done` waits for a session to go from working to idle instead, `--for any` for either. `--session <id-prefix>` limits it to matching ids. Always pass `--timeout` (`30s`, `10m`, `2h`): without one it runs until a match, and on a timeout it exits 5 with nothing on stdout. A session that went quiet for 10 minutes while its agent still marks the turn active shows `idle` with `"stale": true` in `--json`; wait does not count that as done and keeps waiting for the real end. Cursor does not set `stale` yet, so there `done` can still mean 10 quiet minutes: check `last_activity_at` before trusting it on a long tool call.
 - `muster serve` (or just `muster`) starts the dashboard at `http://127.0.0.1:4590/` and runs until ctrl+c. Do not start it from an agent unless asked; it does not exit on its own.
 - `muster doctor` says which agent directories were found and what one scan sees. Exit 1 means no agent directory exists at all.
 - `muster help <command>` is the long help with examples first.
@@ -20,7 +20,7 @@ Reads the session files that local coding agents already write and reports every
 
 - `needs_you`: the agent is blocked on the human mid-turn, for example a permission prompt or a question.
 - `working`: a turn is running.
-- `idle`: the turn ended and the next move is the human's. `state_since` says how long ago.
+- `idle`: the turn ended and the next move is the human's. `state_since` says how long ago. With `"stale": true` (`--json` only) the agent still marks the turn active and it has just been quiet for 10 minutes, so it may still be running.
 
 Codex, Antigravity and Grok Build never report `needs_you`, and opencode reports it only for a pending question, so a session blocked on a permission prompt there shows as `working`. Cursor reports it from its own blocking-pending-actions flag; it covers the Cursor IDE only, not the `cursor-agent` CLI or cloud agents. Grok Build support was built from xAI's source and not yet checked against real sessions. `activity` is the latest tool call or a snippet of assistant text and can contain command lines.
 

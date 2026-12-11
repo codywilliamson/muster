@@ -2,6 +2,19 @@
 
 Newest first. Each entry says what was decided, why, and the evidence. Superseded entries stay, marked as such.
 
+## 2026-12-11: a quiet turn the agent still marks active is stale, and wait does not call it done
+
+`muster wait --for done` fired on turns that were still running. `WaitWatch` counts "seen working, now idle" as done, and every source but Claude flips a working session to `idle` after `WORKING_STALE_AFTER` (10 quiet minutes), so one long tool call looked like a finish.
+
+Evidence: the sources already parse the finish signal and discard it at the `State` assignment. Codex and Grok keep `TurnActive` (`state.TurnActive && !working`), opencode `OpencodeTurn.InProgress`, Antigravity a `Busy` run status. A turn that really ended has `TurnActive` false, so "ended and quiet" and "active and quiet" are different in the data.
+
+- **`SessionSnapshot.Stale`.** True only when the agent's own data says the turn is active but it has been quiet past the cutoff. `State` stays `idle`, because `working` for a crashed turn is what the cutoff exists to prevent. Claude never sets it (its status is a live registry value). Antigravity `Unknown` status is not stale (its recency window is a guess, not an active-turn signal), nor is a killed conversation. An opencode question still waiting past the cutoff is `needs_you`, not stale.
+- **Wait ignores stale.** A stale idle is not done and does not leave the seen-working set, so the real end later still fires `done` once. No new flag; `--timeout` bounds the wait.
+- **Wire and dashboard.** `stale` is on every session, after `resume_command`; children are not snapshots and have none. A flip alone is a roster change (record equality). Plain output is unchanged: the `session` and `child` lines get no new field. The dashboard puts a stale session in standing by, not just finished, and says "quiet 14m, may still be running" in place of "idle 14m".
+- **Cursor is pending.** `src/Muster/Sessions/Cursor/` is in separate work, so Cursor leaves `Stale` false and its `done` can still fire after 10 quiet minutes (issue 15).
+
+Evidence of the fix: `WaitWatchTests` (stale idle is not done, stale then real end is, done once per turn), a stale and a not-stale test per source next to the 11-minute tests, exact wire strings in `RosterJsonTests`, and the mock round trip with one stale session.
+
 ## 2026-12-11: a source reports degraded when it skipped files it could stat but not read
 
 `sources[].status` was `failing` only when `Scan` threw, so a source that couldn't open or parse a file skipped it and said `ok`. `ok` with 0 sessions could mean an empty machine or a fully unreadable one, and the spec admitted it. This entry settles the contract; each source starts counting in a later change (all six return `Skipped: 0` for now).
