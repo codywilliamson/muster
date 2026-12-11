@@ -10,15 +10,27 @@ sealed class CursorTrack
     readonly Queue<long> _eventSeconds = new();
     int _lastBubbles = -1;
     long _lastUpdatedMs = -1;
+    long _lastStateLength = -1;
     SessionState? _state;
 
     public DateTimeOffset StateSince { get; private set; }
 
-    // a new bubble is one event each. without a bubble list (newer storage), a fresh write counts as one
-    public void Observe(int bubbleCount, long updatedMs, DateTimeOffset now)
+    // the last scan that saw conversationState change, or the first scan that saw this composer at all.
+    // it stands in for a write time on rows that store none
+    public DateTimeOffset StateChangedAt { get; private set; }
+
+    // a new bubble is one event each. without a bubble list (newer storage), a fresh write or a longer conversationState counts as one
+    public void Observe(int bubbleCount, long updatedMs, long? stateLength, DateTimeOffset now)
     {
+        var first = _lastBubbles < 0;
+        var grew = _lastStateLength >= 0 && stateLength > _lastStateLength;
+        if (first || (stateLength is { } length && _lastStateLength >= 0 && length != _lastStateLength))
+        {
+            StateChangedAt = now;
+        }
+
         var added = _lastBubbles >= 0 && bubbleCount > _lastBubbles ? bubbleCount - _lastBubbles
-            : _lastUpdatedMs >= 0 && updatedMs > _lastUpdatedMs && bubbleCount == 0 ? 1
+            : bubbleCount == 0 && ((_lastUpdatedMs >= 0 && updatedMs > _lastUpdatedMs) || grew) ? 1
             : 0;
         var seconds = now.ToUnixTimeSeconds();
         for (var i = 0; i < Math.Min(added, MAX_EVENTS_PER_OBSERVATION); i++)
@@ -28,6 +40,7 @@ sealed class CursorTrack
 
         _lastBubbles = bubbleCount;
         _lastUpdatedMs = updatedMs;
+        _lastStateLength = stateLength ?? -1;
     }
 
     // working or waiting counts from the write that flipped it (first sighting: the last write). idle is always the last write

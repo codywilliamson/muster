@@ -48,7 +48,7 @@ sealed class CursorUserData
             INSERT INTO composerHeaders (composerId, workspaceId, createdAt, lastUpdatedAt, isArchived, isSubagent, recency, checkpointAt, subagentTypeName, value)
             VALUES ($a, $b, $c, $d, $e, $f, $g, NULL, $h, $i)
             """,
-            c.Id, c.Workspace, Ms(c.Updated) - 60_000, Ms(c.Updated), c.Archived ? 1 : 0, c.Parent is null ? 0 : 1, Ms(c.Updated),
+            c.Id, c.Workspace, CreatedMs(c), c.NoUpdatedAt ? null : Ms(c.Updated), c.Archived ? 1 : 0, c.Parent is null ? 0 : 1, Ms(c.Updated),
             c.SubagentType ?? "", HeaderJson(c));
         if (c.ComposerData is { } raw)
         {
@@ -65,6 +65,9 @@ sealed class CursorUserData
         }
     }
 
+    // a row with no lastUpdatedAt was last stamped at spawn, so its created time is the time given
+    static long CreatedMs(FakeComposer c) => c.NoUpdatedAt ? Ms(c.Updated) : Ms(c.Updated) - 60_000;
+
     public void Put(string key, string value) => Run("INSERT INTO cursorDiskKV (key, value) VALUES ($a, $b)", key, value);
 
     static string HeaderJson(FakeComposer c)
@@ -73,18 +76,27 @@ sealed class CursorUserData
         {
             "\"type\":\"head\"",
             $"\"composerId\":{Quote(c.Id)}",
-            $"\"createdAt\":{Ms(c.Updated) - 60_000}",
-            $"\"lastUpdatedAt\":{Ms(c.Updated)}",
+            $"\"createdAt\":{CreatedMs(c)}",
             $"\"hasBlockingPendingActions\":{Bool(c.Blocking)}",
             $"\"isDraft\":{Bool(c.Draft)}",
             $"\"workspaceIdentifier\":{{\"id\":{Quote(c.Workspace ?? "")}}}",
         };
+        if (!c.NoUpdatedAt)
+        {
+            parts.Add($"\"lastUpdatedAt\":{Ms(c.Updated)}");
+        }
+
+        if (c.CheckpointAt is { } checkpoint)
+        {
+            parts.Add($"\"conversationCheckpointLastUpdatedAt\":{Ms(checkpoint)}");
+        }
+
         if (c.Name is { } name)
         {
             parts.Add($"\"name\":{Quote(name)}");
         }
 
-        if (c.Status == "generating")
+        if (c.HeaderUnfinishedRun ?? c.Status == "generating")
         {
             parts.Add($"\"unfinishedRunAt\":{Ms(c.Updated)}");
         }
@@ -110,12 +122,26 @@ sealed class CursorUserData
             "\"_v\":10",
             $"\"composerId\":{Quote(c.Id)}",
             $"\"status\":{Quote(c.Status)}",
-            $"\"createdAt\":{Ms(c.Updated) - 60_000}",
-            $"\"lastUpdatedAt\":{Ms(c.Updated)}",
+            $"\"createdAt\":{CreatedMs(c)}",
             $"\"fullConversationHeadersOnly\":[{headers}]",
             "\"generatingBubbleIds\":[]",
             $"\"hasBlockingPendingActions\":{Bool(c.Blocking)}",
         };
+        if (!c.NoUpdatedAt)
+        {
+            parts.Add($"\"lastUpdatedAt\":{Ms(c.Updated)}");
+        }
+
+        if (c.DataUnfinishedRun ?? c.Status == "generating")
+        {
+            parts.Add($"\"unfinishedRunAt\":{Ms(c.Updated)}");
+        }
+
+        if (c.StateLength is { } stateLength)
+        {
+            parts.Add($"\"conversationState\":{Quote(new string('x', stateLength))}");
+        }
+
         if (c.Model is { } model)
         {
             parts.Add($"\"modelConfig\":{{\"modelName\":{Quote(model)},\"maxMode\":false}}");
@@ -174,6 +200,14 @@ sealed record FakeComposer(string Id, DateTimeOffset Updated)
     public string? Model { get; init; } = "demo-model";
     public long? ContextUsed { get; init; }
     public long? ContextLimit { get; init; }
+    // the observed subagent shape: no lastUpdatedAt anywhere, so Updated only stamps the spawn
+    public bool NoUpdatedAt { get; init; }
+    // the run marker in the header row and in composerData. null follows Status == generating, like before
+    public bool? HeaderUnfinishedRun { get; init; }
+    public bool? DataUnfinishedRun { get; init; }
+    public DateTimeOffset? CheckpointAt { get; init; }
+    // length of composerData.conversationState, the chat's growing blob. null writes none
+    public int? StateLength { get; init; }
     public IReadOnlyList<FakeBubble> Bubbles { get; init; } = [];
     // raw composerData value, replaces the generated one (for garbage tests)
     public string? ComposerData { get; init; }

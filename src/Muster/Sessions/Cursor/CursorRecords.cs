@@ -1,7 +1,8 @@
 namespace Muster.Sessions.Cursor;
 
 // one composerHeaders row: cursor's own summary of a chat, kept small so the sidebar can list it.
-// Generating is the header's unfinishedRunAt, which cursor sets only while status is "generating"
+// Generating is the header's unfinishedRunAt. a subagent's row can carry it while status is "aborted" or "none", so it is a run marker,
+// not a status. UpdatedMs falls back to createdAt, so UpdatedKnown says whether a real lastUpdatedAt was stored
 sealed record CursorHeader(
     string Id,
     string? WorkspaceId,
@@ -10,6 +11,8 @@ sealed record CursorHeader(
     string? ParentId,
     long CreatedMs,
     long UpdatedMs,
+    bool UpdatedKnown,
+    long? CheckpointMs,
     bool Generating,
     bool Blocking,
     bool IsDraft,
@@ -24,7 +27,10 @@ sealed record CursorDetail(
     long? ContextWindow,
     int BubbleCount,
     string? Activity,
-    IReadOnlyList<TrailStep> Trail)
+    IReadOnlyList<TrailStep> Trail,
+    bool UnfinishedRun = false,
+    long? CheckpointMs = null,
+    long? StateLength = null)
 {
     public static readonly CursorDetail Unknown = new(null, false, null, null, null, 0, null, []);
 
@@ -34,8 +40,10 @@ sealed record CursorDetail(
 // a header plus its detail, cached between scans
 sealed record CursorComposer(CursorHeader Header, CursorDetail? Detail)
 {
-    // composer data wins; without it the header's run marker still says a turn is running
-    public bool Generating => Detail?.IsGenerating ?? Header.Generating;
+    // a run marker in the header or composerData, or status generating. a stale status (aborted, none) never hides a marker
+    public bool Generating => Header.Generating || Detail is { UnfinishedRun: true } or { IsGenerating: true };
+
+    public long? CheckpointMs => Header.CheckpointMs ?? Detail?.CheckpointMs;
 
     public bool Blocking => Header.Blocking || Detail?.Blocking == true;
 }

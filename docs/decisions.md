@@ -301,3 +301,13 @@ Evidence: `dotnet new s3-cli` on SDK 10.0.401 restored with a NU1903 warning and
 The tool publishes as one NativeAOT binary and uses `XenoAtom.CommandLine` for parsing and `XenoAtom.Terminal` (+ `.UI` for the spinner and prompts) for output. All of them publish with zero IL2xxx/IL3xxx warnings, which matters because warnings are errors here. JSON is source-generated, and there is no hosting, DI container or logging framework, which keeps startup fast and the binary small.
 
 Evidence: `dotnet build.cs ci` passes on the template's own CI, publishing the native exe and running the e2e suite against it.
+
+## 2026-12-11: Cursor working comes from the run marker, not status (#15)
+
+A running Cursor subagent was observed with composer status `aborted` or `none`, `unfinishedRunAt` set in the header and in composerData, no `lastUpdatedAt` anywhere, and a `conversationState` that grew over a minute (6013 to 6817 chars). Of 37 subagents in one store, none ever read `generating`. So the 2026-12-10 rule (status `generating`, recent write) was wrong for them.
+
+Working is now: `unfinishedRunAt` in the header or composerData, or status `generating`; a stale status never hides the marker. Recency is `lastUpdatedAt`, else the later of `conversationCheckpointLastUpdatedAt` and the last scan that saw the `conversationState` length change, else the first scan that saw the row. It never falls back to `createdAt` for a marked run. The length comes from the value muster already reads, and its content is never parsed. Growth with no bubble list is one pulse event. A parent whose subagent is working counts it (`subagents` 1) and is not stale while it waits.
+
+Still unknown: whether `unfinishedRunAt` clears when a subagent finishes normally, and whether a crash leaves it set. So a marked run whose conversation stops changing goes idle after `WORKING_STALE_AFTER` (10 minutes) measured from the last change, and the builder lists those ids in `RunMarkedActiveButQuiet` for a stale flag. If the marker turns out to clear reliably, the cutoff for marked runs could be dropped.
+
+Evidence: `CursorRunMarkerTests` on a fixture shaped like the observed row (15 minutes old, growing, idle once the marker clears, frozen run idle from last growth, parent plus child). 7 of its 12 cases fail with the old `Generating` rule. Checkpoint time is combined with growth by taking the later one, a deviation from a strict chain, so a frozen checkpoint cannot hide live growth.

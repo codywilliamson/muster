@@ -15,7 +15,8 @@ static class CursorHeaderJson
 
         var root = document.RootElement;
         var created = createdColumn ?? CursorJson.Long(root, "createdAt") ?? 0;
-        var updated = updatedColumn ?? CursorJson.Long(root, "lastUpdatedAt") ?? created;
+        var stored = updatedColumn ?? CursorJson.Long(root, "lastUpdatedAt");
+        var updated = stored ?? created;
         return new CursorHeader(
             Id: id,
             WorkspaceId: NullIfEmpty(workspaceColumn) ?? NullIfEmpty(CursorJson.String(root, "workspaceIdentifier", "id")),
@@ -24,6 +25,8 @@ static class CursorHeaderJson
             ParentId: NullIfEmpty(CursorJson.String(root, "subagentInfo", "parentComposerId")),
             CreatedMs: created,
             UpdatedMs: updated,
+            UpdatedKnown: stored is not null,
+            CheckpointMs: CursorJson.Long(root, "conversationCheckpointLastUpdatedAt"),
             Generating: CursorJson.Long(root, "unfinishedRunAt") is not null,
             Blocking: CursorJson.True(root, "hasBlockingPendingActions"),
             IsDraft: CursorJson.True(root, "isDraft"),
