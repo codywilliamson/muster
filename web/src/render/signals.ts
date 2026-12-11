@@ -5,22 +5,24 @@ import { motionTokens } from "../motion/tokens.ts";
 import { el } from "./dom.ts";
 
 // the one-shot marks a strip or map node gives when its state changes. each
-// plays once and ends; none loops. they differ in shape, not only in color:
-//   needs you: a ring leaves the strip outward, twice, and the glyph knocks twice
-//   turn done: a ring closes inward onto the strip, once, and the glyph settles
+// plays once and ends; none loops. they differ in shape and weight, not only in color:
+//   needs you: the whole strip flashes once under a heavy ink frame that leaves it outward, and the glyph knocks
+//   turn done: a thin ring closes inward onto the strip, and the glyph settles
 //   moved:     a plain ring that fades, for reduced motion where nothing travels
-
-export type SignalKind = "needs" | "done" | "moved";
 
 export interface SignalParts {
   ring: HTMLElement;
   glyph: Element;
 }
 
-const RING_REACH_PX = 7;
-const GLYPH_KNOCK = 1.26;
+const RING_REACH_PX = 10;
+const GLYPH_KNOCK = 1.3;
 const GLYPH_SETTLE_FROM = "scale(0.55) rotate(-18deg)";
-const RING_PEAK = 0.95;
+const RING_PEAK = 1;
+/** needs you holds at full strength this far in before it lets go, long enough to register in the corner of an eye */
+const NEEDS_HOLD = 0.3;
+/** turn done is the commonest event, so it is the shorter of the two */
+const DONE_SHARE = 0.75;
 
 /** an invisible frame around a strip or node, drawn only while a signal plays */
 export function createRing(): HTMLElement {
@@ -32,36 +34,26 @@ export function createRing(): HTMLElement {
 function needsYou(parts: SignalParts, mode: MotionMode, reach: string, delay: number): void {
   const tokens = motionTokens();
   if (mode === "reduced") {
-    parts.ring.animate([{ opacity: RING_PEAK }, { opacity: RING_PEAK, offset: 0.8 }, { opacity: 0 }], { duration: tokens.signal, delay });
+    parts.ring.animate([{ opacity: RING_PEAK }, { opacity: RING_PEAK, offset: 0.7 }, { opacity: 0 }], { duration: tokens.signal, delay });
     return;
   }
-  const beat = { easing: tokens.easeOut };
   parts.ring.animate(
     [
-      { opacity: RING_PEAK, transform: "none", ...beat },
-      { opacity: 0, transform: reach, offset: 0.46 },
-      { opacity: RING_PEAK, transform: "none", offset: 0.5, ...beat },
+      { opacity: RING_PEAK, transform: "none" },
+      { opacity: RING_PEAK, transform: "none", offset: NEEDS_HOLD, easing: tokens.easeOut },
       { opacity: 0, transform: reach },
     ],
     { duration: tokens.signal, delay },
   );
-  const knock = `scale(${GLYPH_KNOCK})`;
-  parts.glyph.animate(
-    [
-      { transform: "none", ...beat },
-      { transform: knock, offset: 0.12, ...beat },
-      { transform: "none", offset: 0.4 },
-      { transform: "none", offset: 0.5, ...beat },
-      { transform: knock, offset: 0.62, ...beat },
-      { transform: "none" },
-    ],
-    { duration: tokens.signal, delay },
-  );
+  parts.glyph.animate([{ transform: "none", easing: tokens.easeOut }, { transform: `scale(${GLYPH_KNOCK})`, offset: NEEDS_HOLD, easing: tokens.easeOut }, { transform: "none" }], {
+    duration: tokens.signal,
+    delay,
+  });
 }
 
 function turnDone(parts: SignalParts, mode: MotionMode, reach: string, delay: number): void {
   const tokens = motionTokens();
-  const duration = tokens.signal / 2;
+  const duration = tokens.signal * DONE_SHARE;
   if (mode === "reduced") {
     parts.ring.animate([{ opacity: RING_PEAK }, { opacity: 0 }], { duration, delay });
     return;

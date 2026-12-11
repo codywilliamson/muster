@@ -20,7 +20,7 @@ const FALLBACK: MotionTokens = {
   base: 220,
   move: 340,
   slow: 400,
-  signal: 1400,
+  signal: 800,
   stagger: 24,
   easeOut: "cubic-bezier(0.16, 1, 0.3, 1)",
   easeMove: "cubic-bezier(0.3, 0, 0.1, 1)",

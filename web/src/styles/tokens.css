@@ -27,7 +27,7 @@
   --dur-base: 220ms;
   --dur-move: 340ms;
   --dur-slow: 400ms;
-  --dur-signal: 1400ms;
+  --dur-signal: 800ms;
   --dur-breathe: 2.8s;
   --stagger: 24ms;
   /* arrivals decelerate; travel between two places starts promptly and lands soft; exits accelerate away */
