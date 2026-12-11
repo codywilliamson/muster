@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/codywilliamson/muster/compare/v1.2.0...v1.3.0) (2026-12-11)
+
+
+### Features
+
+* an activity trail per session ([#9](https://github.com/codywilliamson/muster/issues/9)) ([3e16e94](https://github.com/codywilliamson/muster/commit/3e16e9437962a4f04643993cf931ac36c971de95))
+
 ## [1.2.0](https://github.com/codywilliamson/muster/compare/v1.1.0...v1.2.0) (2026-12-11)
 
 
