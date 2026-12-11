@@ -16,6 +16,8 @@ export interface Board {
   render(sessions: readonly Session[], now: number): string[];
   /** shows a short message on one session's strip */
   flash(key: string, text: string): void;
+  /** opens or closes one session's drawer: its trail and subagents */
+  toggleMore(key: string): void;
 }
 
 function createSection(bay: Bay): BaySection {
@@ -51,6 +53,8 @@ export function createBoard(host: HTMLElement, onCopy: (text: string) => Promise
   }
   // keyed by sessionKey, never the bare id
   const strips = new Map<string, StripView>();
+  // drawers stay open through re-renders, and through a filter that hides the strip for a while
+  const openKeys = new Set<string>();
 
   function cue(view: StripView): void {
     view.root.classList.remove("is-arriving");
@@ -62,6 +66,9 @@ export function createBoard(host: HTMLElement, onCopy: (text: string) => Promise
   return {
     flash(key, text) {
       strips.get(key)?.flash(text);
+    },
+    toggleMore(key) {
+      strips.get(key)?.toggleMore();
     },
     render(sessions, now) {
       const arrivals: string[] = [];
@@ -78,7 +85,7 @@ export function createBoard(host: HTMLElement, onCopy: (text: string) => Promise
           seen.add(key);
           let view = strips.get(key);
           if (!view) {
-            view = createStrip(onCopy);
+            view = createStrip(onCopy, openKeys);
             strips.set(key, view);
           }
           const previous = view.bay;

@@ -2,12 +2,13 @@ import type { Bay } from "../attention.ts";
 import { agentLabel } from "../agents.ts";
 import { BAY_COPY, BAY_GLYPH } from "../bays.ts";
 import { COPY_FEEDBACK, RESUME_GLYPH } from "../copy.ts";
+import { TRAIL_KEY } from "../keys.ts";
 import { compactModel, contextFill, contextPressure, displayTitle, hasOwnTitle } from "../labels.ts";
 import { pulsePaths, pulseTotal } from "../pulse.ts";
 import { sessionKey, type Session } from "../roster.ts";
 import { elapsedSince, formatDuration } from "../time.ts";
 import { el, setAttr, setHidden, setText, svgEl } from "./dom.ts";
-import { createStripChildren } from "./strip-children.ts";
+import { createStripMore } from "./strip-more.ts";
 
 const PULSE_WIDTH = 120;
 const PULSE_HEIGHT = 28;
@@ -30,9 +31,12 @@ export interface StripView {
   tick(now: number): void;
   /** shows a short message in the strip's corner, the way a copy does */
   flash(text: string): void;
+  /** opens or closes the drawer (trail and subagents), when there is anything in it */
+  toggleMore(): void;
 }
 
-export function createStrip(onCopy: (text: string) => Promise<boolean>): StripView {
+/** `openKeys` holds the session keys whose drawer is open; it outlives any one strip */
+export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys: Set<string>): StripView {
   const root = el("article", "strip");
   root.tabIndex = 0;
 
@@ -56,21 +60,25 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>): StripVi
   resume.append(el("span", "strip-resume-text", "resume"));
   setHidden(resume, true);
   meta.append(project, branch, resume);
+  const now = el("div", "strip-now");
   const activity = el("p", "strip-activity");
-  body.append(title, meta, activity);
+  const trailToggle = el("button", "strip-trail-toggle", "trail");
+  trailToggle.type = "button";
+  trailToggle.setAttribute("aria-keyshortcuts", TRAIL_KEY);
+  setHidden(trailToggle, true);
+  now.append(activity, trailToggle);
+  body.append(title, meta, now);
 
   const side = el("div", "strip-side");
   const crew = el("p", "strip-crew");
   const agent = el("span", "strip-agent");
   const model = el("span", "strip-model");
-  // a disclosure when the server sends children, a plain count when it doesn't
+  // a second door to the drawer when the server sends children, a plain count when it doesn't
   const subagents = el("button", "strip-subagents");
   subagents.type = "button";
-  const childrenId = `strip-children-${++stripCount}`;
-  const childList = createStripChildren(childrenId);
-  setHidden(childList.root, true);
-  let expanded = false;
-  let listed = 0;
+  const moreId = `strip-more-${++stripCount}`;
+  const more = createStripMore(moreId);
+  setHidden(more.root, true);
   crew.append(agent, model, subagents);
 
   const pulse = svgEl("svg", "strip-pulse");
@@ -94,29 +102,45 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>): StripVi
   copied.setAttribute("role", "status");
   setHidden(copied, true);
 
-  root.append(state, body, side, childList.root, copied);
-
-  function setExpanded(next: boolean): void {
-    expanded = next;
-    setHidden(childList.root, !next);
-    root.classList.toggle("is-expanded", next);
-    describeToggle();
-  }
-
-  function describeToggle(): void {
-    const hasList = listed > 0;
-    setAttr(subagents, "aria-controls", hasList ? childrenId : null);
-    setAttr(subagents, "aria-expanded", hasList ? String(expanded) : null);
-    setAttr(subagents, "aria-label", hasList ? `${expanded ? "hide" : "show"} ${listed} subagents` : null);
-  }
-
-  subagents.addEventListener("click", (event) => {
-    event.stopPropagation();
-    if (!subagents.disabled) setExpanded(!expanded);
-  });
+  root.append(state, body, side, more.root, copied);
 
   let current: Session | null = null;
   let copiedTimer = 0;
+
+  const hasMore = (session: Session): boolean => session.trail.length > 0 || session.children.length > 0;
+
+  // both toggles open the same drawer, so both report the same state
+  function showMore(session: Session): void {
+    const key = sessionKey(session);
+    if (!hasMore(session)) openKeys.delete(key);
+    const open = openKeys.has(key);
+    setHidden(more.root, !open);
+    const verb = open ? "hide" : "show";
+    const name = displayTitle(session);
+    const listed = session.children.length;
+    setHidden(trailToggle, session.trail.length === 0);
+    setAttr(trailToggle, "aria-controls", moreId);
+    setAttr(trailToggle, "aria-expanded", String(open));
+    setAttr(trailToggle, "aria-label", `${verb} trail for ${name}`);
+    setAttr(trailToggle, "title", `${verb} what this session has been doing (${TRAIL_KEY})`);
+    setAttr(subagents, "aria-controls", listed > 0 ? moreId : null);
+    setAttr(subagents, "aria-expanded", listed > 0 ? String(open) : null);
+    setAttr(subagents, "aria-label", listed > 0 ? `${verb} ${listed} subagents` : null);
+  }
+
+  function toggleMore(): void {
+    if (!current || !hasMore(current)) return;
+    const key = sessionKey(current);
+    if (!openKeys.delete(key)) openKeys.add(key);
+    showMore(current);
+  }
+
+  for (const toggle of [trailToggle, subagents]) {
+    toggle.addEventListener("click", (event) => {
+      event.stopPropagation();
+      toggleMore();
+    });
+  }
 
   function flash(text: string): void {
     setText(copied, text);
@@ -192,10 +216,8 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>): StripVi
       setHidden(subagents, session.subagents <= 0 && !hasList);
       subagents.disabled = !hasList;
       subagents.classList.toggle("is-idle", session.subagents <= 0);
-      listed = kids.length;
-      if (!hasList && expanded) setExpanded(false);
-      describeToggle();
-      childList.update(kids);
+      more.update(session, now);
+      showMore(session);
 
       const paths = pulsePaths(session.pulse, PULSE_WIDTH, PULSE_HEIGHT);
       setAttr(pulseLine, "d", paths.line);
@@ -228,6 +250,7 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>): StripVi
       if (current) setText(ageValue, formatDuration(elapsedSince(current.state_since, now)));
     },
     flash,
+    toggleMore,
   };
   return view;
 }

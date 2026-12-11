@@ -404,6 +404,24 @@
   font-size: 0.75rem;
 }
 
+/* the last few steps, newest first, one clipped line each */
+.map-detail-step {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--ink-3);
+}
+
+.map-detail-row + .map-detail-step {
+  margin-block-start: 0.2rem;
+}
+
+.map-detail-step.is-live {
+  color: var(--ink);
+}
+
 .map-detail-path {
   margin-block-start: 0.2rem;
   font-family: var(--font-mono);

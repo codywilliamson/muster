@@ -29,6 +29,20 @@ What goes in differs per agent, on purpose:
 
 Evidence: `ClaudeTrailTests`, `CodexTrailTests`, `GrokTrailTests`, `OpencodeTrailTests`, `CursorTrailTests` (more than 8 calls, a 5 MB line in front of the tail for the cold start, idle keeps the trail), `SessionRosterTests.A_trail_change_alone_counts_as_a_change` and `An_equal_trail_in_a_fresh_list_is_not_a_change`, the mock round trip in `RosterJsonTests`, `ListPlainTests.Ls_plain_prints_nothing_for_the_trail`, and the e2e `Ls_json_carries_the_trail_and_ls_plain_does_not_grow` on the native exe. `muster ls --json` on one Windows machine with 4 live Claude Code and 6 Antigravity sessions, 21 runs each, two rounds, wall time including process start: median 242 and 243 ms before, 240 and 247 ms after. Every Claude session there showed 8 steps in time order. Unchecked: Cursor's `createdAt` on a bubble is from memory of its storage and has not been seen in a real `state.vscdb`, and no live Codex, opencode, Cursor or Grok Build session was on the machine, so their trails are only proven on synthetic fixtures.
 
+## 2026-12-10: the trail opens in the strip's one drawer, with `.` as its key
+
+Each session now carries `trail`, its last steps. The board shows it in the drawer a strip already had for its subagents, not in a second one: the drawer holds a trail section, then a subagents section, each named in the gutter under the state block, and a section with nothing in it is left out. There is one open state per session. Two buttons lead to it, each on the line it expands: `trail` at the end of the activity line and the existing `+N sub` on the crew line, and both report the same `aria-expanded`. Two independent disclosures were the other option. They would have meant two states and two keys per strip to answer one question, what is this session up to.
+
+Steps read newest first, because the drawer sits under the activity line and the newest step is that same line: the list continues it backwards in time. The newest step is marked live only while the session is working and its activity line still equals that step, so a session that has gone back to thinking shows no live step. There is no stuck colour. A live step whose age reads `6m ago` is the signal, and it ticks with the board's clock.
+
+Open drawers are a set of `agent:id` keys held by the board, not a flag inside each strip, so one survives the one-second re-render, roster events, and a search or agent filter that removes the strip for a while. A session whose trail and children both go empty drops out of the set.
+
+The key is `.`. Every letter is a quick-navigation key in NVDA and JAWS browse mode (`t` is next table), and `/` and `'` are Firefox's quick find. Screen reader users get the real button either way. On the map the key does nothing, since a focused node's card already shows its last three steps.
+
+The `trail` button is the one change to the board at rest, so the board screenshots were retaken. Clicks inside the drawer no longer copy the folder path, so step text can be selected.
+
+Evidence: `web/test/trail.test.ts` (parser defaults, malformed steps, the cap of 8, `formatAgo`, ordering, the live step, the map's three, the key). In headless Chrome against the mock, every strip measured the same size before and after the change at 1440, 1024 and 375 px wide (100 px tall on desktop, 179.2 to 186 px at 375); opening one grew only that strip (100 to 184.6 px for three steps) and moved nothing above or beside it; no horizontal overflow, no console messages and no request off the page's origin in either theme. Against the moving mock a drawer stayed open for 13 s of roster events while its newest row followed the activity line.
+
 ## 2026-12-10: `muster wait` polls in its own process and exits 5 on a timeout
 
 `wait` is how muster reaches someone who isn't looking at the dashboard: a script runs it and pings them when it returns. It builds the same `SessionRoster` as `serve` and polls it once a second in its own process. Asking a running server over `/api/events` was the other option, but then `wait` would only work while a server is up, on a port it has to be told about.

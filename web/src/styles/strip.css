@@ -185,8 +185,18 @@
   block-size: 0.8rem;
 }
 
-.strip-activity {
+/* the activity line, with the door to its history at the end */
+.strip-now {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
   margin-block-start: 0.15rem;
+}
+
+.strip-activity {
+  flex: 1;
+  min-inline-size: 0;
   font-family: var(--font-mono);
   font-size: 0.8125rem;
   color: var(--ink-2);
@@ -228,7 +238,10 @@
   text-overflow: ellipsis;
 }
 
-.strip-subagents {
+/* the two doors to the drawer: subagents on the crew line, trail on the activity line */
+.strip-subagents,
+.strip-trail-toggle {
+  position: relative;
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -246,6 +259,18 @@
   cursor: pointer;
 }
 
+/* a hair shorter than the activity line, so the line keeps its height */
+.strip-trail-toggle {
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--ink-3);
+}
+
+/* the activity line clips, so the ring sits inside the button */
+.strip-trail-toggle:focus-visible {
+  outline-offset: -2px;
+}
+
 .strip-subagents:disabled {
   border-color: transparent;
   padding: 0;
@@ -257,7 +282,8 @@
 }
 
 /* a small caret that turns when the list is open */
-.strip-subagents:not(:disabled)::after {
+.strip-subagents:not(:disabled)::after,
+.strip-trail-toggle::after {
   content: "";
   inline-size: 0.35rem;
   block-size: 0.35rem;
@@ -267,26 +293,92 @@
   transition: transform 160ms var(--ease-out);
 }
 
-.strip-subagents[aria-expanded="true"]::after {
+.strip-subagents[aria-expanded="true"]::after,
+.strip-trail-toggle[aria-expanded="true"]::after {
   transform: translateY(0.1rem) rotate(-135deg);
 }
 
-.strip-subagents:not(:disabled):hover {
+.strip-subagents:not(:disabled):hover,
+.strip-trail-toggle:hover {
   color: var(--ink);
   border-color: var(--ink-3);
 }
 
-/* the expanded children: indented under the body column, one line each */
+/* the drawer: trail, then subagents. each section is named in the state
+   column's gutter and lists under the body column, one line each */
 
-.strip-children {
+.strip-more {
   grid-column: 1 / -1;
+  cursor: default;
+}
+
+.strip-more-section {
+  display: grid;
+  grid-template-columns: var(--state-col) minmax(0, 1fr);
+  padding-block: var(--space-2) var(--space-3);
+  border-block-start: 1px dashed var(--edge);
+}
+
+.strip-more-label {
+  padding-inline-start: var(--space-3);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.strip-trail,
+.strip-children {
   display: grid;
   gap: 0.3rem;
   margin: 0;
-  padding: var(--space-2) var(--space-3) var(--space-3) calc(var(--state-col) + var(--space-4));
-  border-block-start: 1px dashed var(--edge);
+  padding: 0 var(--space-3) 0 var(--space-4);
   list-style: none;
-  cursor: default;
+}
+
+.strip-step {
+  display: grid;
+  grid-template-columns: 0.9rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.strip-step-mark {
+  justify-self: center;
+  inline-size: 0.4rem;
+  block-size: 0.4rem;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+
+.strip-step-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+
+.strip-step-age {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* the step a working session is on now: the same blue as its glyph, breathing */
+.strip-step.is-live .strip-step-mark {
+  border-color: var(--work);
+  background: var(--work);
+  animation: breathe 2.8s ease-in-out infinite;
+}
+
+.strip-step.is-live .strip-step-text {
+  color: var(--ink);
+}
+
+.strip-step.is-live .strip-step-age {
+  color: var(--ink-2);
 }
 
 .strip-child {
@@ -545,7 +637,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .strip[data-bay="working"] .glyph-core,
-  .strip-child[data-state="working"] .glyph-core {
+  .strip-child[data-state="working"] .glyph-core,
+  .strip-step.is-live .strip-step-mark {
     animation: none;
   }
 
@@ -572,6 +665,8 @@
   .strip,
   .strip-state,
   .strip-meter-fill,
+  .strip-subagents::after,
+  .strip-trail-toggle::after,
   .board {
     transition: none;
   }
@@ -629,8 +724,21 @@
   .strip-pulse { grid-area: pulse; align-self: center; }
   .strip-context { grid-area: context; }
 
+  /* a finger needs more than the chip's own box; the strip keeps its height */
+  .strip-trail-toggle::before {
+    content: "";
+    position: absolute;
+    inset: -0.75rem -0.5rem;
+  }
+
+  .strip-more-section {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-1);
+  }
+
+  .strip-trail,
   .strip-children {
-    padding-inline-start: var(--space-5);
+    padding-inline: var(--space-3);
   }
 
   .strip-child {

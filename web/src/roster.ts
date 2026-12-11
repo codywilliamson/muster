@@ -19,6 +19,14 @@ export interface Child {
   started_at: string | null;
 }
 
+/** one thing a session did: the same kind of line as `activity` */
+export interface TrailStep {
+  at: string;
+  text: string;
+}
+
+export const MAX_TRAIL_STEPS = 8;
+
 export interface Session {
   id: string;
   agent: AgentKind;
@@ -43,6 +51,8 @@ export interface Session {
   pulse: number[];
   /** subagents / child threads; an older server omits it, parsed as empty */
   children: Child[];
+  /** recent steps, oldest first, at most MAX_TRAIL_STEPS; empty when the agent or an older server has none */
+  trail: TrailStep[];
 }
 
 export type SourceStatus = "ok" | "failing" | "absent";
@@ -91,7 +101,21 @@ function readChildren(value: unknown): Child[] {
   return value.filter(isChild).map((c) => ({ ...c, activity: c.activity ?? null, started_at: c.started_at ?? null }));
 }
 
-type WireSession = Omit<Session, "children" | "resume_command"> & { children?: unknown; resume_command?: unknown };
+function isTrailStep(value: unknown): value is TrailStep {
+  if (!isRecord(value)) return false;
+  return typeof value.at === "string" && !Number.isNaN(Date.parse(value.at)) && typeof value.text === "string" && value.text.trim() !== "";
+}
+
+// a server that sends too many keeps its newest
+function readTrail(value: unknown): TrailStep[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(isTrailStep)
+    .slice(-MAX_TRAIL_STEPS)
+    .map((step) => ({ at: step.at, text: step.text }));
+}
+
+type WireSession = Omit<Session, "children" | "resume_command" | "trail"> & { children?: unknown; resume_command?: unknown; trail?: unknown };
 
 const SOURCE_STATUSES: readonly string[] = ["ok", "failing", "absent"];
 
@@ -140,6 +164,6 @@ export function parseRoster(text: string): Roster | null {
   const generatedAt = typeof raw.generated_at === "string" ? raw.generated_at : new Date().toISOString();
   const sessions = raw.sessions
     .filter(isSession)
-    .map((s) => ({ ...s, children: readChildren(s.children), resume_command: readResume(s.resume_command) }));
+    .map((s) => ({ ...s, children: readChildren(s.children), resume_command: readResume(s.resume_command), trail: readTrail(s.trail) }));
   return { generated_at: generatedAt, sources: readSources(raw.sources), sessions };
 }
