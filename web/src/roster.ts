@@ -45,6 +45,8 @@ export interface Session {
   subagents: number;
   pid: number | null;
   entrypoint: string | null;
+  /** idle, but the agent's own data says the turn is still active and it has been quiet a while: it may still be running. an older server omits it, parsed as false */
+  stale: boolean;
   /** the command that reopens this session in its agent; null when the agent has none */
   resume_command: string | null;
   /** events per minute for the last 30 minutes, oldest first */
@@ -117,7 +119,12 @@ function readTrail(value: unknown): TrailStep[] {
     .map((step) => ({ at: step.at, text: step.text }));
 }
 
-type WireSession = Omit<Session, "children" | "resume_command" | "trail"> & { children?: unknown; resume_command?: unknown; trail?: unknown };
+type WireSession = Omit<Session, "children" | "resume_command" | "trail" | "stale"> & {
+  children?: unknown;
+  resume_command?: unknown;
+  trail?: unknown;
+  stale?: unknown;
+};
 
 const SOURCE_STATUSES: readonly string[] = ["ok", "failing", "degraded", "absent"];
 
@@ -166,6 +173,6 @@ export function parseRoster(text: string): Roster | null {
   const generatedAt = typeof raw.generated_at === "string" ? raw.generated_at : new Date().toISOString();
   const sessions = raw.sessions
     .filter(isSession)
-    .map((s) => ({ ...s, children: readChildren(s.children), resume_command: readResume(s.resume_command), trail: readTrail(s.trail) }));
+    .map((s) => ({ ...s, children: readChildren(s.children), resume_command: readResume(s.resume_command), trail: readTrail(s.trail), stale: s.stale === true }));
   return { generated_at: generatedAt, sources: readSources(raw.sources), sessions };
 }

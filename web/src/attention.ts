@@ -12,6 +12,8 @@ export const FRESH_IDLE_MS = 15 * TIME.MINUTE;
 export function bayOf(session: Session, now: number): Bay {
   if (session.state === "needs_you") return "needs_you";
   if (session.state === "working") return "working";
+  // a quiet turn the agent still marks active did not just finish
+  if (session.stale) return "standing_by";
   return elapsedSince(session.state_since, now) < FRESH_IDLE_MS ? "your_move" : "standing_by";
 }
 

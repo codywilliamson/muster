@@ -22,6 +22,7 @@ export function session(overrides: Partial<Session>): Session {
     subagents: 0,
     pid: null,
     entrypoint: null,
+    stale: false,
     resume_command: null,
     pulse: [],
     children: [],

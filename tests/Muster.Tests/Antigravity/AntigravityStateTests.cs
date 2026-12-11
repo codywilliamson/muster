@@ -58,6 +58,42 @@ public class AntigravityStateTests
     }
 
     [Test]
+    public async Task Running_status_with_no_write_for_too_long_is_stale()
+    {
+        using var dir = TempDir.Create();
+        new SummaryDbFile(dir).Row("c1", NOW - AntigravitySessionSource.WORKING_STALE_AFTER - TimeSpan.FromSeconds(1), SummaryDbFile.RUNNING);
+
+        await Assert.That(ScanOne(dir).Stale).IsTrue();
+    }
+
+    [Test]
+    public async Task Idle_status_quiet_for_a_long_time_is_not_stale()
+    {
+        using var dir = TempDir.Create();
+        new SummaryDbFile(dir).Row("c1", Ago(3600));
+
+        await Assert.That(ScanOne(dir).Stale).IsFalse();
+    }
+
+    [Test]
+    public async Task Unknown_status_quiet_for_a_long_time_is_not_stale()
+    {
+        using var dir = TempDir.Create();
+        new SummaryDbFile(dir).Row("c1", Ago(3600), "");
+
+        await Assert.That(ScanOne(dir).Stale).IsFalse();
+    }
+
+    [Test]
+    public async Task Killed_conversation_is_not_stale()
+    {
+        using var dir = TempDir.Create();
+        new SummaryDbFile(dir).Row("c1", Ago(3600), SummaryDbFile.RUNNING, killed: true);
+
+        await Assert.That(ScanOne(dir).Stale).IsFalse();
+    }
+
+    [Test]
     public async Task Killed_conversation_is_never_working()
     {
         using var dir = TempDir.Create();

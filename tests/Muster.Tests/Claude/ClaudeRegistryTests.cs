@@ -19,6 +19,7 @@ public class ClaudeRegistryTests
 
         await Assert.That(session.State).IsEqualTo(expected);
         await Assert.That(session.Pid).IsEqualTo(100);
+        await Assert.That(session.Stale).IsFalse();
         await Assert.That(session.Agent).IsEqualTo(AgentKind.Claude);
         await Assert.That(session.Entrypoint).IsEqualTo("cli");
         await Assert.That(session.Project).IsEqualTo("demo-app");

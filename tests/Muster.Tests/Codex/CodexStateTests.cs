@@ -49,6 +49,33 @@ public class CodexStateTests
     }
 
     [Test]
+    public async Task Open_turn_quiet_past_the_cutoff_is_stale()
+    {
+        using var dir = TempDir.Create();
+        new RolloutFile(dir, Ago(3600), "s1").TaskStarted(Ago(TimeSpan.FromMinutes(12))).Touch(Ago(TimeSpan.FromMinutes(11)));
+
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().Stale).IsTrue();
+    }
+
+    [Test]
+    public async Task Ended_turn_quiet_for_a_long_time_is_not_stale()
+    {
+        using var dir = TempDir.Create();
+        new RolloutFile(dir, Ago(3600), "s1").TaskStarted(Ago(TimeSpan.FromMinutes(13))).TaskComplete(Ago(TimeSpan.FromMinutes(12))).Touch(Ago(TimeSpan.FromMinutes(11)));
+
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().Stale).IsFalse();
+    }
+
+    [Test]
+    public async Task Working_turn_is_not_stale()
+    {
+        using var dir = TempDir.Create();
+        new RolloutFile(dir, Ago(300), "s1").TaskStarted(Ago(20)).Touch(Ago(20));
+
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().Stale).IsFalse();
+    }
+
+    [Test]
     public async Task Aborted_turn_is_idle_with_no_activity()
     {
         using var dir = TempDir.Create();

@@ -82,6 +82,8 @@ static class OpencodeSnapshotBuilder
             Pulse: OpencodePulse.Build(data.PartMs, now),
             Children: children.Children)
         {
+            // still in progress by opencode's own data but not working, and not waiting on a question
+            Stale = turn.InProgress && state == SessionState.Idle,
             Trail = data.Trail,
         };
     }

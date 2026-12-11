@@ -2,6 +2,19 @@
 
 Newest first. Each entry says what was decided, why, and the evidence. Superseded entries stay, marked as such.
 
+## 2026-12-11: a quiet turn the agent still marks active is stale, and wait does not call it done
+
+`muster wait --for done` fired on turns that were still running. `WaitWatch` counts "seen working, now idle" as done, and every source but Claude flips a working session to `idle` after `WORKING_STALE_AFTER` (10 quiet minutes), so one long tool call looked like a finish.
+
+Evidence: the sources already parse the finish signal and discard it at the `State` assignment. Codex and Grok keep `TurnActive` (`state.TurnActive && !working`), opencode `OpencodeTurn.InProgress`, Antigravity a `Busy` run status. A turn that really ended has `TurnActive` false, so "ended and quiet" and "active and quiet" are different in the data.
+
+- **`SessionSnapshot.Stale`.** True only when the agent's own data says the turn is active but it has been quiet past the cutoff. `State` stays `idle`, because `working` for a crashed turn is what the cutoff exists to prevent. Claude never sets it (its status is a live registry value). Antigravity `Unknown` status is not stale (its recency window is a guess, not an active-turn signal), nor is a killed conversation. An opencode question still waiting past the cutoff is `needs_you`, not stale.
+- **Wait ignores stale.** A stale idle is not done and does not leave the seen-working set, so the real end later still fires `done` once. No new flag; `--timeout` bounds the wait.
+- **Wire and dashboard.** `stale` is on every session, after `resume_command`; children are not snapshots and have none. A flip alone is a roster change (record equality). Plain output is unchanged: the `session` and `child` lines get no new field. The dashboard puts a stale session in standing by, not just finished, and says "quiet 14m, may still be running" in place of "idle 14m".
+- **Cursor.** A composer whose run marker (`unfinishedRunAt`, header or composerData, or status `generating`) is still set but whose chat has been quiet past the cutoff is stale. An unmarked aborted composer is not (issue 15).
+
+Evidence of the fix: `WaitWatchTests` (stale idle is not done, stale then real end is, done once per turn), a stale and a not-stale test per source next to the 11-minute tests, exact wire strings in `RosterJsonTests`, and the mock round trip with one stale session.
+
 ## 2026-12-11: a source reports degraded when it skipped files it could stat but not read
 
 `sources[].status` was `failing` only when `Scan` threw, so a source that couldn't open or parse a file skipped it and said `ok`. `ok` with 0 sessions could mean an empty machine or a fully unreadable one, and the spec admitted it. This entry settles the contract; each source starts counting in a later change (all six return `Skipped: 0` for now).
@@ -288,3 +301,13 @@ Evidence: `dotnet new s3-cli` on SDK 10.0.401 restored with a NU1903 warning and
 The tool publishes as one NativeAOT binary and uses `XenoAtom.CommandLine` for parsing and `XenoAtom.Terminal` (+ `.UI` for the spinner and prompts) for output. All of them publish with zero IL2xxx/IL3xxx warnings, which matters because warnings are errors here. JSON is source-generated, and there is no hosting, DI container or logging framework, which keeps startup fast and the binary small.
 
 Evidence: `dotnet build.cs ci` passes on the template's own CI, publishing the native exe and running the e2e suite against it.
+
+## 2026-12-11: Cursor working comes from the run marker, not status (#15)
+
+A running Cursor subagent was observed with composer status `aborted` or `none`, `unfinishedRunAt` set in the header and in composerData, no `lastUpdatedAt` anywhere, and a `conversationState` that grew over a minute (6013 to 6817 chars). Of 37 subagents in one store, none ever read `generating`. So the 2026-12-10 rule (status `generating`, recent write) was wrong for them.
+
+Working is now: `unfinishedRunAt` in the header or composerData, or status `generating`; a stale status never hides the marker. Recency is `lastUpdatedAt`, else the later of `conversationCheckpointLastUpdatedAt` and the last scan that saw the `conversationState` length change, else `createdAt`. The first sighting only records the length and counts as no growth, so a restart (or a row re-entering the window) never makes a frozen run look fresh: it reads idle and stale until a later scan sees the conversation move. A marked row with no `lastUpdatedAt` is also kept in the window by that recency rather than by `createdAt`, and a parent waiting on a working subagent takes the subagent's recency. The `composerHeaders.recency` column the query filters on stays frozen at spawn for these rows (issue 15), so a marked run older than the scan window is still dropped by the SQL before the builder sees it; that is not widened here. The length comes from the value muster already reads, and its content is never parsed. Growth with no bubble list is one pulse event. A parent whose subagent is working counts it (`subagents` 1) and is not stale while it waits.
+
+Still unknown: whether `unfinishedRunAt` clears when a subagent finishes normally, and whether a crash leaves it set. So a marked run whose conversation stops changing goes idle after `WORKING_STALE_AFTER` (10 minutes) measured from the last change, and such a run is flagged `Stale`. If the marker turns out to clear reliably, the cutoff for marked runs could be dropped.
+
+Evidence: `CursorRunMarkerTests` on a fixture shaped like the observed row (15 minutes old, growing, idle once the marker clears, frozen run idle from last growth, parent plus child). 7 of its 12 cases fail with the old `Generating` rule. Checkpoint time is combined with growth by taking the later one, a deviation from a strict chain, so a frozen checkpoint cannot hide live growth.

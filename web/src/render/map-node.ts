@@ -1,6 +1,6 @@
 import type { Bay } from "../attention.ts";
 import { agentLabel } from "../agents.ts";
-import { BAY_COPY, BAY_GLYPH } from "../bays.ts";
+import { agePrefixOf, BAY_COPY, BAY_GLYPH, STALE_NOTE } from "../bays.ts";
 import { CHILD_GLYPH, CHILD_LABEL, childActivity } from "../child-state.ts";
 import { COPY_FEEDBACK, RESUME_GLYPH } from "../copy.ts";
 import { compactModel, contextFill, displayTitle } from "../labels.ts";
@@ -50,7 +50,7 @@ function sessionRows(session: Session, bay: Bay, now: number): DetailRow[] {
   const rows: DetailRow[] = [{ text: displayTitle(session), className: "map-detail-title" }];
   rows.push({ text: [session.project, session.branch].filter(Boolean).join(" on ") });
   rows.push({
-    text: `${BAY_COPY[bay].label} · ${BAY_COPY[bay].agePrefix} ${formatDuration(elapsedSince(session.state_since, now))}`,
+    text: `${BAY_COPY[bay].label} · ${agePrefixOf(session, bay)} ${formatDuration(elapsedSince(session.state_since, now))}${session.stale ? `, ${STALE_NOTE}` : ""}`,
     className: `map-detail-state is-${bay}`,
   });
   rows.push({ text: session.activity ?? "no activity reported", className: "map-detail-activity" });
@@ -144,7 +144,7 @@ export function createSessionNode(detail: MapDetail, onCopy: (text: string) => P
       setAttr(
         root,
         "aria-label",
-        `${name}, ${agentLabel(session.agent)} in ${session.project}: ${BAY_COPY[bay].label.toLowerCase()}, ${BAY_COPY[bay].agePrefix} ${ageText}. activate to copy path`,
+        `${name}, ${agentLabel(session.agent)} in ${session.project}: ${BAY_COPY[bay].label.toLowerCase()}, ${agePrefixOf(session, bay)} ${ageText}${session.stale ? `, ${STALE_NOTE}` : ""}. activate to copy path`,
       );
     },
   };

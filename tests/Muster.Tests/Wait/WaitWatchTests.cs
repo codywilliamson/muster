@@ -97,6 +97,56 @@ public class WaitWatchTests
     }
 
     [Test]
+    public async Task A_stale_idle_is_not_done()
+    {
+        var watch = new WaitWatch(WaitTarget.Done, null);
+
+        watch.Observe([S("a", SessionState.Working)]);
+
+        await Assert.That(watch.Observe([Stale("a")])).IsNull();
+    }
+
+    [Test]
+    public async Task A_stale_idle_then_the_real_end_is_done()
+    {
+        var watch = new WaitWatch(WaitTarget.Done, null);
+
+        watch.Observe([S("a", SessionState.Working)]);
+        var quiet = watch.Observe([Stale("a")]);
+        var ended = watch.Observe([S("a", SessionState.Idle)]);
+
+        await Assert.That(quiet).IsNull();
+        await Assert.That(ended!.Reason).IsEqualTo(WaitReason.Done);
+    }
+
+    [Test]
+    public async Task A_stale_idle_then_working_again_then_idle_is_done_once()
+    {
+        var watch = new WaitWatch(WaitTarget.Done, null);
+
+        watch.Observe([S("a", SessionState.Working)]);
+        watch.Observe([Stale("a")]);
+        watch.Observe([S("a", SessionState.Working)]);
+        var ended = watch.Observe([S("a", SessionState.Idle)]);
+        var again = watch.Observe([S("a", SessionState.Idle)]);
+
+        await Assert.That(ended!.Reason).IsEqualTo(WaitReason.Done);
+        await Assert.That(again).IsNull();
+    }
+
+    [Test]
+    public async Task A_session_first_seen_stale_never_fires_done()
+    {
+        var watch = new WaitWatch(WaitTarget.Done, null);
+
+        watch.Observe([Stale("a")]);
+
+        await Assert.That(watch.Observe([S("a", SessionState.Idle)])).IsNull();
+    }
+
+    static SessionSnapshot Stale(string id) => S(id, SessionState.Idle) with { Stale = true };
+
+    [Test]
     public async Task The_same_id_under_another_agent_is_another_session()
     {
         var watch = new WaitWatch(WaitTarget.Done, null);

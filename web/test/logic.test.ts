@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { agentLabel, agentsPresent } from "../src/agents.ts";
+import { agePrefixOf, STALE_NOTE } from "../src/bays.ts";
 import { bayOf, countByBay, FRESH_IDLE_MS, groupByAttention } from "../src/attention.ts";
 import { nextBackoff } from "../src/connection.ts";
 import { compactModel, compactTokens, contextFill, displayTitle } from "../src/labels.ts";
@@ -35,6 +36,7 @@ function session(overrides: Partial<Session>): Session {
     pid: null,
     entrypoint: null,
     resume_command: null,
+    stale: false,
     pulse: [],
     children: [],
     trail: [],
@@ -100,9 +102,9 @@ describe("attention order", () => {
       groups.map((g) => [g.bay, g.sessions.map((s) => s.project)]),
       [
         ["needs_you", ["relay"]],
-        ["your_move", ["notes-sync", "tide-chart", "quickfind"]],
+        ["your_move", ["notes-sync", "quickfind"]],
         ["working", ["relay-kit", "muster", "storefront-admin"]],
-        ["standing_by", ["infra"]],
+        ["standing_by", ["tide-chart", "infra"]],
       ],
     );
   });
@@ -124,8 +126,15 @@ describe("attention order", () => {
     );
   });
 
+  it("keeps a stale idle session out of the just finished bay", () => {
+    const quiet = session({ state: "idle", state_since: new Date(NOW - 12 * TIME.MINUTE).toISOString(), stale: true });
+    const ended = session({ state: "idle", state_since: new Date(NOW - 12 * TIME.MINUTE).toISOString() });
+    assert.equal(bayOf(quiet, NOW), "standing_by");
+    assert.equal(bayOf(ended, NOW), "your_move");
+  });
+
   it("counts every bay", () => {
-    assert.deepEqual(countByBay(mock.sessions, NOW), { needs_you: 1, your_move: 3, working: 3, standing_by: 1 });
+    assert.deepEqual(countByBay(mock.sessions, NOW), { needs_you: 1, your_move: 2, working: 3, standing_by: 2 });
   });
 });
 
@@ -205,6 +214,20 @@ describe("agents", () => {
 });
 
 describe("wire parsing and signals", () => {
+  it("reads stale from the wire and treats a missing or odd value as false", () => {
+    const raw = (stale: unknown): unknown => ({ ...mock.sessions[0], stale });
+    const parsed = parseRoster(JSON.stringify({ generated_at: "x", sessions: [raw(true), raw(undefined), raw("yes")] }));
+    assert.deepEqual(parsed?.sessions.map((s) => s.stale), [true, false, false]);
+    assert.deepEqual(mock.sessions.filter((s) => s.stale).map((s) => s.project), ["tide-chart"]);
+  });
+
+  it("words a stale session as quiet and possibly still running", () => {
+    const stale = session({ state: "idle", stale: true });
+    assert.equal(agePrefixOf(stale, "standing_by"), "quiet");
+    assert.equal(agePrefixOf(session({ state: "idle" }), "standing_by"), "idle");
+    assert.equal(STALE_NOTE, "may still be running");
+  });
+
   it("rejects junk and drops malformed sessions", () => {
     assert.equal(parseRoster("nope"), null);
     assert.equal(parseRoster("{}"), null);

@@ -84,6 +84,10 @@ public sealed class AntigravitySessionSource : ISessionSource
         }
     }
 
+    // busy by the agent's own status but quiet past the cutoff
+    static bool IsStale(AntigravitySummary row, DateTimeOffset now) =>
+        !row.Killed && AntigravityRunStatusParser.Parse(row.Status) == AntigravityRunStatus.Busy && now - row.LastModifiedAt > WORKING_STALE_AFTER;
+
     static bool IsWorking(AntigravitySummary row, DateTimeOffset now)
     {
         if (row.Killed)
@@ -124,7 +128,10 @@ public sealed class AntigravitySessionSource : ISessionSource
             Pid: null,
             Entrypoint: Entrypoint(row.Source),
             Pulse: _pulses[row.Id].Build(now),
-            Children: children.Children);
+            Children: children.Children)
+        {
+            Stale = IsStale(row, now),
+        };
     }
 
     // cwd may be a windows or posix path whatever machine runs the code

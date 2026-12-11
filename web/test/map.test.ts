@@ -31,6 +31,7 @@ function session(overrides: Partial<Session>): Session {
     pid: null,
     entrypoint: null,
     resume_command: null,
+    stale: false,
     pulse: [],
     children: [],
     trail: [],
