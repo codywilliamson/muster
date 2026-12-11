@@ -14,16 +14,11 @@ sealed class CursorSnapshotBuilder(CursorWorkspaceFolders folders)
 
     readonly Dictionary<string, CursorTrack> _tracks = [];
 
-    // ids whose run marker is still set but whose chat has been quiet past WORKING_STALE_AFTER, as of the last Build.
-    // they read idle; a follow-up can show them as stale
-    public IReadOnlySet<string> RunMarkedActiveButQuiet { get; private set; } = new HashSet<string>();
-
     public List<SessionSnapshot> Build(IReadOnlyList<CursorComposer> composers, DateTimeOffset now, TimeSpan window)
     {
         var cutoffMs = (now - window).ToUnixTimeMilliseconds();
         var live = composers.Where(c => c.Header.UpdatedMs >= cutoffMs).ToList();
         ForgetMissing(live);
-        var quiet = new HashSet<string>();
         var readings = new Dictionary<string, CursorReading>();
         // children first: a working subagent keeps the parent that waits on it from going quiet
         foreach (var child in live.Where(c => c.Header.ParentId is not null))
@@ -43,12 +38,6 @@ sealed class CursorSnapshotBuilder(CursorWorkspaceFolders folders)
             readings[root.Header.Id] = Track(root, now, childWorking: kids.Working > 0);
         }
 
-        foreach (var (id, reading) in readings.Where(r => r.Value.MarkedActiveButQuiet))
-        {
-            quiet.Add(id);
-        }
-
-        RunMarkedActiveButQuiet = quiet;
         return live
             .Where(c => c.Header.ParentId is null)
             .Select(c => Snapshot(c, readings[c.Header.Id], now, children.GetValueOrDefault(c.Header.Id) ?? ChildList.Empty))
@@ -137,6 +126,7 @@ sealed class CursorSnapshotBuilder(CursorWorkspaceFolders folders)
             Children: children.Children)
         {
             Trail = detail?.Trail ?? [],
+            Stale = reading.MarkedActiveButQuiet,
         };
     }
 

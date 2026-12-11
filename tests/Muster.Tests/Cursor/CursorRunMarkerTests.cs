@@ -194,18 +194,46 @@ public class CursorRunMarkerTests
     }
 
     [Test]
-    public async Task Builder_flags_a_marked_run_that_went_quiet_but_not_a_finished_one()
+    public async Task Marked_run_frozen_past_the_cutoff_is_idle_and_stale()
     {
-        static CursorComposer Composer(string id, bool marked) => new(
-            new CursorHeader(id, null, null, null, null, NOW.ToUnixTimeMilliseconds(), NOW.ToUnixTimeMilliseconds(), false, null, marked, false, false, null),
-            null);
-        var builder = new CursorSnapshotBuilder(new CursorWorkspaceFolders(Path.Combine(Path.GetTempPath(), "muster-no-such-dir")));
-        var composers = new[] { Composer("run", marked: true), Composer("done", marked: false) };
-        builder.Build(composers, NOW, WINDOW);
-        await Assert.That(builder.RunMarkedActiveButQuiet).IsEmpty();
+        using var dir = TempDir.Create();
+        var data = CursorUserData.Create(dir);
+        data.Add(Subagent(6013));
+        var source = Source(data);
+        source.Scan(NOW);
 
-        builder.Build(composers, NOW + CUTOFF + TimeSpan.FromMinutes(1), WINDOW);
+        var snapshot = source.Scan(NOW + CUTOFF + TimeSpan.FromMinutes(1)).Sessions.Single();
 
-        await Assert.That(builder.RunMarkedActiveButQuiet).IsEquivalentTo(["run"]);
+        await Assert.That(snapshot.State).IsEqualTo(SessionState.Idle);
+        await Assert.That(snapshot.Stale).IsTrue();
+    }
+
+    [Test]
+    public async Task Unmarked_aborted_composer_quiet_eleven_minutes_is_idle_not_stale()
+    {
+        using var dir = TempDir.Create();
+        var data = CursorUserData.Create(dir);
+        data.Add(new FakeComposer("c1", Ago(TimeSpan.FromMinutes(11))) { Status = "aborted" });
+
+        var result = Source(data).Scan(NOW).Sessions.Single();
+
+        await Assert.That(result.State).IsEqualTo(SessionState.Idle);
+        await Assert.That(result.Stale).IsFalse();
+    }
+
+    [Test]
+    public async Task Growing_marked_run_is_working_and_not_stale()
+    {
+        using var dir = TempDir.Create();
+        var data = CursorUserData.Create(dir);
+        data.Add(Subagent(6013));
+        var source = Source(data);
+        source.Scan(NOW);
+        Reseed(data, Subagent(6505));
+
+        var snapshot = source.Scan(NOW + CUTOFF + TimeSpan.FromMinutes(1)).Sessions.Single();
+
+        await Assert.That(snapshot.State).IsEqualTo(SessionState.Working);
+        await Assert.That(snapshot.Stale).IsFalse();
     }
 }
