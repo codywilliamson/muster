@@ -13,16 +13,14 @@ import { sessionKey, type Session } from "../roster.ts";
 import { elapsedSince, formatDuration } from "../time.ts";
 import { el, setAttr, setHidden, setText, svgEl } from "./dom.ts";
 import { createDrawer } from "./drawer.ts";
-import { createRing, playBeat, playSignal, type SignalKind } from "./signals.ts";
+import { createNewsTag } from "./news-tag.ts";
+import { createRing, playBeat, playSignal } from "./signals.ts";
 import { createStripMore } from "./strip-more.ts";
 
 const PULSE_WIDTH = 120;
 const PULSE_HEIGHT = 28;
 const CONTEXT_WARN_RATIO = 0.8;
 const COPIED_FLASH_MS = 1600;
-/** how long "changed while away" stays up once you are back */
-const NEWS_HOLD_MS = 8000;
-const NEWS_FADE = 0.06;
 const RESUME_LABEL = "resume";
 const RESUME_DONE_LABEL = "copied";
 let stripCount = 0;
@@ -126,11 +124,10 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys
   copied.setAttribute("role", "status");
   setHidden(copied, true);
 
-  const news = el("span", "strip-news", "changed while away");
-  setHidden(news, true);
+  const news = createNewsTag(root);
   const ring = createRing();
 
-  root.append(state, body, side, more.root, copied, news, ring);
+  root.append(state, body, side, more.root, copied, news.root, ring);
 
   let current: Session | null = null;
   let copiedTimer = 0;
@@ -138,7 +135,6 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys
   let lastPulse: readonly number[] = [];
   let lastFill = "";
   let lastRatio: number | null = null;
-  let newsFade: Animation | null = null;
 
   const hasMore = (session: Session): boolean => session.trail.length > 0 || session.children.length > 0;
 
@@ -221,16 +217,8 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys
     }
   });
 
-  function clearNews(): void {
-    newsFade?.cancel();
-    newsFade = null;
-    setHidden(news, true);
-  }
-  // looking at the strip is reading the news
-  root.addEventListener("pointerenter", clearNews);
-  root.addEventListener("focusin", clearNews);
-
-  function drawPulse(session: Session, mode: MotionMode): void {
+  // redrawn in place: the line is a reading, and a reading that slides once a minute is decoration
+  function drawPulse(session: Session): void {
     if (session.pulse === lastPulse) return;
     const advanced = mode === "full" && pulseAdvanced(lastPulse, session.pulse);
     lastPulse = session.pulse;
@@ -351,16 +339,7 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys
     signal(kind, mode, box, delay) {
       playSignal(kind, { ring, glyph }, mode, box, delay);
     },
-    markNews() {
-      clearNews();
-      setHidden(news, false);
-      const hold = [{ opacity: 0 }, { opacity: 1, offset: NEWS_FADE }, { opacity: 1, offset: 1 - NEWS_FADE }, { opacity: 0 }];
-      const fade = news.animate(hold, { duration: NEWS_HOLD_MS });
-      newsFade = fade;
-      fade.onfinish = () => {
-        if (newsFade === fade) clearNews();
-      };
-    },
+    markNews: news.mark,
   };
   return view;
 }

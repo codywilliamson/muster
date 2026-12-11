@@ -361,7 +361,9 @@ function start(): void {
       awayBays = null;
       if (keys.length === 0) return;
       render();
+      // both views are tagged, so the news is there whichever one is showing or shown next
       board.markNews(keys);
+      map.markNews(keys);
       announcer.textContent = `${keys.length} ${keys.length === 1 ? "session" : "sessions"} changed while you were away`;
     },
     () => {

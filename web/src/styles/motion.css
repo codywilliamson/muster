@@ -84,9 +84,9 @@
   outline-color: transparent;
 }
 
-/* "changed while away": sits on the strip's top edge, covers nothing */
+/* "changed while away": sits on the top edge of a strip or map node, covers nothing */
 
-.strip-news {
+.news-tag {
   position: absolute;
   inset-block-start: -0.6rem;
   inset-inline-start: var(--space-3);

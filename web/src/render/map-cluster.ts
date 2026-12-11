@@ -17,6 +17,8 @@ import { createChildNode, createSessionNode, setPosition, type ChildNode, type S
 export interface ClusterView {
   root: HTMLElement;
   update(cluster: Cluster, layout: ClusterLayout, now: number, quiet: boolean): void;
+  /** tags the nodes of these sessions as changed while the tab was hidden */
+  markNews(keys: readonly string[]): void;
 }
 
 interface SessionEntry {
@@ -150,6 +152,9 @@ export function createClusterView(detail: MapDetail, onCopy: (text: string) => P
 
   return {
     root,
+    markNews(keys) {
+      for (const key of keys) entries.get(key)?.node.markNews();
+    },
     update(cluster, layout, now, quiet) {
       root.style.inlineSize = `${layout.width}px`;
       root.style.blockSize = `${layout.height}px`;

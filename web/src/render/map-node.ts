@@ -11,6 +11,7 @@ import { mapTrailRows } from "../trail.ts";
 import { stateSignal } from "../motion/change.ts";
 import { motionMode } from "../motion/mode.ts";
 import { el, setAttr, setText } from "./dom.ts";
+import { createNewsTag } from "./news-tag.ts";
 import { createRing, playSignal } from "./signals.ts";
 import type { DetailActionSource, DetailRow, MapDetail } from "./map-detail.ts";
 
@@ -22,6 +23,8 @@ export interface SessionNode {
   root: HTMLElement;
   /** `quiet` skips the state signal: the map was hidden, so the change is not news to play now */
   update(session: Session, bay: Bay, now: number, quiet: boolean): void;
+  /** marks the node as changed while the tab was hidden; clears itself */
+  markNews(): void;
 }
 
 export interface ChildNode {
@@ -83,7 +86,8 @@ export function createSessionNode(detail: MapDetail, onCopy: (text: string) => P
   crewLine.append(crew, subs);
   body.append(title, state, crewLine);
   const ring = createRing();
-  root.append(head, body, ring);
+  const news = createNewsTag(root);
+  root.append(head, body, news.root, ring);
   const size = { w: GEOMETRY.sessionW, h: GEOMETRY.sessionH };
 
   let current: { session: Session; bay: Bay; now: number } | null = null;
@@ -117,6 +121,7 @@ export function createSessionNode(detail: MapDetail, onCopy: (text: string) => P
 
   return {
     root,
+    markNews: news.mark,
     update(session, bay, now, quiet) {
       if (current?.bay !== bay) {
         head.innerHTML = BAY_GLYPH[bay];
@@ -125,7 +130,7 @@ export function createSessionNode(detail: MapDetail, onCopy: (text: string) => P
         // nodes never change place, so the same one-shots as the board mark the change
         const kind = current ? stateSignal(current.bay, bay) : null;
         const glyph = head.firstElementChild;
-        if (current && kind && glyph && !quiet) playSignal(kind, { ring, glyph }, motionMode(), size);
+        if (kind && glyph && !quiet) playSignal(kind, { ring, glyph }, motionMode(), size);
       }
       current = { session, bay, now };
       root.dataset.key = sessionKey(session);
