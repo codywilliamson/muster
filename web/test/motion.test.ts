@@ -57,6 +57,22 @@ describe("flip", () => {
   });
 });
 
+describe("displaced strips", () => {
+  it("calls a move that crosses columns a column change, and a straight drop not", () => {
+    assert.equal(changesColumn({ key: "a", dx: 0, dy: -120 }), false);
+    assert.equal(changesColumn({ key: "a", dx: 0.3, dy: -120 }), false);
+    assert.equal(changesColumn({ key: "a", dx: -640, dy: 120 }), true);
+    assert.equal(changesColumn({ key: "a", dx: 640, dy: 0 }), true);
+  });
+
+  it("shortens a long move to a nudge the same way, and leaves a short one alone", () => {
+    const nudge = dampedMove({ key: "a", dx: -600, dy: 800 }, 10);
+    assert.equal(nudge.key, "a");
+    assert.ok(Math.abs(nudge.dx - -6) < 1e-9 && Math.abs(nudge.dy - 8) < 1e-9, JSON.stringify(nudge));
+    assert.deepEqual(dampedMove({ key: "a", dx: 3, dy: 4 }, 10), { key: "a", dx: 3, dy: 4 });
+  });
+});
+
 describe("board shape", () => {
   const a = session({ id: "a", state: "needs_you" });
   const b = session({ id: "b", state: "working", trail: [{ at: new Date(NOW).toISOString(), text: "Bash: x" }] });

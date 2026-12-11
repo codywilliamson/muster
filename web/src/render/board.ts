@@ -2,12 +2,13 @@ import { BAY_ORDER, groupByAttention, type Bay } from "../attention.ts";
 import { BAY_COPY } from "../bays.ts";
 import { displayTitle } from "../labels.ts";
 import { boardShape } from "../motion/board-shape.ts";
-import { planFlip, staggerDelay, type Box } from "../motion/flip.ts";
+import { boardMotion, stateSignal, type SignalKind } from "../motion/change.ts";
+import { changesColumn, dampedMove, planFlip, staggerDelay, type Box } from "../motion/flip.ts";
 import { motionMode, type MotionMode } from "../motion/mode.ts";
 import { motionTokens } from "../motion/tokens.ts";
 import { sessionKey, type Session } from "../roster.ts";
 import { el, setHidden } from "./dom.ts";
-import { arrive, boxOf, depart, measure, settle, travel } from "./flip-play.ts";
+import { appear, arrive, boxOf, depart, measure, nudge, settle, travel } from "./flip-play.ts";
 import { createRoller, type Roller } from "./roller.ts";
 import { createStrip, type StripView } from "./strip.ts";
 
@@ -41,6 +42,8 @@ const REVEAL_STEPS = 6;
 /** how far apart the displaced strips set off, and the most any of them waits */
 const RIPPLE_STEP_MS = 6;
 const RIPPLE_CAP_MS = 72;
+/** a strip making room that would have to cross columns nods this far instead, so only the one that changed travels */
+const NUDGE_PX = 12;
 const MOVING_CLASS = "is-moving";
 
 interface BayChange {
@@ -205,15 +208,17 @@ export function createBoard(host: HTMLElement, onCopy: (text: string) => Promise
       };
       plan.enters.sort((a, b) => place(a) - place(b));
       if (mode === "full") {
-        // what changed goes first; the strips making room follow in a short ripple down the board,
-        // which also spreads the repaint when their flights end
+        // what changed is the one thing that travels the whole way. strips making room slide straight
+        // over in a short ripple down the board (which also spreads the repaint when their flights end);
+        // one that would have to cross columns only nods, or a bay of them criss-crossing hides the news
         let rank = 0;
         plan.moves.sort((a, b) => place(a.key) - place(b.key));
         for (const move of plan.moves) {
           const node = after.get(move.key);
-          const lifted = changed.has(move.key);
-          const delay = lifted ? 0 : staggerDelay(++rank, RIPPLE_STEP_MS, RIPPLE_CAP_MS);
-          if (node) travel(node, move, lifted, delay);
+          if (!node) continue;
+          if (changed.has(move.key)) travel(node, move, true, 0);
+          else if (changesColumn(move)) nudge(node, dampedMove(move, NUDGE_PX));
+          else travel(node, move, false, staggerDelay(++rank, RIPPLE_STEP_MS, RIPPLE_CAP_MS));
         }
       }
       plan.enters.forEach((key, index) => {

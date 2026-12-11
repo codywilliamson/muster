@@ -8,6 +8,8 @@ import { motionTokens } from "../motion/tokens.ts";
 
 const TRAVELING_CLASS = "is-traveling";
 const ARRIVE_SCALE = 0.985;
+/** a strip that only nods toward where it came from starts this faint */
+const NUDGE_OPACITY = 0.55;
 const DEPART_SCALE = 0.97;
 
 /** null for anything not laid out (hidden, or not in the page) */
@@ -51,6 +53,23 @@ export function travel(node: HTMLElement, move: FlipMove, lifted: boolean, delay
   flight.onfinish = done;
   flight.oncancel = done;
 }
+
+/** for a displaced strip whose real trip would cross columns: it settles in place from a short way back along it */
+export function nudge(node: HTMLElement, move: FlipMove): void {
+  const tokens = motionTokens();
+  const settleIn = node.animate([{ opacity: NUDGE_OPACITY, transform: `translate(${move.dx}px, ${move.dy}px)` }, { opacity: 1, transform: "none" }], {
+    duration: tokens.base,
+    easing: tokens.easeOut,
+  });
+  travels.set(node, settleIn);
+  const done = (): void => {
+    if (travels.get(node) === settleIn) travels.delete(node);
+  };
+  settleIn.onfinish = done;
+  settleIn.oncancel = done;
+}
+
+const arrivals = new WeakMap<HTMLElement, { fade: Animation; delay: number }>();
 
 export function arrive(node: HTMLElement, mode: MotionMode, delay: number): void {
   const tokens = motionTokens();

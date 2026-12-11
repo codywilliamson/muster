@@ -53,6 +53,19 @@ export function planFlip(first: ReadonlyMap<string, Box>, last: ReadonlyMap<stri
   return plan;
 }
 
+/** true when a move crosses columns: in a grid of strips that is a diagonal or sideways trip */
+export function changesColumn(move: FlipMove): boolean {
+  return Math.abs(move.dx) >= FLIP_MIN_PX;
+}
+
+/** the same move cut down to at most `cap` px, for strips that should only nod toward where they came from */
+export function dampedMove(move: FlipMove, cap: number): FlipMove {
+  const length = Math.hypot(move.dx, move.dy);
+  if (length <= cap) return move;
+  const scale = cap / length;
+  return { key: move.key, dx: move.dx * scale, dy: move.dy * scale };
+}
+
 /** scale that grows a box by `grow` px on every side: the needs-you ring's reach */
 export function ringScale(box: Pick<Box, "w" | "h">, grow: number): { sx: number; sy: number } {
   const scale = (size: number): number => (size > 0 ? 1 + (2 * grow) / size : 1);
