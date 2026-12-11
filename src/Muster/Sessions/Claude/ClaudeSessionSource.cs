@@ -35,7 +35,7 @@ public sealed class ClaudeSessionSource : ISessionSource
     {
         var snapshots = new List<SessionSnapshot>();
         var live = new HashSet<string>(StringComparer.Ordinal);
-        var entries = _registry.Read();
+        var entries = _registry.Read(now);
         var skipped = _registry.Skipped;
         foreach (var entry in entries)
         {

@@ -7,10 +7,11 @@ public sealed class RegistryReader(string directory)
 
     readonly Dictionary<string, Cached> _cache = new(StringComparer.Ordinal);
 
-    // registry files found on the last Read that could not be read or parsed (a locked file is retried, not counted)
+    // registry files found on the last Read that could not be read or parsed (a locked file is retried, not counted,
+    // and neither is one written within the grace window, which may still be half written)
     public int Skipped { get; private set; }
 
-    public IReadOnlyList<RegistryEntry> Read()
+    public IReadOnlyList<RegistryEntry> Read(DateTimeOffset now)
     {
         Skipped = 0;
         var entries = new List<RegistryEntry>();
@@ -40,7 +41,7 @@ public sealed class RegistryReader(string directory)
             }
 
             seen.Add(path);
-            if (cached.Unreadable)
+            if (cached.Unreadable && !WriteGrace.IsRecent(cached.LastWriteUtc, now))
             {
                 Skipped++;
             }

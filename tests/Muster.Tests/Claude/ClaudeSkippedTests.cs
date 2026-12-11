@@ -79,4 +79,47 @@ public class ClaudeSkippedTests
         await Assert.That(result.Sessions.Count).IsEqualTo(2);
         await Assert.That(result.Skipped).IsEqualTo(0);
     }
+
+    static void WrittenAt(string path, DateTimeOffset at) => File.SetLastWriteTimeUtc(path, at.UtcDateTime);
+
+    [Test]
+    public async Task Truncated_registry_file_inside_the_grace_window_is_not_a_skip_until_the_window_passes()
+    {
+        using var fx = new ClaudeFixture();
+        fx.Registry(100, "busy");
+        var path = CorruptRegistry(fx);
+        WrittenAt(path, ClaudeFixture.Now.AddSeconds(-2));
+        var source = fx.Source();
+
+        var early = source.Scan(ClaudeFixture.Now);
+        var later = source.Scan(ClaudeFixture.Now.AddSeconds(30));
+
+        await Assert.That(early.Skipped).IsEqualTo(0);
+        await Assert.That(later.Skipped).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Truncated_registry_file_past_the_grace_window_is_a_skip()
+    {
+        using var fx = new ClaudeFixture();
+        fx.Registry(100, "busy");
+        WrittenAt(CorruptRegistry(fx), ClaudeFixture.Now.AddSeconds(-30));
+
+        await Assert.That(fx.Source().Scan(ClaudeFixture.Now).Skipped).IsEqualTo(1);
+    }
+
+    [Test]
+    [Arguments("\n")]
+    [Arguments("\r\n\r\n")]
+    [Arguments("  \t\n  ")]
+    public async Task Whitespace_only_registry_file_is_empty_not_malformed(string content)
+    {
+        using var fx = new ClaudeFixture();
+        fx.Registry(100, "busy");
+        var path = Path.Combine(fx.Root, "sessions", "7.json");
+        File.WriteAllText(path, content);
+        WrittenAt(path, ClaudeFixture.Now.AddMinutes(-5));
+
+        await Assert.That(fx.Source().Scan(ClaudeFixture.Now).Skipped).IsEqualTo(0);
+    }
 }

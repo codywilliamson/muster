@@ -30,14 +30,33 @@ public static class RegistryParser
         }
     }
 
+    static bool IsBlank(ReadOnlySpan<byte> json)
+    {
+        foreach (var b in json)
+        {
+            if (b is not ((byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n'))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     static RegistryEntry? ParseCore(ReadOnlySpan<byte> json, out bool malformed)
     {
         malformed = false;
+        // an empty or whitespace-only file is a writer that has not got going yet
+        if (IsBlank(json))
+        {
+            return null;
+        }
+
         var reader = new Utf8JsonReader(json);
         if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
         {
-            // an empty file is a writer that has not got going yet; anything else that is not an object is garbage
-            malformed = json.TrimStart((byte)' ').Length > 0;
+            // anything else that is not an object is garbage
+            malformed = true;
             return null;
         }
 
