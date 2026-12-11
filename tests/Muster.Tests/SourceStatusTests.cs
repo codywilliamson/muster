@@ -4,19 +4,16 @@ namespace Muster.Tests;
 
 public class SourceStatusTests
 {
-    static readonly HashSet<AgentKind> Missing = [];
+    readonly HashSet<AgentKind> Missing = [];
 
-    static (SessionRoster Roster, FakeSource Claude, FakeSource Codex) Create()
+    (SessionRoster Roster, FakeSource Claude, FakeSource Codex) Create()
     {
         var claude = new FakeSource(AgentKind.Claude);
         var codex = new FakeSource(AgentKind.Codex);
         return (new SessionRoster([claude, codex], new FixedClock(Sessions.T0), agent => !Missing.Contains(agent)), claude, codex);
     }
 
-    [Before(Test)]
-    public void Reset() => Missing.Clear();
-
-    [Test, NotInParallel(nameof(SourceStatusTests))]
+    [Test]
     public async Task A_found_source_that_scans_is_ok_with_its_session_count()
     {
         var (roster, claude, _) = Create();
@@ -30,7 +27,7 @@ public class SourceStatusTests
             TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
-    [Test, NotInParallel(nameof(SourceStatusTests))]
+    [Test]
     public async Task A_source_whose_scan_threw_is_failing_and_keeps_its_last_count()
     {
         var (roster, claude, _) = Create();
@@ -44,7 +41,7 @@ public class SourceStatusTests
         await Assert.That(roster.Current.Sources[0]).IsEqualTo(new SourceStatus(AgentKind.Claude, SourceHealth.Failing, 1));
     }
 
-    [Test, NotInParallel(nameof(SourceStatusTests))]
+    [Test]
     public async Task A_failing_source_is_ok_again_after_one_good_scan()
     {
         var (roster, claude, _) = Create();
@@ -57,7 +54,7 @@ public class SourceStatusTests
         await Assert.That(roster.Current.Sources[0].Status).IsEqualTo(SourceHealth.Ok);
     }
 
-    [Test, NotInParallel(nameof(SourceStatusTests))]
+    [Test]
     public async Task A_source_past_the_failure_limit_counts_zero_sessions()
     {
         var (roster, claude, _) = Create();
@@ -73,7 +70,7 @@ public class SourceStatusTests
         await Assert.That(roster.Current.Sources[0]).IsEqualTo(new SourceStatus(AgentKind.Claude, SourceHealth.Failing, 0));
     }
 
-    [Test, NotInParallel(nameof(SourceStatusTests))]
+    [Test]
     public async Task A_missing_directory_is_absent_even_when_the_scan_throws()
     {
         var (roster, claude, codex) = Create();
@@ -86,7 +83,7 @@ public class SourceStatusTests
         await Assert.That(roster.Current.Sources.Select(s => s.Status)).IsEquivalentTo([SourceHealth.Absent, SourceHealth.Absent]);
     }
 
-    [Test, NotInParallel(nameof(SourceStatusTests))]
+    [Test]
     public async Task A_status_change_alone_signals_a_change_and_a_steady_status_does_not()
     {
         var (roster, claude, _) = Create();
