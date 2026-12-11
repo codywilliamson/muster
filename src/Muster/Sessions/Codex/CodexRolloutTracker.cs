@@ -9,6 +9,9 @@ sealed class CodexRolloutTracker(string path)
 
     public CodexRolloutState State { get; } = new();
 
+    // the head could not give this file an identity. kept while the stamp is unchanged so the status doesn't flap
+    public bool Unreadable { get; private set; }
+
     // stat comes from the directory listing, so an idle file costs nothing here
     public void Refresh(FileInfo info)
     {
@@ -27,7 +30,7 @@ sealed class CodexRolloutTracker(string path)
         _seenWriteUtc = info.LastWriteTimeUtc;
         if (State.Id is null)
         {
-            CodexRolloutHead.Read(path, State);
+            Unreadable = CodexRolloutHead.Read(path, State);
         }
 
         _tail.ReadNew(line => CodexLineReader.Apply(State, line));

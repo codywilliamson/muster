@@ -27,6 +27,7 @@ public sealed class CodexSessionSource : ISessionSource
     {
         var live = new List<(CodexRolloutState State, DateTimeOffset WrittenAt)>();
         var seen = new HashSet<string>();
+        var skipped = 0;
         var cutoff = now - _activeWindow;
         foreach (var file in _finder.Find(now))
         {
@@ -43,6 +44,11 @@ public sealed class CodexSessionSource : ISessionSource
             }
 
             tracker.Refresh(file);
+            if (tracker.Unreadable)
+            {
+                skipped++;
+            }
+
             // children never build a snapshot, so their line times are pruned here with everyone's
             PulseBuckets.Prune(tracker.State.LineSeconds, now);
             if (tracker.State.Id is not null)
@@ -56,7 +62,7 @@ public sealed class CodexSessionSource : ISessionSource
             _trackers.Remove(gone);
         }
 
-        return new ScanResult(Snapshots(live, now), Skipped: 0);
+        return new ScanResult(Snapshots(live, now), skipped);
     }
 
     List<SessionSnapshot> Snapshots(List<(CodexRolloutState State, DateTimeOffset WrittenAt)> live, DateTimeOffset now)
