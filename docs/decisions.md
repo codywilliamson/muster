@@ -2,6 +2,18 @@
 
 Newest first. Each entry says what was decided, why, and the evidence. Superseded entries stay, marked as such.
 
+## 2026-12-11: `muster update` is the first network call, and only runs when asked
+
+Updating meant downloading the archive and unpacking it by hand over the right files. `muster update` does it in one command. It is the only code in muster that opens a connection to anything but loopback, so the rules are narrow: it runs only on an explicit `muster update` (or `update --check`), never at startup, never in `serve`, `ls`, `wait` or `doctor`, and there is no background or periodic version check. A tool that only reads local files should not phone home on its own.
+
+What it sends: one `GET https://api.github.com/repos/codywilliamson/muster/releases/latest` with `User-Agent: muster/<version>` and `Accept: application/vnd.github+json`, then (unless `--check` or already current) a `GET` of the archive and of its `.sha256` from the `browser_download_url` the release lists. No token, no cookies, no machine id, no paths, no session data. GitHub sees the IP and the muster version like any download. Only https is accepted, redirects included (the default handler also refuses an https to http downgrade). The one exception is the test seam: with `MUSTER_RELEASES_URL` set, plain http to a loopback address is allowed so tests can run a fake release server without TLS.
+
+The hash check is fail-closed (missing, malformed or mismatched means nothing is installed), but the `.sha256` comes from the same release as the archive, so it catches a bad download or a truncated cdn copy, not a compromised release. For that, `gh attestation verify` still applies and is not done by `update`.
+
+The swap renames each existing file to `<name>.old` and moves the new one in, instead of overwriting. On Windows the running exe and the loaded `e_sqlite3.dll` can be renamed but not overwritten. The same order works on Linux and macOS. Every step is recorded so a failure renames everything back. Cleanup of leftover `.old` files only matches the names muster ships (`muster*`, `e_sqlite3*`, `libe_sqlite3*`), so a shared bin directory's other `.old` files are never touched. The staging folder is a hidden folder inside the install directory so the final moves are same-volume renames. `--check` exits 0 whether or not an update exists, because the spec's exit codes have no "found something" code and a script reads the `available` status instead.
+
+Evidence: unit tests for version compare, asset names per runtime id, the url rule, hash verify (pass, mismatch, empty, malformed) and swap with rollback; e2e tests copy the published exe to a temp dir, serve a fake release (with a redirect) from loopback and run `update --yes`, `--check`, `--json`, a bad checksum and the agent-mode exit 2. A real update from a build stamped 1.5.0 against the live API is recorded in the commit that added it.
+
 ## 2026-12-11: a quiet turn the agent still marks active is stale, and wait does not call it done
 
 `muster wait --for done` fired on turns that were still running. `WaitWatch` counts "seen working, now idle" as done, and every source but Claude flips a working session to `idle` after `WORKING_STALE_AFTER` (10 quiet minutes), so one long tool call looked like a finish.

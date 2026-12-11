@@ -18,6 +18,7 @@ muster --open     # same, and open it in your browser
 muster ls         # the same list once, in the terminal
 muster wait       # block until a session needs you, then print it and how to resume it
 muster doctor     # which agent folders it found, if the list is empty
+muster update     # upgrade to the latest release
 ```
 
 | platform | archive |
@@ -25,6 +26,8 @@ muster doctor     # which agent folders it found, if the list is empty
 | Windows x64 | `muster-<version>-win-x64.zip` |
 | Linux x64 | `muster-<version>-linux-x64.tar.gz` |
 | macOS arm64 | `muster-<version>-osx-arm64.tar.gz` |
+
+Once it is installed, `muster update` upgrades it in place: it fetches the latest release, checks its sha256 and swaps the files next to the exe. `muster update --check` only says whether a newer one exists. It is the only thing muster does over the network, and only when you run it.
 
 Each archive has a `.sha256` file and a build provenance attestation, checked with `gh attestation verify <archive> --repo codywilliamson/muster`.
 
