@@ -32,15 +32,30 @@ public class ReleaseAssetsTests
     }
 
     [Test]
-    [Arguments("https://github.com/x/y/releases/download/v1/a.zip", false, true)]
-    [Arguments("http://github.com/x/a.zip", false, false)]
-    [Arguments("http://127.0.0.1:5000/a.zip", false, false)]
-    [Arguments("http://127.0.0.1:5000/a.zip", true, true)]
-    [Arguments("http://example.com/a.zip", true, false)]
-    [Arguments("ftp://example.com/a.zip", true, false)]
-    [Arguments("not a url", true, false)]
-    public async Task IsAllowedUrl_is_https_only_with_a_loopback_http_seam_for_tests(string url, bool testSeam, bool expected)
+    [Arguments("https://api.github.com/repos/codywilliamson/muster/releases/latest", true)]
+    [Arguments("https://github.com/codywilliamson/muster/releases/download/v1/a.zip", true)]
+    [Arguments("https://objects.githubusercontent.com/x/a.zip", true)]
+    [Arguments("https://release-assets.githubusercontent.com/x/a.zip", true)]
+    [Arguments("https://evil.example.com/a.zip", false)]
+    [Arguments("https://github.com.evil.example.com/a.zip", false)]
+    [Arguments("https://user@evil.example.com/a.zip", false)]
+    [Arguments("http://github.com/x/a.zip", false)]
+    [Arguments("http://127.0.0.1:5000/a.zip", false)]
+    [Arguments("not a url", false)]
+    public async Task IsAllowedUrl_pins_https_to_github_hosts(string url, bool expected)
     {
-        await Assert.That(ReleaseAssets.IsAllowedUrl(url, testSeam)).IsEqualTo(expected);
+        await Assert.That(ReleaseAssets.IsAllowedUrl(url, testSeam: false)).IsEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments("http://127.0.0.1:5000/a.zip", true)]
+    [Arguments("http://[::1]:5000/a.zip", true)]
+    [Arguments("http://example.com/a.zip", false)]
+    [Arguments("https://github.com/x/a.zip", false)]
+    [Arguments("https://127.0.0.1:5000/a.zip", false)]
+    [Arguments("ftp://127.0.0.1/a.zip", false)]
+    public async Task IsAllowedUrl_in_the_test_seam_is_loopback_http_only(string url, bool expected)
+    {
+        await Assert.That(ReleaseAssets.IsAllowedUrl(url, testSeam: true)).IsEqualTo(expected);
     }
 }

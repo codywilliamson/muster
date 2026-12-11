@@ -14,6 +14,7 @@ sealed class ReleaseClient(string latestUrl, bool testSeam, string version, Time
     public const long MAX_ARCHIVE_BYTES = 64L << 20;
     public const long MAX_CHECKSUM_BYTES = 4L << 10;
     static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(5);
+    const int MAX_REDIRECTS = 5;
     const string MANUAL = "try: download it by hand from https://github.com/codywilliamson/muster/releases/latest";
 
     readonly HttpClient _http = Create(version);
@@ -21,7 +22,8 @@ sealed class ReleaseClient(string latestUrl, bool testSeam, string version, Time
     static HttpClient Create(string version)
     {
         // the timeout is ours (it covers the body too), not HttpClient's, which stops at the headers
-        var http = new HttpClient { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
+        // redirects are followed by hand so every hop is checked against the same url rule
+        var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
         http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("muster", version));
         return http;
     }
@@ -50,16 +52,11 @@ sealed class ReleaseClient(string latestUrl, bool testSeam, string version, Time
 
     async Task FetchAsync(string url, Stream target, long maxBytes, CancellationToken ct)
     {
-        if (!ReleaseAssets.IsAllowedUrl(url, testSeam))
-        {
-            throw new MusterException($"refusing to fetch '{url}', only https is allowed", MANUAL);
-        }
-
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(operationTimeout ?? DefaultTimeout);
         try
         {
-            using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, limit.Token);
+            using var response = await GetFollowingRedirectsAsync(url, limit.Token);
             response.EnsureSuccessStatusCode();
             if (response.Content.Headers.ContentLength > maxBytes)
             {
@@ -91,8 +88,45 @@ sealed class ReleaseClient(string latestUrl, bool testSeam, string version, Time
         }
     }
 
+    async Task<HttpResponseMessage> GetFollowingRedirectsAsync(string url, CancellationToken ct)
+    {
+        var current = url;
+        for (var hops = 0; ; hops++)
+        {
+            Require(current);
+            var response = await _http.GetAsync(current, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (!response.StatusCode.IsRedirect() || response.Headers.Location is not { } location)
+            {
+                return response;
+            }
+
+            response.Dispose();
+            if (hops >= MAX_REDIRECTS)
+            {
+                throw new MusterException($"too many redirects fetching '{url}'", MANUAL);
+            }
+
+            current = new Uri(new Uri(current), location).AbsoluteUri;
+        }
+    }
+
+    void Require(string url)
+    {
+        if (!ReleaseAssets.IsAllowedUrl(url, testSeam))
+        {
+            throw new MusterException($"refusing to fetch '{url}', only https from github is allowed", MANUAL);
+        }
+    }
+
     static MusterException TooLarge(string url, long maxBytes) =>
         new($"'{url}' is larger than {maxBytes} bytes, refusing to use it", MANUAL);
 
     public void Dispose() => _http.Dispose();
+}
+
+static class StatusCodes
+{
+    public static bool IsRedirect(this System.Net.HttpStatusCode code) =>
+        code is System.Net.HttpStatusCode.MovedPermanently or System.Net.HttpStatusCode.Found or System.Net.HttpStatusCode.SeeOther
+            or System.Net.HttpStatusCode.TemporaryRedirect or System.Net.HttpStatusCode.PermanentRedirect;
 }

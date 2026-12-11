@@ -36,6 +36,8 @@ public sealed class FakeRelease : IDisposable
 
     public int Port { get; }
 
+    public string ArchiveName => _archiveName;
+
     // what MUSTER_RELEASES_URL points at
     public string LatestUrl => $"http://127.0.0.1:{Port}/repos/codywilliamson/muster/releases/latest";
 

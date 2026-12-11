@@ -67,4 +67,45 @@ public class ReleaseClientTests
 
         await Assert.That(error!.Message).Contains("unpacks to more than");
     }
+
+    [Test]
+    public async Task A_redirect_to_a_host_that_is_not_allowed_is_refused()
+    {
+        using var dir = TempDir.Create();
+        using var release = FakeRelease.Start("v99.0.0");
+        using var client = Client(release);
+
+        var error = await Assert.That(async () => await client.DownloadAsync(release.Url("/evil-redirect"), Path.Combine(dir.Path, "x"), maxBytes: 1000, CancellationToken.None))
+            .Throws<MusterException>();
+
+        await Assert.That(error!.Message).Contains("refusing");
+    }
+
+    [Test]
+    public async Task A_redirect_loop_stops_after_five_hops()
+    {
+        using var dir = TempDir.Create();
+        using var release = FakeRelease.Start("v99.0.0");
+        using var client = Client(release);
+
+        var error = await Assert.That(async () => await client.DownloadAsync(release.Url("/loop"), Path.Combine(dir.Path, "x"), maxBytes: 1000, CancellationToken.None))
+            .Throws<MusterException>();
+
+        await Assert.That(error!.Message).Contains("redirects");
+        await Assert.That(release.Requests.Count(r => r == "/loop")).IsEqualTo(6);
+    }
+
+    [Test]
+    public async Task A_loopback_redirect_is_followed_in_the_test_seam()
+    {
+        using var dir = TempDir.Create();
+        using var release = FakeRelease.Start("v99.0.0");
+        using var client = Client(release);
+        var path = Path.Combine(dir.Path, "x");
+
+        await client.DownloadAsync(release.Url("/download/" + release.ArchiveName + ".sha256"), path, maxBytes: 1000, CancellationToken.None);
+        await client.DownloadAsync(release.Url("/download/" + release.ArchiveName), path, maxBytes: 1_000_000, CancellationToken.None);
+
+        await Assert.That(release.Requests).Contains("/cdn/" + release.ArchiveName);
+    }
 }

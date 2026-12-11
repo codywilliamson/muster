@@ -21,19 +21,22 @@ static class ReleaseAssets
 
     public static string ChecksumName(string archiveName) => archiveName + CHECKSUM_SUFFIX;
 
-    // https only. the test seam (MUSTER_RELEASES_URL set) also lets plain http through, on loopback only
+    // the hosts github serves the api, the release page and its asset cdn from
+    static readonly string[] GithubHosts = ["api.github.com", "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"];
+
+    // https to a github host only. the test seam (MUSTER_RELEASES_URL set) swaps that for plain http to a loopback address, and nothing else
     public static bool IsAllowedUrl(string url, bool testSeam)
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.UserInfo.Length > 0)
         {
             return false;
         }
 
-        if (uri.Scheme == Uri.UriSchemeHttps)
+        if (testSeam)
         {
-            return true;
+            return uri.Scheme == Uri.UriSchemeHttp && IPAddress.TryParse(uri.IdnHost, out var ip) && IPAddress.IsLoopback(ip);
         }
 
-        return testSeam && uri.Scheme == Uri.UriSchemeHttp && IPAddress.TryParse(uri.Host, out var ip) && IPAddress.IsLoopback(ip);
+        return uri.Scheme == Uri.UriSchemeHttps && Array.Exists(GithubHosts, host => host.Equals(uri.IdnHost, StringComparison.OrdinalIgnoreCase));
     }
 }
