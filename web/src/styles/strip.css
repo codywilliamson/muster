@@ -23,6 +23,29 @@
   outline-offset: 3px;
 }
 
+/* keyboard moves and notification jumps land clear of the sticky rail */
+.strip,
+.map-node {
+  scroll-margin-block: calc(var(--rail-clear, var(--rail-height)) + var(--space-4)) var(--space-4);
+}
+
+/* where a clicked notification landed: a ring that holds for a moment */
+.strip.is-located,
+.map-node.is-located {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+  animation: located 1200ms var(--ease-out) 2;
+}
+
+@keyframes located {
+  0% {
+    outline-offset: 9px;
+  }
+  100% {
+    outline-offset: 3px;
+  }
+}
+
 /* head: the state block */
 
 .strip-state {
@@ -126,6 +149,40 @@
 
 .is-untitled .strip-branch::before {
   content: none;
+}
+
+/* copies the command that reopens the session */
+.strip-resume {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-inline-start: auto;
+  padding: 0 0.4rem;
+  border: 1px solid var(--edge);
+  border-radius: 2px;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+  cursor: copy;
+}
+
+.strip-resume:hover {
+  color: var(--ink);
+  border-color: var(--ink-3);
+}
+
+/* the meta line clips, so the ring sits inside the button */
+.strip-resume:focus-visible {
+  outline-offset: -2px;
+}
+
+.resume-glyph {
+  display: block;
+  inline-size: 0.8rem;
+  block-size: 0.8rem;
 }
 
 .strip-activity {
@@ -344,6 +401,15 @@
   background: var(--warn);
 }
 
+/* nearly out of context: the line says so in words, heavier, with a taller meter */
+.strip-context.is-pressed {
+  font-weight: 700;
+}
+
+.strip-context.is-pressed .strip-meter {
+  block-size: 5px;
+}
+
 .strip-copied {
   position: absolute;
   inset-block-end: 0.35rem;
@@ -487,6 +553,11 @@
     animation: summon-still 1800ms steps(1) 1;
   }
 
+  .strip.is-located,
+  .map-node.is-located {
+    animation: none;
+  }
+
   /* no motion, but still one visible beat: a thick outline that clears */
   @keyframes summon-still {
     0% {
@@ -537,6 +608,10 @@
 
   .strip-body {
     padding: var(--space-3) var(--space-3) var(--space-2);
+  }
+
+  .strip-resume {
+    line-height: 1.8;
   }
 
   .strip-side {
