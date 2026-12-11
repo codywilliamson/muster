@@ -9,7 +9,8 @@ import { el } from "./dom.ts";
 
 export interface Roller {
   root: HTMLElement;
-  set(value: number): void;
+  /** `roll` false writes the value plainly: a first value, or a change the user made themselves */
+  set(value: number, roll?: boolean): void;
 }
 
 export function createRoller(className: string): Roller {
@@ -23,13 +24,13 @@ export function createRoller(className: string): Roller {
 
   return {
     root,
-    set(value) {
+    set(value, roll = true) {
       if (value === current) return;
       const direction = rollDirection(current, value);
       const previous = shown.textContent ?? "";
       current = value;
       shown.textContent = String(value);
-      if (direction === 0 || motionMode() === "off") return;
+      if (!roll || direction === 0 || motionMode() === "off") return;
       const tokens = motionTokens();
       const timing = { duration: tokens.base, easing: tokens.easeOut };
       const offset = direction * tokens.shift2;

@@ -13,7 +13,8 @@ import { playPing } from "./signals.ts";
 export type AgentFilter = AgentKind | "all";
 
 export interface Header {
-  setCounts(counts: BayCounts): void;
+  /** `roll` false writes the counts plainly: the first ones are not a change */
+  setCounts(counts: BayCounts, roll: boolean): void;
   setLink(status: LinkStatus, lastFreshAt: number | null): void;
   /** offers one button per agent on the board; hidden when there is only one */
   setAgents(agents: readonly AgentKind[], active: AgentFilter): void;
@@ -75,9 +76,9 @@ export function createHeader(host: HTMLElement, slots: HeaderSlots, onFilter: (f
   host.append(tally, slots.warning, slots.search, filter, link, tools);
 
   return {
-    setCounts(counts) {
+    setCounts(counts, roll) {
       for (const [bay, { item, count }] of tallyItems) {
-        count.set(counts[bay]);
+        count.set(counts[bay], roll);
         item.classList.toggle("is-zero", counts[bay] === 0);
       }
     },
