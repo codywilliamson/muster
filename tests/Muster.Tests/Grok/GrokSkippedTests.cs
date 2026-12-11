@@ -72,4 +72,24 @@ public class GrokSkippedTests
         await Assert.That(fixedResult.Sessions.Select(s => s.Id)).IsEquivalentTo(["bad"]);
         await Assert.That(fixedResult.Skipped).IsEqualTo(0);
     }
+
+    [Test]
+    [Arguments("{ not json")]
+    [Arguments("""{"info":{"cwd":"/work"}}""")]
+    [Arguments("\n\n")]
+    public async Task Unparseable_summary_inside_the_grace_window_is_not_a_skip_until_the_window_passes(string text)
+    {
+        using var dir = TempDir.Create();
+        var session = new GrokSessionDir(dir, "bad").Summary(Ago(300));
+        session.Touch(Ago(60));
+        Corrupt(session, text);
+        File.SetLastWriteTimeUtc(Path.Combine(session.FullPath, "summary.json"), Ago(2).UtcDateTime);
+        var source = Source(dir);
+
+        var early = source.Scan(NOW);
+        var later = source.Scan(NOW.AddSeconds(30));
+
+        await Assert.That(early.Skipped).IsEqualTo(0);
+        await Assert.That(later.Skipped).IsEqualTo(1);
+    }
 }

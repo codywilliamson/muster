@@ -16,8 +16,11 @@ sealed class GrokSessionTracker(string sessionDirectory)
 
     public GrokSessionState State { get; } = new();
 
-    // the summary.json on disk is there but could not be read as a session. stays true until the file changes
+    // the summary.json on disk is there but could not be read as a session. stays true until the file changes,
+    // except while it was written within the grace window and may still be half written
     public bool Unreadable { get; private set; }
+
+    bool _summaryBroken;
 
     // a readable summary.json was seen and the file is still there
     public bool IsSession => _summary.Exists && State.Id is not null;
@@ -35,7 +38,7 @@ sealed class GrokSessionTracker(string sessionDirectory)
     }
 
     // three stats when nothing changed
-    public void Refresh()
+    public void Refresh(DateTimeOffset now)
     {
         var summary = GrokFileStamp.Of(_summaryPath);
         if (summary != _summary)
@@ -45,9 +48,11 @@ sealed class GrokSessionTracker(string sessionDirectory)
             if (read != GrokFileRead.Busy)
             {
                 _summary = summary;
-                Unreadable = read == GrokFileRead.Broken;
+                _summaryBroken = read == GrokFileRead.Broken;
             }
         }
+
+        Unreadable = _summaryBroken && !WriteGrace.IsRecent(_summary.WrittenAt, now);
 
         if (!IsSession)
         {

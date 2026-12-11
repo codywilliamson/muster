@@ -36,7 +36,7 @@ public sealed class GrokSessionSource : ISessionSource
                 tracker = new GrokSessionTracker(directory);
             }
 
-            tracker.Refresh();
+            tracker.Refresh(now);
             var writtenAt = tracker.WrittenAt;
             if (tracker.Unreadable && writtenAt >= cutoff)
             {
