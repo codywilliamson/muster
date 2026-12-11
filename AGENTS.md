@@ -34,7 +34,7 @@ Commands: `serve` (the default, a Kestrel server with the embedded dashboard), `
 - The parser reports bad args as exit 1. `MusterApp` maps that to 2, so only commands decide a real exit 1.
 - All JSON goes through a source-generated `JsonSerializerContext` of records.
 - Any new dependency must publish under NativeAOT with zero IL2xxx/IL3xxx warnings. Check before adding it.
-- Sources never write under an agent's directory and never throw out of `Scan`. `SessionRoster` still catches, keeps that source's last good result for up to `FAILED_POLLS_BEFORE_DROP` failed polls in a row, then drops it.
+- Sources never write under an agent's directory and never throw out of `Scan`. `Scan` returns a `ScanResult`: `Skipped` counts files it could stat but not read (files, not lines; a transient lock doesn't count), and a successful scan with `Skipped > 0` makes the source `degraded`. `SessionRoster` still catches, keeps that source's last good result for up to `FAILED_POLLS_BEFORE_DROP` failed polls in a row, then drops it.
 - `MapFallback` without a pattern skips paths with a file extension. The asset route passes `/{**path}`.
 - Tests only bind loopback. A wildcard bind (`IPAddress.Any`) makes Windows Firewall ask for permission on every new test exe path. The host guard takes no address, so a loopback test covers every bind.
 - Tests never read the real agent dirs: `TestEnv` uses a home that doesn't exist and the e2e `FakeHome` sets every `MUSTER_*_DIR`.
