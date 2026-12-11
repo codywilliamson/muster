@@ -121,7 +121,7 @@ function start(): void {
 
   const search = createSearchField((next) => {
     query = next;
-    render();
+    render(true);
   });
   const sourceChip = createSourceChip();
   const alerts = createAlerts(showAlerts, openSession);
@@ -196,7 +196,7 @@ function start(): void {
       case "clear-search":
         filter = "all";
         search.clear();
-        render();
+        render(true);
         break;
       case "show-keys":
         legend.toggle();
@@ -220,7 +220,7 @@ function start(): void {
     { warning: sourceChip.root, search: search.root, tools: [palette.button, bell.root, legend.button] },
     (next) => {
       filter = next;
-      render();
+      render(true);
     },
   );
 
@@ -239,7 +239,7 @@ function start(): void {
     if (!visible(all).some((s) => sessionKey(s) === key)) {
       filter = "all";
       search.clear();
-      render();
+      render(true);
     }
     locateSession(viewHost(), key);
   }
@@ -254,7 +254,8 @@ function start(): void {
     else board.flash(key, text);
   }
 
-  function render(): void {
+  /** `instant` is for a change the user just made by typing or filtering: it lands without choreography */
+  function render(instant = false): void {
     const now = serverNow(Date.now(), offset);
     const all = roster?.sessions ?? [];
     const agents = agentsPresent(all.map((s) => s.agent));
@@ -270,7 +271,7 @@ function start(): void {
     const counts = countByBay(all, now);
     header.setCounts(counts);
     header.setAgents(agents, filter);
-    const arrivals = board.render(shown, now);
+    const arrivals = board.render(shown, now, instant);
     if (arrivals.length > 0) announcer.textContent = `${arrivals.join(", ")} needs you`;
 
     applySignal(counts, status === "down", icon);
@@ -370,7 +371,7 @@ function start(): void {
   );
 
   // relative times tick locally; a full render also lets fresh idle recede on time
-  window.setInterval(render, TICK_MS);
+  window.setInterval(() => render(), TICK_MS);
   showLink();
   showAlerts();
   setView(view);

@@ -3,8 +3,8 @@ import type { MotionMode } from "../motion/mode.ts";
 import { motionTokens } from "../motion/tokens.ts";
 
 // the dom half of first-last-invert-play. every animation here is transform
-// and opacity through the Web Animations API, so it runs off the main thread,
-// can be interrupted mid-flight, and is never restarted by a re-render.
+// and opacity through the Web Animations API, so the compositor can run it,
+// it can be interrupted mid-flight, and a re-render never restarts it.
 
 const TRAVELING_CLASS = "is-traveling";
 const ARRIVE_SCALE = 0.985;
@@ -55,11 +55,29 @@ export function travel(node: HTMLElement, move: FlipMove, lifted: boolean, delay
 export function arrive(node: HTMLElement, mode: MotionMode, delay: number): void {
   const tokens = motionTokens();
   const from = mode === "full" ? { opacity: 0, transform: `translateY(${-tokens.shift2}px) scale(${ARRIVE_SCALE})` } : { opacity: 0 };
-  node.animate([from, { opacity: 1, transform: "none" }], { duration: tokens.base, delay, easing: tokens.easeOut, fill: "backwards" });
+  const fade = node.animate([from, { opacity: 1, transform: "none" }], { duration: tokens.base, delay, easing: tokens.easeOut, fill: "backwards" });
+  arrivals.set(node, { fade, delay });
+}
+
+/** the whole of an instant change: what a search or a filter just let back in fades up, nothing waits and nothing travels */
+export function appear(node: HTMLElement): void {
+  const tokens = motionTokens();
+  node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: tokens.fast, easing: tokens.easeOut });
+}
+
+// still waiting out its arrive delay: nobody has seen it yet
+function unseen(node: HTMLElement): boolean {
+  const arrival = arrivals.get(node);
+  return arrival !== undefined && arrival.fade.playState === "running" && Number(arrival.fade.currentTime ?? 0) < arrival.delay;
 }
 
 /** lets a node that has left the board fade out where it stood, as a dead copy nobody can reach */
 export function depart(node: HTMLElement, box: Box, layer: HTMLElement, layerBox: Box, mode: MotionMode): void {
+  // a strip that never became visible has nothing to fade from; showing it now would be a flash
+  if (unseen(node)) {
+    node.remove();
+    return;
+  }
   const tokens = motionTokens();
   node.inert = true;
   node.setAttribute("aria-hidden", "true");

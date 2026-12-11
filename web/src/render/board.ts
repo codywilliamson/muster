@@ -19,8 +19,11 @@ interface BaySection {
 }
 
 export interface Board {
-  /** renders the sessions; returns titles of sessions that just moved into needs_you */
-  render(sessions: readonly Session[], now: number): string[];
+  /**
+   * renders the sessions; returns titles of sessions that just moved into needs_you.
+   * `instant` is for a change the user made by typing or filtering: no travel, no ghosts, no waiting
+   */
+  render(sessions: readonly Session[], now: number, instant?: boolean): string[];
   /** shows a short message on one session's strip */
   flash(key: string, text: string): void;
   /** opens or closes one session's drawer: its trail and subagents */
@@ -126,7 +129,7 @@ export function createBoard(host: HTMLElement, onCopy: (text: string) => Promise
     markNews(keys) {
       for (const key of keys) strips.get(key)?.markNews();
     },
-    render(sessions, now) {
+    render(sessions, now, instant = false) {
       const arrivals: string[] = [];
       const seen = new Set<string>();
       const groups = groupByAttention(sessions, now);
@@ -135,9 +138,11 @@ export function createBoard(host: HTMLElement, onCopy: (text: string) => Promise
 
       // measure only when the layout is about to change and someone can see it
       const nextShape = boardShape(groups, openKeys);
-      const animate = nextShape !== shape && mode !== "off" && !host.hidden;
+      const motion = boardMotion({ shapeChanged: nextShape !== shape, mode, hidden: host.hidden !== false, instant });
       shape = nextShape;
-      const before = animate ? tracked() : null;
+      // an instant change lands where things rest: nothing is left in the air
+      if (motion === "instant") settle(tracked().values());
+      const before = motion === "full" ? tracked() : null;
       const first = before ? measure(before) : null;
       const hostBox = before ? boxOf(host) : null;
       if (before) settle(before.values());
@@ -157,6 +162,7 @@ export function createBoard(host: HTMLElement, onCopy: (text: string) => Promise
           if (!view) {
             view = createStrip(onCopy, openKeys);
             strips.set(key, view);
+            created.push(view.root);
           }
           const previous = view.bay;
           view.update(session, group.bay, now, mode);
@@ -167,7 +173,7 @@ export function createBoard(host: HTMLElement, onCopy: (text: string) => Promise
           return view.root;
         });
         placeInOrder(section.list, nodes);
-        section.count.set(group.sessions.length);
+        section.count.set(group.sessions.length, !instant);
       }
 
       for (const [key, view] of strips) {
@@ -186,6 +192,7 @@ export function createBoard(host: HTMLElement, onCopy: (text: string) => Promise
       // a plain insert drops focus from a strip that moved; put it back
       if (focused instanceof HTMLElement && focused !== document.activeElement && focused.isConnected) focused.focus({ preventScroll: true });
 
+      if (motion === "instant") created.forEach(appear);
       if (!first) return arrivals;
 
       const after = tracked();
