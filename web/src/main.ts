@@ -182,6 +182,8 @@ function start(): void {
         break;
       case "next":
       case "previous":
+        // the open panel scrolls with the arrows itself
+        if (event.target instanceof Node && legend.panel.contains(event.target)) return;
         event.preventDefault();
         focusStep(viewHost(), action === "next" ? 1 : -1);
         break;
