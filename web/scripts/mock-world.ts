@@ -1,7 +1,7 @@
 // a small simulated fleet for `pnpm dev`: starts from mock/roster.json, shifts
 // its timestamps to "now", and moves sessions through states over time.
 import { readFileSync } from "node:fs";
-import type { Child, Roster, Session, SessionState, SourceHealth, SourceStatus } from "../src/roster.ts";
+import { MAX_TRAIL_STEPS, type Child, type Roster, type Session, type SessionState, type SourceHealth, type SourceStatus, type TrailStep } from "../src/roster.ts";
 
 const ACTIVITIES = [
   "Bash: pnpm test",
@@ -37,7 +37,7 @@ const CHILD_STEP_TICKS = 5;
 // extra synthetic sessions so the dev board shows a realistic spread: a second
 // agent in the orchestrator's folder, a fresh idle one, and one project open
 // in two worktree folders
-const EXTRA: Omit<Session, "state_since" | "started_at" | "last_activity_at">[] = [
+const EXTRA: Omit<Session, "state_since" | "started_at" | "last_activity_at" | "trail">[] = [
   {
     id: "mock-codex-working",
     agent: "codex",
@@ -156,6 +156,31 @@ const EXTRA: Omit<Session, "state_since" | "started_at" | "last_activity_at">[] 
 
 const SECOND = 1000;
 
+// what each extra session did before the page opened, newest last
+const EXTRA_TRAILS: readonly (readonly [secondsAgo: number, text: string])[][] = [
+  [
+    [410, "Read: src/Muster/Features/Serve/ServeCommand.cs"],
+    [320, "Grep: \"text/event-stream\" in src/**"],
+    [95, "Bash: dotnet build.cs test"],
+    [20, "Edit: src/Muster/Features/Serve/EventStream.cs"],
+  ],
+  [
+    [260, "Read: CHANGELOG.md"],
+    [130, "Write: docs/release-notes-0.3.0.md"],
+    [40, "Bash: git status"],
+  ],
+  [
+    [540, "Read: src/catalog/schema.ts"],
+    [385, "Grep: \"lookup\" in src/**"],
+    [372, "Bash: pnpm test catalog"],
+    [230, "Edit: src/catalog/index.ts"],
+  ],
+  [
+    [720, "Edit: src/rank/trigram.ts"],
+    [545, "Bash: pnpm typecheck"],
+  ],
+];
+
 export interface MockWorld {
   roster(): Roster;
   /** overrides what one agent's reader reports, to show the header warning */
@@ -181,19 +206,22 @@ export function createMockWorld(rosterPath: string, withExtras: boolean): MockWo
     last_activity_at: shiftIso(s.last_activity_at, offset),
     pulse: [...s.pulse],
     children: (s.children ?? []).map((c) => ({ ...c, started_at: shiftIso(c.started_at, offset) })),
+    trail: (s.trail ?? []).map((step) => ({ ...step, at: shiftIso(step.at, offset) })),
   }));
+  const trailFor = (index: number): TrailStep[] => (EXTRA_TRAILS[index] ?? []).map(([secondsAgo, text]) => ({ at: ago(secondsAgo * SECOND), text }));
   if (withExtras) {
     sessions.push(
-      { ...EXTRA[0]!, state_since: ago(7 * 60 * SECOND), started_at: ago(13 * 60 * SECOND), last_activity_at: now() },
-      { ...EXTRA[1]!, state_since: ago(40 * SECOND), started_at: ago(50 * 60 * SECOND), last_activity_at: ago(40 * SECOND) },
+      { ...EXTRA[0]!, trail: trailFor(0), state_since: ago(7 * 60 * SECOND), started_at: ago(13 * 60 * SECOND), last_activity_at: now() },
+      { ...EXTRA[1]!, trail: trailFor(1), state_since: ago(40 * SECOND), started_at: ago(50 * 60 * SECOND), last_activity_at: ago(40 * SECOND) },
       {
         ...EXTRA[2]!,
+        trail: trailFor(2),
         state_since: ago(4 * 60 * SECOND),
         started_at: ago(26 * 60 * SECOND),
         last_activity_at: now(),
         children: EXTRA[2]!.children.map((c) => ({ ...c, started_at: ago(3 * 60 * SECOND) })),
       },
-      { ...EXTRA[3]!, state_since: ago(9 * 60 * SECOND), started_at: ago(31 * 60 * SECOND), last_activity_at: ago(9 * 60 * SECOND) },
+      { ...EXTRA[3]!, trail: trailFor(3), state_since: ago(9 * 60 * SECOND), started_at: ago(31 * 60 * SECOND), last_activity_at: ago(9 * 60 * SECOND) },
     );
   }
 
@@ -251,11 +279,19 @@ export function createMockWorld(rosterPath: string, withExtras: boolean): MockWo
     }
   }
 
+  // a new step joins the trail of any session that has one; the oldest falls off
+  function logStep(session: Session): void {
+    if (session.trail.length === 0 || session.activity === null) return;
+    session.trail.push({ at: now(), text: session.activity });
+    session.trail.splice(0, session.trail.length - MAX_TRAIL_STEPS);
+  }
+
   function setState(session: Session, state: SessionState, activity: string | null): void {
     session.state = state;
     session.state_since = now();
     session.last_activity_at = now();
     session.activity = activity;
+    if (state === "working") logStep(session);
   }
 
   // the first session cycles working -> needs you -> working -> idle -> working,
@@ -271,7 +307,7 @@ export function createMockWorld(rosterPath: string, withExtras: boolean): MockWo
     roster: () => ({
       generated_at: now(),
       sources: sources(),
-      sessions: sessions.map((s) => ({ ...s, pulse: [...s.pulse], children: s.children.map((c): Child => ({ ...c })) })),
+      sessions: sessions.map((s) => ({ ...s, pulse: [...s.pulse], children: s.children.map((c): Child => ({ ...c })), trail: s.trail.map((step) => ({ ...step })) })),
     }),
     setSourceStatus(agent, status) {
       overrides.set(agent, status);
@@ -284,6 +320,7 @@ export function createMockWorld(rosterPath: string, withExtras: boolean): MockWo
         if (tick % 2 === 0) {
           session.activity = ACTIVITIES[(tick + (session.pid ?? 0)) % ACTIVITIES.length] ?? null;
           session.last_activity_at = now();
+          logStep(session);
           if (session.context_tokens !== null) session.context_tokens += 800 + (tick % 5) * 300;
           changed = true;
         }

@@ -37,6 +37,7 @@ function session(overrides: Partial<Session>): Session {
     resume_command: null,
     pulse: [],
     children: [],
+    trail: [],
     ...overrides,
   };
 }

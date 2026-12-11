@@ -1,6 +1,6 @@
 // keyboard map for the dashboard. pure, so the dom listener stays a thin shell.
 
-export type KeyAction = "search" | "next" | "previous" | "copy" | "legend" | "dismiss";
+export type KeyAction = "search" | "next" | "previous" | "copy" | "trail" | "legend" | "dismiss";
 
 export interface KeyPress {
   key: string;
@@ -16,6 +16,8 @@ const ACTIONS: Readonly<Record<string, KeyAction>> = {
   k: "previous",
   ArrowUp: "previous",
   c: "copy",
+  // not a letter: screen readers take the letters for quick navigation
+  ".": "trail",
   "?": "legend",
   Escape: "dismiss",
 };
@@ -39,6 +41,7 @@ export const KEY_LEGEND: readonly { keys: readonly string[]; does: string }[] = 
   { keys: ["j", "k"], does: "next, previous session (arrows work too)" },
   { keys: ["c"], does: "copy the resume command, or the path when there is none" },
   { keys: ["Enter"], does: "copy the folder path" },
+  { keys: ["."], does: "open or close the session's trail and subagents" },
   { keys: ["Esc"], does: "clear the search, close this panel" },
   { keys: ["?"], does: "show or hide this panel" },
 ];
