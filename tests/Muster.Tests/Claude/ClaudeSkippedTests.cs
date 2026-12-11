@@ -1,3 +1,5 @@
+using Muster.Sessions.Claude;
+
 namespace Muster.Tests.Claude;
 
 public class ClaudeSkippedTests
@@ -121,5 +123,17 @@ public class ClaudeSkippedTests
         WrittenAt(path, ClaudeFixture.Now.AddMinutes(-5));
 
         await Assert.That(fx.Source().Scan(ClaudeFixture.Now).Skipped).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Registry_dir_that_cannot_be_listed_is_one_skip_but_a_busy_one_is_not()
+    {
+        var denied = new RegistryReader("sessions", _ => throw new UnauthorizedAccessException());
+        var busy = new RegistryReader("sessions", _ => throw new IOException("busy"));
+
+        await Assert.That(denied.Read(ClaudeFixture.Now)).IsEmpty();
+        await Assert.That(denied.Skipped).IsEqualTo(1);
+        await Assert.That(busy.Read(ClaudeFixture.Now)).IsEmpty();
+        await Assert.That(busy.Skipped).IsEqualTo(0);
     }
 }

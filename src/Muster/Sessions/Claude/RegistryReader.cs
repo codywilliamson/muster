@@ -1,8 +1,13 @@
 namespace Muster.Sessions.Claude;
 
 // lists sessions/*.json and re-reads a file only when its length or mtime changed
-public sealed class RegistryReader(string directory)
+public sealed class RegistryReader(string directory, Func<string, IEnumerable<string>> listFiles)
 {
+    public RegistryReader(string directory)
+        : this(directory, dir => Directory.EnumerateFiles(dir, "*.json"))
+    {
+    }
+
     sealed record Cached(long Length, DateTime LastWriteUtc, RegistryEntry? Entry, bool Unreadable = false);
 
     readonly Dictionary<string, Cached> _cache = new(StringComparer.Ordinal);
@@ -19,7 +24,7 @@ public sealed class RegistryReader(string directory)
         IEnumerable<string> files;
         try
         {
-            files = Directory.EnumerateFiles(directory, "*.json").ToList();
+            files = listFiles(directory).ToList();
         }
         catch (IOException)
         {
@@ -28,7 +33,9 @@ public sealed class RegistryReader(string directory)
         }
         catch (UnauthorizedAccessException)
         {
+            // the whole source would read as ok and empty, so say it lost something
             _cache.Clear();
+            Skipped = 1;
             return entries;
         }
 
