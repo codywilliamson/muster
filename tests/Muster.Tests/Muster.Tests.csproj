@@ -6,6 +6,10 @@
     <PackageReference Include="TUnit" />
   </ItemGroup>
   <ItemGroup>
+    <!-- the e2e suite's loopback release server, shared so unit tests can drive `update` in process -->
+    <Compile Include="..\Muster.E2E\Harness\FakeRelease.cs" Link="FakeRelease.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Muster\Muster.csproj" />
   </ItemGroup>
 </Project>

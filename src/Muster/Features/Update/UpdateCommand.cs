@@ -47,7 +47,6 @@ public sealed class UpdateCommand(RunContext run)
 
         run.Confirm($"replace muster {current} with {latest} in {installDirectory}", options.Yes);
 
-        FileSwap.DeleteLeftovers(installDirectory);
         var files = await InstallAsync(client, archive, checksum, archiveName, installDirectory, ct);
 
         run.Reporter.Info($"muster {latest} is installed. a running {AppInfo.NAME} serve keeps the old version until you restart it");
@@ -58,9 +57,10 @@ public sealed class UpdateCommand(RunContext run)
     {
         // same volume as the install, so the final moves are renames
         var stage = Path.Combine(installDirectory, STAGE_PREFIX + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(stage);
         try
         {
+            FileSwap.DeleteLeftovers(installDirectory);
+            Directory.CreateDirectory(stage);
             var archivePath = Path.Combine(stage, archiveName);
             var checksumPath = archivePath + ".sha256";
             run.Reporter.Info($"downloading {archiveName}");

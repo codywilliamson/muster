@@ -54,20 +54,30 @@ public sealed class FakeRelease : IDisposable
 
     public static string Rid => RuntimeInformation.RuntimeIdentifier;
 
-    // tag like v99.0.0. badChecksum serves a hash of other bytes
-    public static FakeRelease Start(string tag, bool badChecksum = false)
+    public string Url(string path) => $"http://127.0.0.1:{Port}{path}";
+
+    // tag like v99.0.0. badChecksum serves a hash of other bytes. rid picks the archive name and format (default: this machine's),
+    // archive replaces the built one, to serve a crafted archive
+    public static FakeRelease Start(string tag, bool badChecksum = false, string? rid = null, byte[]? archive = null)
     {
+        rid ??= Rid;
         var version = tag.TrimStart('v');
-        var name = $"muster-{version}-{Rid}";
-        var archiveName = OperatingSystem.IsWindows() ? name + ".zip" : name + ".tar.gz";
-        var archive = BuildArchive(name);
+        var name = $"muster-{version}-{rid}";
+        var zip = rid.StartsWith("win", StringComparison.Ordinal);
+        var archiveName = zip ? name + ".zip" : name + ".tar.gz";
+        archive ??= BuildArchive(name, zip);
         var hash = Convert.ToHexStringLower(SHA256.HashData(badChecksum ? "something else"u8.ToArray() : archive));
-        return new FakeRelease(tag, archiveName, archive, $"{hash}  {archiveName}\n", RunningPort());
+        return new FakeRelease(tag, archiveName, archive, $"{hash}  {archiveName}\n", FreePort());
     }
 
-    static int RunningPort() => RunningServer.FreePort();
+    static int FreePort()
+    {
+        using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
 
-    static byte[] BuildArchive(string folder)
+    static byte[] BuildArchive(string folder, bool zipFormat)
     {
         using var stage = new TempFolder();
         var root = Path.Combine(stage.Path, folder);
@@ -75,7 +85,7 @@ public sealed class FakeRelease : IDisposable
         File.WriteAllText(Path.Combine(root, ExeName), NEW_EXE);
         File.WriteAllText(Path.Combine(root, LIB_NAME), NEW_LIB);
         using var memory = new MemoryStream();
-        if (OperatingSystem.IsWindows())
+        if (zipFormat)
         {
             using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
             {
@@ -114,6 +124,12 @@ public sealed class FakeRelease : IDisposable
                 _requests.Add(path);
             }
 
+            if (path == "/slow")
+            {
+                _ = Task.Run(() => HoldOpen(context));
+                continue;
+            }
+
             Respond(context, path);
         }
     }
@@ -136,6 +152,20 @@ public sealed class FakeRelease : IDisposable
         {
             Write(response, "application/octet-stream", _archive);
         }
+        else if (path == "/evil-redirect")
+        {
+            response.StatusCode = (int)HttpStatusCode.Found;
+            response.RedirectLocation = "http://example.com/a.zip";
+        }
+        else if (path == "/loop")
+        {
+            response.StatusCode = (int)HttpStatusCode.Found;
+            response.RedirectLocation = "/loop";
+        }
+        else if (path == "/big")
+        {
+            Write(response, "application/octet-stream", new byte[100]);
+        }
         else if (path == download + ".sha256")
         {
             Write(response, "text/plain", Encoding.UTF8.GetBytes(_checksum));
@@ -146,6 +176,22 @@ public sealed class FakeRelease : IDisposable
         }
 
         response.Close();
+    }
+
+    // sends headers and one byte, then stalls until the server stops
+    async Task HoldOpen(HttpListenerContext context)
+    {
+        try
+        {
+            context.Response.SendChunked = true;
+            context.Response.OutputStream.WriteByte(1);
+            context.Response.OutputStream.Flush();
+            await Task.Delay(Timeout.Infinite, _stop.Token);
+        }
+        catch (Exception)
+        {
+            // the client gave up or the server stopped
+        }
     }
 
     string LatestJson()
