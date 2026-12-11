@@ -8,27 +8,36 @@ public static class RegistryParser
     const string KIND_DAEMON = "daemon";
     const string KIND_DAEMON_WORKER = "daemon-worker";
 
-    public static RegistryEntry? Parse(ReadOnlySpan<byte> json)
+    public static RegistryEntry? Parse(ReadOnlySpan<byte> json) => Parse(json, out _);
+
+    // malformed is true when the bytes are not a json object at all, as opposed to a valid entry we choose to ignore
+    public static RegistryEntry? Parse(ReadOnlySpan<byte> json, out bool malformed)
     {
+        malformed = false;
         try
         {
-            return ParseCore(json);
+            return ParseCore(json, out malformed);
         }
         catch (JsonException)
         {
+            malformed = true;
             return null;
         }
         catch (InvalidOperationException)
         {
+            malformed = true;
             return null;
         }
     }
 
-    static RegistryEntry? ParseCore(ReadOnlySpan<byte> json)
+    static RegistryEntry? ParseCore(ReadOnlySpan<byte> json, out bool malformed)
     {
+        malformed = false;
         var reader = new Utf8JsonReader(json);
         if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
         {
+            // an empty file is a writer that has not got going yet; anything else that is not an object is garbage
+            malformed = json.TrimStart((byte)' ').Length > 0;
             return null;
         }
 

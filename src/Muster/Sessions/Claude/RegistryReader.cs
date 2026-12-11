@@ -3,12 +3,16 @@ namespace Muster.Sessions.Claude;
 // lists sessions/*.json and re-reads a file only when its length or mtime changed
 public sealed class RegistryReader(string directory)
 {
-    sealed record Cached(long Length, DateTime LastWriteUtc, RegistryEntry? Entry);
+    sealed record Cached(long Length, DateTime LastWriteUtc, RegistryEntry? Entry, bool Unreadable = false);
 
     readonly Dictionary<string, Cached> _cache = new(StringComparer.Ordinal);
 
+    // registry files found on the last Read that could not be read or parsed (a locked file is retried, not counted)
+    public int Skipped { get; private set; }
+
     public IReadOnlyList<RegistryEntry> Read()
     {
+        Skipped = 0;
         var entries = new List<RegistryEntry>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         IEnumerable<string> files;
@@ -36,6 +40,11 @@ public sealed class RegistryReader(string directory)
             }
 
             seen.Add(path);
+            if (cached.Unreadable)
+            {
+                Skipped++;
+            }
+
             if (cached.Entry is not null)
             {
                 entries.Add(cached.Entry);
@@ -68,7 +77,8 @@ public sealed class RegistryReader(string directory)
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             var bytes = new byte[stream.Length];
             stream.ReadExactly(bytes);
-            var fresh = new Cached(bytes.Length, info.LastWriteTimeUtc, RegistryParser.Parse(bytes));
+            var entry = RegistryParser.Parse(bytes, out var malformed);
+            var fresh = new Cached(bytes.Length, info.LastWriteTimeUtc, entry, malformed);
             _cache[path] = fresh;
             return fresh;
         }
@@ -79,7 +89,9 @@ public sealed class RegistryReader(string directory)
         }
         catch (UnauthorizedAccessException)
         {
-            return _cache.GetValueOrDefault(path);
+            // not cached, so it is tried again and counted on every scan until it opens
+            _cache.Remove(path);
+            return new Cached(0, default, null, Unreadable: true);
         }
     }
 }
