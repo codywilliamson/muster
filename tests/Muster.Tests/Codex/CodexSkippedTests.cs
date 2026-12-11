@@ -94,4 +94,19 @@ public class CodexSkippedTests
         await Assert.That(result.Sessions.Select(s => s.Id)).IsEquivalentTo(["fixed", "good"]);
         await Assert.That(result.Skipped).IsEqualTo(0);
     }
+
+    [Test]
+    public async Task Rollout_without_a_session_meta_inside_the_grace_window_is_not_a_skip_until_the_window_passes()
+    {
+        using var dir = TempDir.Create();
+        var path = CorruptRollout(dir);
+        File.SetLastWriteTimeUtc(path, Ago(2).UtcDateTime);
+        var source = Source(dir);
+
+        var early = source.Scan(NOW);
+        var later = source.Scan(NOW.AddSeconds(30));
+
+        await Assert.That(early.Skipped).IsEqualTo(0);
+        await Assert.That(later.Skipped).IsEqualTo(1);
+    }
 }

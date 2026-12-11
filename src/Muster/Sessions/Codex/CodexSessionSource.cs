@@ -43,7 +43,7 @@ public sealed class CodexSessionSource : ISessionSource
                 _trackers[file.FullName] = tracker = new CodexRolloutTracker(file.FullName);
             }
 
-            tracker.Refresh(file);
+            tracker.Refresh(file, now);
             if (tracker.Unreadable)
             {
                 skipped++;
