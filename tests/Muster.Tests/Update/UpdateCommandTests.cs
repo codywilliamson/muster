@@ -22,6 +22,29 @@ public class UpdateCommandTests
         await Assert.That(run.Stderr).DoesNotContain("   at ");
     }
 
+    [Test, NotInParallel(InProcess.CONSOLE)]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Leftover_old_files_are_swept_even_when_already_up_to_date(bool check)
+    {
+        using var dir = TempDir.Create();
+        dir.Write("muster.exe", "current");
+        dir.Write("muster.exe.old", "old");
+        dir.Write("e_sqlite3.dll.old", "old");
+        dir.Write("muster.exe.old.2", "old");
+        dir.Write("notes.txt.old", "someone else's");
+        using var release = FakeRelease.Start("v1.0.0");
+
+        var run = await UpdateInProcess.RunAsync(dir.Path, release, null, check ? ["--check"] : []);
+
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(File.Exists(Path.Combine(dir.Path, "muster.exe"))).IsTrue();
+        await Assert.That(File.Exists(Path.Combine(dir.Path, "muster.exe.old"))).IsFalse();
+        await Assert.That(File.Exists(Path.Combine(dir.Path, "e_sqlite3.dll.old"))).IsFalse();
+        await Assert.That(File.Exists(Path.Combine(dir.Path, "muster.exe.old.2"))).IsFalse();
+        await Assert.That(File.Exists(Path.Combine(dir.Path, "notes.txt.old"))).IsTrue();
+    }
+
     // a linux-x64 tarball with a regular file followed by the given entry
     static byte[] Tarball(params (TarEntryType Type, string Name, string? LinkName)[] entries)
     {

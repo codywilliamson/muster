@@ -21,6 +21,7 @@ public sealed class UpdateCommand(RunContext run)
         var testSeam = !string.IsNullOrEmpty(overrideUrl);
         using var client = new ReleaseClient(testSeam ? overrideUrl! : ReleaseClient.DEFAULT_LATEST_URL, testSeam, env.Version);
 
+        SweepLeftovers(env.ProcessPath);
         var release = await client.LatestAsync(ct);
         var latest = ReleaseVersion.Parse(release.TagName)
             ?? throw new MusterException($"the latest release tag '{release.TagName}' is not a version", MANUAL);
@@ -59,7 +60,6 @@ public sealed class UpdateCommand(RunContext run)
         var stage = Path.Combine(installDirectory, STAGE_PREFIX + Guid.NewGuid().ToString("N"));
         try
         {
-            FileSwap.DeleteLeftovers(installDirectory);
             Directory.CreateDirectory(stage);
             var archivePath = Path.Combine(stage, archiveName);
             var checksumPath = archivePath + ".sha256";
@@ -92,6 +92,30 @@ public sealed class UpdateCommand(RunContext run)
             {
                 // best effort, it is a dot folder next to the exe
             }
+        }
+    }
+
+    // runs on every update outcome (up to date, --check, updating), so .old copies from the last update go as soon as nothing holds them
+    static void SweepLeftovers(string? processPath)
+    {
+        if (processPath is null || !Path.GetFileNameWithoutExtension(processPath).Equals(EXE_STEM, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var directory = Path.GetDirectoryName(processPath)!;
+        if (!Directory.Exists(directory))
+        {
+            return;
+        }
+
+        try
+        {
+            FileSwap.DeleteLeftovers(directory);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // cleanup is best effort and must not fail an update or a check
         }
     }
 
