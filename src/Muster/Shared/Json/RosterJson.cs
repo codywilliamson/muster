@@ -10,7 +10,11 @@ namespace Muster.Shared.Json;
 [JsonSerializable(typeof(Roster))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower,
-    Converters = [typeof(SnakeEnumConverter<AgentKind>), typeof(SnakeEnumConverter<SessionState>), typeof(UtcSecondsConverter)])]
+    Converters =
+    [
+        typeof(SnakeEnumConverter<AgentKind>), typeof(SnakeEnumConverter<SessionState>), typeof(SnakeEnumConverter<SourceHealth>),
+        typeof(UtcSecondsConverter),
+    ])]
 public partial class RosterJson : JsonSerializerContext
 {
     // not embedded in html, so the relaxed encoder keeps paths and quotes readable
@@ -18,7 +22,11 @@ public partial class RosterJson : JsonSerializerContext
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        Converters = { new SnakeEnumConverter<AgentKind>(), new SnakeEnumConverter<SessionState>(), new UtcSecondsConverter() },
+        Converters =
+        {
+            new SnakeEnumConverter<AgentKind>(), new SnakeEnumConverter<SessionState>(), new SnakeEnumConverter<SourceHealth>(),
+            new UtcSecondsConverter(),
+        },
     });
 
     public static string Serialize(Roster roster) => JsonSerializer.Serialize(roster, Wire.Roster);
