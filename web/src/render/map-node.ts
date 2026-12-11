@@ -7,6 +7,7 @@ import { compactModel, contextFill, displayTitle } from "../labels.ts";
 import { GEOMETRY, CHILD_W } from "../map-layout.ts";
 import { sessionKey, type Child, type Session } from "../roster.ts";
 import { elapsedSince, formatDuration } from "../time.ts";
+import { mapTrailRows } from "../trail.ts";
 import { el, setAttr, setText } from "./dom.ts";
 import type { DetailActionSource, DetailRow, MapDetail } from "./map-detail.ts";
 
@@ -52,6 +53,9 @@ function sessionRows(session: Session, bay: Bay, now: number): DetailRow[] {
   // the count comes from `subagents` (it includes background ones past the list cap); nodes from children
   if (session.subagents > 0 || session.children.length > 0) {
     rows.push({ text: `${session.subagents} subagents running · ${session.children.length} listed` });
+  }
+  for (const step of mapTrailRows(session, now)) {
+    rows.push({ text: `${step.age} · ${step.text}`, className: step.live ? "map-detail-step is-live" : "map-detail-step" });
   }
   rows.push({ text: `${session.cwd} · click to copy`, className: "map-detail-path" });
   return rows;
