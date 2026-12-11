@@ -40,6 +40,24 @@ describe("fuzzy match", () => {
     assert.deepEqual(fuzzyMatch("at", "format atlas")?.ranges, [[7, 9]]);
   });
 
+  it("marks the original text when lowercasing changes its length", () => {
+    // "\u0130" lowercases to two code units; the mark must still cover "stan"
+    const text = "\u0130stanbul trip";
+    const hit = fuzzyMatch("stan", text);
+    assert.deepEqual(hit?.ranges, [[1, 5]]);
+    assert.deepEqual(splitByRanges(text, hit?.ranges ?? []).filter((part) => part.hit).map((part) => part.text), ["stan"]);
+    assert.deepEqual(fuzzyMatch("i", text)?.ranges, [[0, 1]]);
+  });
+
+  it("never cuts an emoji in half", () => {
+    const text = "\u{1F680} ship it";
+    assert.deepEqual(fuzzyMatch("ship", text)?.ranges, [[3, 7]]);
+    const scattered = fuzzyMatch("\u{1F680}st", text);
+    assert.deepEqual(scattered?.ranges, [[0, 2], [3, 4], [9, 10]]);
+    const loneSurrogate = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+    for (const part of splitByRanges(text, scattered?.ranges ?? [])) assert.doesNotMatch(part.text, loneSurrogate);
+  });
+
   it("merges ranges and cuts text into marked runs", () => {
     assert.deepEqual(mergeRanges([[4, 6], [0, 2], [1, 3], [6, 7]]), [[0, 3], [4, 7]]);
     assert.deepEqual(splitByRanges("atlas", [[0, 2], [4, 5]]), [
