@@ -140,6 +140,14 @@ export function paletteItems(sessions: readonly Session[], facts: PaletteFacts, 
   return [...rankSessions(sessions, query, now), ...rankActions(facts, query)];
 }
 
+const rangesText = (part: Marked | null): string => (part === null ? "" : `${part.text}[${part.ranges.join(";")}]`);
+
+/** everything a row draws except its ticking age: equal signatures mean the row's node can stay */
+export function itemSignature(item: PaletteItem): string {
+  if (item.kind === "action") return [item.id, rangesText(item.label), item.detail].join("|");
+  return [item.id, item.bay, rangesText(item.title), rangesText(item.project), rangesText(item.branch), rangesText(item.agent)].join("|");
+}
+
 /** the index one step from `current`, wrapping at both ends; -1 when the list is empty */
 export function stepIndex(count: number, current: number, step: 1 | -1): number {
   if (count <= 0) return -1;

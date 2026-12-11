@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { paletteActions, type PaletteFacts } from "../src/palette/actions.ts";
 import { fuzzyMatch, mergeRanges, splitByRanges } from "../src/palette/fuzzy.ts";
-import { MAX_SESSION_ROWS, MAX_UNSEARCHED_ROWS, paletteItems, rankActions, rankSessions, stepIndex } from "../src/palette/items.ts";
+import { itemSignature, MAX_SESSION_ROWS, MAX_UNSEARCHED_ROWS, paletteItems, rankActions, rankSessions, stepIndex } from "../src/palette/items.ts";
 import { TIME } from "../src/time.ts";
 import { NOW, session } from "./fixtures.ts";
 

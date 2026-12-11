@@ -1,12 +1,14 @@
-import { stepIndex, type PaletteItem } from "../palette/items.ts";
+import { itemSignature, stepIndex, type PaletteItem } from "../palette/items.ts";
 import { el, setHidden, setText } from "./dom.ts";
-import { createRow, sessionStatus } from "./palette-row.ts";
+import { createRow, setRowStatus } from "./palette-row.ts";
 import { closeThen, openFrom } from "./popover-motion.ts";
 
 // the command palette: a modal dialog holding a combobox over a listbox. the
 // native <dialog> gives the focus trap, the inert page behind, Escape, and
-// focus going back where it came from. results are rebuilt in the same task
-// as the keystroke, so there is nothing to wait for.
+// focus going back where it came from. results are worked out in the same task
+// as the keystroke, so there is nothing to wait for. a row's node lives as long
+// as what it shows: the live roster re-reads the list every second, and only
+// the ticking ages are rewritten, so a slow click still lands on its row.
 
 export interface PaletteDeps {
   /** what to list for a query, best first */
@@ -81,16 +83,36 @@ export function createPalette(deps: PaletteDeps): Palette {
   box.append(field, list, empty, foot, status);
   root.append(box);
 
+  const groups = new Map(
+    GROUP_ORDER.map((kind) => {
+      const group = el("div", "palette-group");
+      group.setAttribute("role", "group");
+      const label = el("div", "palette-group-label", GROUPS[kind]);
+      label.id = `palette-group-${kind}`;
+      group.setAttribute("aria-labelledby", label.id);
+      group.append(label);
+      setHidden(group, true);
+      list.append(group);
+      return [kind, group] as const;
+    }),
+  );
+
+  interface Drawn {
+    signature: string;
+    row: HTMLElement;
+  }
+
   let items: PaletteItem[] = [];
   let rows: HTMLElement[] = [];
+  let drawn = new Map<string, Drawn>();
+  let rowCount = 0;
   let active = -1;
-  let drawn = "";
   let closing = false;
 
   function setActive(index: number, reveal: boolean): void {
-    rows[active]?.setAttribute("aria-selected", "false");
-    active = index;
-    const row = rows[index];
+    const row = rows[index] ?? null;
+    active = row ? index : -1;
+    for (const other of rows) if (other !== row && other.getAttribute("aria-selected") === "true") other.setAttribute("aria-selected", "false");
     if (!row) {
       input.removeAttribute("aria-activedescendant");
       return;
@@ -100,35 +122,42 @@ export function createPalette(deps: PaletteDeps): Palette {
     if (reveal) row.scrollIntoView({ block: "nearest" });
   }
 
-  const signature = (now: number): string =>
-    items.map((item) => (item.kind === "session" ? `${item.id}|${item.title.text}|${sessionStatus(item, now)}` : `${item.id}|${item.label.text}|${item.detail}`)).join("\n");
+  // a row whose content is unchanged keeps its node; only its age is rewritten
+  function rowFor(item: PaletteItem, now: number): Drawn {
+    const signature = itemSignature(item);
+    const kept = drawn.get(item.id);
+    if (kept?.signature === signature) {
+      if (item.kind === "session") setRowStatus(kept.row, item, now);
+      return kept;
+    }
+    return { signature, row: createRow(item, OPTION_ID + ++rowCount, now) };
+  }
 
   /** `keep` holds the highlighted row through a live refresh; a new query starts from the top */
   function draw(keep: boolean): void {
     const now = deps.now();
     const keptId = keep ? items[active]?.id : undefined;
     items = deps.items(input.value);
-    const next = `${input.value}\n${signature(now)}`;
-    if (next === drawn) return;
+    const next = new Map<string, Drawn>();
+    rows = items.map((item) => {
+      const entry = rowFor(item, now);
+      next.set(item.id, entry);
+      return entry.row;
+    });
+    for (const [id, entry] of drawn) if (next.get(id)?.row !== entry.row) entry.row.remove();
     drawn = next;
-    rows = items.map((item, index) => createRow(item, OPTION_ID + index, now));
-    const groups: HTMLElement[] = [];
-    for (const kind of ["session", "action"] as const) {
+    for (const [kind, group] of groups) {
       const members = rows.filter((_, index) => items[index]?.kind === kind);
-      if (members.length === 0) continue;
-      const group = el("div", "palette-group");
-      group.setAttribute("role", "group");
-      const label = el("div", "palette-group-label", GROUPS[kind]);
-      label.id = `palette-group-${kind}`;
-      group.setAttribute("aria-labelledby", label.id);
-      group.append(label, ...members);
-      groups.push(group);
+      // the label is the group's first child; rows already in place are not touched
+      members.forEach((row, index) => {
+        if (group.children[index + 1] !== row) group.insertBefore(row, group.children[index + 1] ?? null);
+      });
+      setHidden(group, members.length === 0);
     }
-    list.replaceChildren(...groups);
     setHidden(list, rows.length === 0);
     setHidden(empty, rows.length > 0);
+    input.setAttribute("aria-expanded", String(rows.length > 0));
     setText(status, rows.length === 0 ? "no matches" : `${rows.length} ${rows.length === 1 ? "result" : "results"}`);
-    active = -1;
     const kept = keptId === undefined ? -1 : items.findIndex((item) => item.id === keptId);
     setActive(kept >= 0 ? kept : rows.length > 0 ? 0 : -1, !keep);
   }
