@@ -65,9 +65,9 @@ public class ClaudeSubagentTests
         fx.Subagent("a1", "review the diff", "toolu-1", Now.AddMinutes(-20), shape: "foreground");
         var source = fx.Source();
 
-        var open = source.Scan(Now).Single();
+        var open = source.Scan(Now).Sessions.Single();
         fx.Append(ToolResult("toolu-1"));
-        var closed = source.Scan(Now).Single();
+        var closed = source.Scan(Now).Sessions.Single();
 
         await Assert.That(open.Children.Single().State).IsEqualTo(SessionState.Working);
         await Assert.That(open.Subagents).IsEqualTo(1);
@@ -118,10 +118,10 @@ public class ClaudeSubagentTests
         fx.Append(UserPrompt("go"));
         fx.Subagent("a1", "job", "toolu-1", Now.AddSeconds(-5));
         var source = fx.Source();
-        var before = source.Scan(Now).Single().Children.Single().State;
+        var before = source.Scan(Now).Sessions.Single().Children.Single().State;
 
         fx.Subagent("a1", "job", "toolu-1", Now.AddSeconds(-1), finished: true);
-        var after = source.Scan(Now).Single().Children.Single().State;
+        var after = source.Scan(Now).Sessions.Single().Children.Single().State;
 
         await Assert.That(before).IsEqualTo(SessionState.Working);
         await Assert.That(after).IsEqualTo(SessionState.Idle);

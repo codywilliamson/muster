@@ -14,7 +14,7 @@ public class CodexStateTests
         using var dir = TempDir.Create();
         new RolloutFile(dir, Ago(300), "s1").TaskStarted(Ago(60)).FunctionCall(Ago(30), "shell", """{"command":["bash","-lc","ls"]}""").Touch(Ago(30));
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.State).IsEqualTo(SessionState.Working);
         await Assert.That(session.StateSince).IsEqualTo(Ago(60));
@@ -28,7 +28,7 @@ public class CodexStateTests
         using var dir = TempDir.Create();
         new RolloutFile(dir, Ago(300), "s1").TaskStarted(Ago(120)).TaskComplete(Ago(60), "All done, tests pass.").Touch(Ago(60));
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.State).IsEqualTo(SessionState.Idle);
         await Assert.That(session.StateSince).IsEqualTo(Ago(60));
@@ -42,7 +42,7 @@ public class CodexStateTests
         var lastWrite = Ago(TimeSpan.FromMinutes(11));
         new RolloutFile(dir, Ago(3600), "s1").TaskStarted(Ago(TimeSpan.FromMinutes(12))).Touch(lastWrite);
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.State).IsEqualTo(SessionState.Idle);
         await Assert.That(session.StateSince).IsEqualTo(lastWrite);
@@ -55,7 +55,7 @@ public class CodexStateTests
         new RolloutFile(dir, Ago(300), "s1").TaskStarted(Ago(120))
             .FunctionCall(Ago(100), "shell", """{"command":["ls"]}""").TurnAborted(Ago(60)).Touch(Ago(60));
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.State).IsEqualTo(SessionState.Idle);
         await Assert.That(session.Activity).IsNull();
@@ -67,7 +67,7 @@ public class CodexStateTests
         using var dir = TempDir.Create();
         new RolloutFile(dir, Ago(600), "s1").TaskStarted(Ago(500)).TaskComplete(Ago(400)).TaskStarted(Ago(20)).Touch(Ago(20));
 
-        await Assert.That(Source(dir).Scan(NOW).Single().State).IsEqualTo(SessionState.Working);
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().State).IsEqualTo(SessionState.Working);
     }
 
     [Test]
@@ -77,7 +77,7 @@ public class CodexStateTests
         new RolloutFile(dir, Ago(600), "s1").TaskStarted(Ago(500))
             .FunctionCall(Ago(400), "shell", """{"command":["rm","-rf","x"]}""").Touch(Ago(400));
 
-        await Assert.That(Source(dir).Scan(NOW).Single().State).IsNotEqualTo(SessionState.NeedsYou);
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().State).IsNotEqualTo(SessionState.NeedsYou);
     }
 
     [Test]
@@ -86,7 +86,7 @@ public class CodexStateTests
         using var dir = TempDir.Create();
         new RolloutFile(dir, Ago(300), "s1", cwd: @"C:\work\demo-app\", branch: "main", originator: "codex_exec").Touch(Ago(30));
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.Id).IsEqualTo("s1");
         await Assert.That(session.Project).IsEqualTo("demo-app");
@@ -105,7 +105,7 @@ public class CodexStateTests
             .TurnContext(Ago(100), "model-b").TokenCount(Ago(90), 42_000, window: 272_000)
             .TokenCountWithoutInfo(Ago(80)).Touch(Ago(80));
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.Model).IsEqualTo("model-b");
         await Assert.That(session.ContextTokens).IsEqualTo(42_000L);
@@ -118,7 +118,7 @@ public class CodexStateTests
         using var dir = TempDir.Create();
         new RolloutFile(dir, Ago(300), "s1").TaskStarted(Ago(200), window: 258_000).Touch(Ago(200));
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.ContextWindow).IsEqualTo(258_000L);
         await Assert.That(session.ContextTokens).IsNull();

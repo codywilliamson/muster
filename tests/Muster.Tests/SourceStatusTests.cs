@@ -23,7 +23,7 @@ public class SourceStatusTests
         roster.Poll();
 
         await Assert.That(roster.Current.Sources).IsEquivalentTo(
-            [new SourceStatus(AgentKind.Claude, SourceHealth.Ok, 2), new SourceStatus(AgentKind.Codex, SourceHealth.Ok, 0)],
+            [new SourceStatus(AgentKind.Claude, SourceHealth.Ok, 2, 0), new SourceStatus(AgentKind.Codex, SourceHealth.Ok, 0, 0)],
             TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
@@ -38,7 +38,7 @@ public class SourceStatusTests
         var changed = roster.Poll();
 
         await Assert.That(changed).IsTrue();
-        await Assert.That(roster.Current.Sources[0]).IsEqualTo(new SourceStatus(AgentKind.Claude, SourceHealth.Failing, 1));
+        await Assert.That(roster.Current.Sources[0]).IsEqualTo(new SourceStatus(AgentKind.Claude, SourceHealth.Failing, 1, 0));
     }
 
     [Test]
@@ -67,7 +67,7 @@ public class SourceStatusTests
             roster.Poll();
         }
 
-        await Assert.That(roster.Current.Sources[0]).IsEqualTo(new SourceStatus(AgentKind.Claude, SourceHealth.Failing, 0));
+        await Assert.That(roster.Current.Sources[0]).IsEqualTo(new SourceStatus(AgentKind.Claude, SourceHealth.Failing, 0, 0));
     }
 
     [Test]
@@ -101,13 +101,80 @@ public class SourceStatusTests
     }
 
     [Test]
+    public async Task A_source_that_skipped_files_is_degraded_and_keeps_its_sessions()
+    {
+        var (roster, claude, _) = Create();
+        claude.Sessions.Add(Sessions.Make("c1"));
+        claude.Skipped = 3;
+
+        roster.Poll();
+
+        await Assert.That(roster.Current.Sources[0]).IsEqualTo(new SourceStatus(AgentKind.Claude, SourceHealth.Degraded, 1, 3));
+    }
+
+    [Test]
+    public async Task A_failing_scan_wins_over_degraded()
+    {
+        var (roster, claude, _) = Create();
+        claude.Skipped = 3;
+        roster.Poll();
+
+        claude.Fail = true;
+        roster.Poll();
+
+        await Assert.That(roster.Current.Sources[0].Status).IsEqualTo(SourceHealth.Failing);
+    }
+
+    [Test]
+    public async Task A_missing_directory_wins_over_degraded()
+    {
+        var (roster, claude, _) = Create();
+        Missing.Add(AgentKind.Claude);
+        claude.Skipped = 3;
+
+        roster.Poll();
+
+        await Assert.That(roster.Current.Sources[0].Status).IsEqualTo(SourceHealth.Absent);
+    }
+
+    [Test]
+    public async Task A_degraded_source_is_ok_again_after_a_clean_scan()
+    {
+        var (roster, claude, _) = Create();
+        claude.Skipped = 1;
+        roster.Poll();
+
+        claude.Skipped = 0;
+        roster.Poll();
+
+        await Assert.That(roster.Current.Sources[0]).IsEqualTo(new SourceStatus(AgentKind.Claude, SourceHealth.Ok, 0, 0));
+    }
+
+    [Test]
+    public async Task A_change_in_the_skipped_count_alone_signals_a_change()
+    {
+        var (roster, claude, _) = Create();
+        roster.Poll();
+
+        claude.Skipped = 1;
+        var degraded = roster.Poll();
+        claude.Skipped = 2;
+        var worse = roster.Poll();
+        var steady = roster.Poll();
+
+        await Assert.That(degraded).IsTrue();
+        await Assert.That(worse).IsTrue();
+        await Assert.That(steady).IsFalse();
+    }
+
+    [Test]
     public async Task Without_a_directory_check_every_source_counts_as_found()
     {
         var roster = new SessionRoster([new FakeSource(AgentKind.Grok)], new FixedClock(Sessions.T0));
 
         roster.Poll();
 
-        await Assert.That(roster.Current.Sources.Single()).IsEqualTo(new SourceStatus(AgentKind.Grok, SourceHealth.Ok, 0));
+        await Assert.That(roster.Current.Sources.Single()).IsEqualTo(new SourceStatus(AgentKind.Grok, SourceHealth.Ok, 0, 0));
     }
 
     [Test]

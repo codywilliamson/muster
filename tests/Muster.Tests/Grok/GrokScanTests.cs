@@ -13,7 +13,7 @@ public class GrokScanTests
     {
         using var dir = TempDir.Create();
 
-        await Assert.That(new GrokSessionSource(Path.Combine(dir.Path, "nope"), WINDOW).Scan(NOW)).IsEmpty();
+        await Assert.That(new GrokSessionSource(Path.Combine(dir.Path, "nope"), WINDOW).Scan(NOW).Sessions).IsEmpty();
     }
 
     [Test]
@@ -23,7 +23,7 @@ public class GrokScanTests
         new GrokSessionDir(dir, "fresh").Summary(Ago(3600)).Touch(Ago(60));
         new GrokSessionDir(dir, "stale").Summary(Ago(TimeSpan.FromHours(9))).Touch(Ago(TimeSpan.FromHours(7)));
 
-        var ids = Source(dir).Scan(NOW).Select(s => s.Id).ToList();
+        var ids = Source(dir).Scan(NOW).Sessions.Select(s => s.Id).ToList();
 
         await Assert.That(ids).IsEquivalentTo(["fresh"]);
     }
@@ -35,7 +35,7 @@ public class GrokScanTests
         new GrokSessionDir(dir, "a", cwd: "/work/one").Summary(Ago(300)).Touch(Ago(60));
         new GrokSessionDir(dir, "b", cwd: @"C:\work\two").Summary(Ago(300)).Touch(Ago(60));
 
-        await Assert.That(Source(dir).Scan(NOW).Select(s => s.Id)).IsEquivalentTo(["a", "b"]);
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Select(s => s.Id)).IsEquivalentTo(["a", "b"]);
     }
 
     [Test]
@@ -44,7 +44,7 @@ public class GrokScanTests
         using var dir = TempDir.Create();
         new GrokSessionDir(dir, "nosummary").UserMessage(Ago(60), "go").Touch(Ago(60));
 
-        await Assert.That(Source(dir).Scan(NOW)).IsEmpty();
+        await Assert.That(Source(dir).Scan(NOW).Sessions).IsEmpty();
     }
 
     [Test]
@@ -53,7 +53,7 @@ public class GrokScanTests
         using var dir = TempDir.Create();
         new GrokSessionDir(dir, "husk").Summary(Ago(60), title: null, messages: 0).Touch(Ago(60));
 
-        await Assert.That(Source(dir).Scan(NOW)).IsEmpty();
+        await Assert.That(Source(dir).Scan(NOW).Sessions).IsEmpty();
     }
 
     [Test]
@@ -70,7 +70,7 @@ public class GrokScanTests
         broken.Touch(Ago(60));
         new GrokSessionDir(dir, "good").Summary(Ago(300)).Touch(Ago(60));
 
-        await Assert.That(Source(dir).Scan(NOW).Select(s => s.Id)).IsEquivalentTo(["good"]);
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Select(s => s.Id)).IsEquivalentTo(["good"]);
     }
 
     [Test]
@@ -81,7 +81,7 @@ public class GrokScanTests
         File.WriteAllText(Path.Combine(session.FullPath, "signals.json"), """{"contextTokensUsed":"lots"}""");
         session.Touch(Ago(60));
 
-        var snapshot = Source(dir).Scan(NOW).Single();
+        var snapshot = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(snapshot.ContextTokens).IsNull();
         await Assert.That(snapshot.ContextWindow).IsNull();
@@ -100,7 +100,7 @@ public class GrokScanTests
             .Raw("""{"timestamp":1773143990,"method":"_x.ai/session/update","params":{"update":{"sessionUpdate":"turn_comp""", newline: false)
             .Touch(Ago(20));
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.State).IsEqualTo(SessionState.Working);
     }
@@ -112,13 +112,13 @@ public class GrokScanTests
         var file = new GrokSessionDir(dir, "s1").Summary(Ago(300)).UserMessage(Ago(100), "go").Touch(Ago(100));
         var source = Source(dir);
 
-        await Assert.That(source.Scan(Ago(90)).Single().State).IsEqualTo(SessionState.Working);
+        await Assert.That(source.Scan(Ago(90)).Sessions.Single().State).IsEqualTo(SessionState.Working);
 
         file.Raw($$"""{"timestamp":{{Ago(60).ToUnixTimeSeconds()}},"method":"_x.ai/session/update","params":{"update":{"sessionUpdate":"turn_comp""", newline: false).Touch(Ago(60));
-        await Assert.That(source.Scan(Ago(55)).Single().State).IsEqualTo(SessionState.Working);
+        await Assert.That(source.Scan(Ago(55)).Sessions.Single().State).IsEqualTo(SessionState.Working);
 
         file.Raw("""leted","prompt_id":"p1","stop_reason":"end_turn","agent_result":"done"}}}""").Touch(Ago(50));
-        var after = source.Scan(Ago(45)).Single();
+        var after = source.Scan(Ago(45)).Sessions.Single();
 
         await Assert.That(after.State).IsEqualTo(SessionState.Idle);
         await Assert.That(after.Activity).IsEqualTo("done");
@@ -132,8 +132,8 @@ public class GrokScanTests
             .ToolCall(Ago(90), "run_terminal_command", """{"command":"ls"}""").Touch(Ago(90));
         var source = Source(dir);
 
-        var first = source.Scan(Ago(80)).Single();
-        var second = source.Scan(Ago(70)).Single();
+        var first = source.Scan(Ago(80)).Sessions.Single();
+        var second = source.Scan(Ago(70)).Sessions.Single();
 
         await Assert.That(second.Activity).IsEqualTo(first.Activity);
         await Assert.That(second.State).IsEqualTo(SessionState.Working);
@@ -147,11 +147,11 @@ public class GrokScanTests
         var session = new GrokSessionDir(dir, "s1").Summary(Ago(300), title: "Old title").Touch(Ago(100));
         var source = Source(dir);
 
-        await Assert.That(source.Scan(Ago(90)).Single().Title).IsEqualTo("Old title");
+        await Assert.That(source.Scan(Ago(90)).Sessions.Single().Title).IsEqualTo("Old title");
 
         session.Summary(Ago(300), title: "Renamed by the user").Touch(Ago(50));
 
-        await Assert.That(source.Scan(Ago(45)).Single().Title).IsEqualTo("Renamed by the user");
+        await Assert.That(source.Scan(Ago(45)).Sessions.Single().Title).IsEqualTo("Renamed by the user");
     }
 
     [Test]
@@ -160,13 +160,13 @@ public class GrokScanTests
         using var dir = TempDir.Create();
         var session = new GrokSessionDir(dir, "s1").Summary(Ago(TimeSpan.FromHours(8))).UserMessage(Ago(200), "go").Touch(Ago(100));
         var source = Source(dir);
-        await Assert.That(source.Scan(NOW).Count).IsEqualTo(1);
+        await Assert.That(source.Scan(NOW).Sessions.Count).IsEqualTo(1);
 
         // the dir and summary go old, only updates.jsonl keeps moving
         session.Touch(Ago(TimeSpan.FromHours(7)));
         File.SetLastWriteTimeUtc(Path.Combine(session.FullPath, "updates.jsonl"), Ago(10).UtcDateTime);
 
-        var snapshot = source.Scan(NOW).Single();
+        var snapshot = source.Scan(NOW).Sessions.Single();
 
         await Assert.That(snapshot.LastActivityAt).IsEqualTo(Ago(10));
     }
@@ -179,11 +179,11 @@ public class GrokScanTests
         new GrokSessionDir(dir, "s2").Summary(Ago(300)).Touch(Ago(30));
         var source = Source(dir);
 
-        await Assert.That(source.Scan(NOW)).Count().IsEqualTo(2);
+        await Assert.That(source.Scan(NOW).Sessions).Count().IsEqualTo(2);
 
         Directory.Delete(gone.FullPath, recursive: true);
 
-        await Assert.That(source.Scan(NOW).Select(s => s.Id)).IsEquivalentTo(["s2"]);
+        await Assert.That(source.Scan(NOW).Sessions.Select(s => s.Id)).IsEquivalentTo(["s2"]);
     }
 
     [Test]
@@ -193,7 +193,7 @@ public class GrokScanTests
         new GrokSessionDir(dir, "older").Summary(Ago(900)).Touch(Ago(600));
         new GrokSessionDir(dir, "newer").Summary(Ago(900)).Touch(Ago(60));
 
-        await Assert.That(string.Join(",", Source(dir).Scan(NOW).Select(s => s.Id))).IsEqualTo("newer,older");
+        await Assert.That(string.Join(",", Source(dir).Scan(NOW).Sessions.Select(s => s.Id))).IsEqualTo("newer,older");
     }
 
     [Test]

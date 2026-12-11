@@ -13,7 +13,7 @@ public class CodexScanTests
     {
         using var dir = TempDir.Create();
 
-        await Assert.That(new CodexSessionSource(Path.Combine(dir.Path, "nope"), WINDOW).Scan(NOW)).IsEmpty();
+        await Assert.That(new CodexSessionSource(Path.Combine(dir.Path, "nope"), WINDOW).Scan(NOW).Sessions).IsEmpty();
     }
 
     [Test]
@@ -23,7 +23,7 @@ public class CodexScanTests
         new RolloutFile(dir, Ago(3600), "fresh").Touch(Ago(60));
         new RolloutFile(dir, Ago(3600), "stale").Touch(Ago(TimeSpan.FromHours(7)));
 
-        var ids = Source(dir).Scan(NOW).Select(s => s.Id).ToList();
+        var ids = Source(dir).Scan(NOW).Sessions.Select(s => s.Id).ToList();
 
         await Assert.That(ids).IsEquivalentTo(["fresh"]);
     }
@@ -34,7 +34,7 @@ public class CodexScanTests
         using var dir = TempDir.Create();
         new RolloutFile(dir, NOW - TimeSpan.FromDays(20), "ancient").Touch(Ago(60));
 
-        await Assert.That(Source(dir).Scan(NOW)).IsEmpty();
+        await Assert.That(Source(dir).Scan(NOW).Sessions).IsEmpty();
     }
 
     [Test]
@@ -46,10 +46,10 @@ public class CodexScanTests
         new RolloutFile(dir, beforeMidnight, "late").TaskStarted(beforeMidnight.AddMinutes(1)).Touch(justAfter.AddMinutes(-1));
         var source = Source(dir);
 
-        await Assert.That(source.Scan(beforeMidnight.AddMinutes(5)).Select(s => s.Id)).IsEquivalentTo(["late"]);
+        await Assert.That(source.Scan(beforeMidnight.AddMinutes(5)).Sessions.Select(s => s.Id)).IsEquivalentTo(["late"]);
 
         new RolloutFile(dir, justAfter, "early").Touch(justAfter);
-        var ids = source.Scan(justAfter.AddMinutes(1)).Select(s => s.Id).ToList();
+        var ids = source.Scan(justAfter.AddMinutes(1)).Sessions.Select(s => s.Id).ToList();
 
         await Assert.That(ids).IsEquivalentTo(["early", "late"]);
     }
@@ -63,7 +63,7 @@ public class CodexScanTests
         // started 11:55 utc on the 10th: the 11th in a +14 zone, the 9th in a -12 zone
         new RolloutFile(dir, Ago(300), "s1", localOffset: TimeSpan.FromHours(offsetHours)).Touch(Ago(60));
 
-        await Assert.That(Source(dir).Scan(NOW).Select(s => s.Id)).IsEquivalentTo(["s1"]);
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Select(s => s.Id)).IsEquivalentTo(["s1"]);
     }
 
     [Test]
@@ -72,7 +72,7 @@ public class CodexScanTests
         using var dir = TempDir.Create();
         dir.Write("sessions/2026/03/10/rollout-2026-03-10T11-00-00-x.jsonl", "{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}\n");
 
-        await Assert.That(Source(dir).Scan(NOW)).IsEmpty();
+        await Assert.That(Source(dir).Scan(NOW).Sessions).IsEmpty();
     }
 
     [Test]
@@ -88,7 +88,7 @@ public class CodexScanTests
             .Raw("{\"timestamp\":\"2026-03-10T11:59:50Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_comp", newline: false)
             .Touch(Ago(20));
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.Model).IsEqualTo("model-a");
         await Assert.That(session.State).IsEqualTo(SessionState.Working);
@@ -102,13 +102,13 @@ public class CodexScanTests
         var file = new RolloutFile(dir, Ago(300), "s1").TaskStarted(Ago(100)).Touch(Ago(100));
         var source = Source(dir);
 
-        await Assert.That(source.Scan(Ago(90)).Single().State).IsEqualTo(SessionState.Working);
+        await Assert.That(source.Scan(Ago(90)).Sessions.Single().State).IsEqualTo(SessionState.Working);
 
         file.Raw("{\"timestamp\":\"2026-03-10T11:59:00.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_comp", newline: false).Touch(Ago(60));
-        await Assert.That(source.Scan(Ago(55)).Single().State).IsEqualTo(SessionState.Working);
+        await Assert.That(source.Scan(Ago(55)).Sessions.Single().State).IsEqualTo(SessionState.Working);
 
         file.Raw("lete\",\"last_agent_message\":\"done\"}}").Touch(Ago(50));
-        var after = source.Scan(Ago(45)).Single();
+        var after = source.Scan(Ago(45)).Sessions.Single();
 
         await Assert.That(after.State).IsEqualTo(SessionState.Idle);
         await Assert.That(after.Activity).IsEqualTo("done");
@@ -121,8 +121,8 @@ public class CodexScanTests
         new RolloutFile(dir, Ago(300), "s1").TaskStarted(Ago(100)).FunctionCall(Ago(90), "shell", """{"command":["ls"]}""").Touch(Ago(90));
         var source = Source(dir);
 
-        var first = source.Scan(Ago(80)).Single();
-        var second = source.Scan(Ago(70)).Single();
+        var first = source.Scan(Ago(80)).Sessions.Single();
+        var second = source.Scan(Ago(70)).Sessions.Single();
 
         await Assert.That(second.Activity).IsEqualTo(first.Activity);
         await Assert.That(second.State).IsEqualTo(SessionState.Working);
@@ -136,11 +136,11 @@ public class CodexScanTests
         new RolloutFile(dir, Ago(300), "s2").Touch(Ago(30));
         var source = Source(dir);
 
-        await Assert.That(source.Scan(NOW)).Count().IsEqualTo(2);
+        await Assert.That(source.Scan(NOW).Sessions).Count().IsEqualTo(2);
 
         File.Delete(file.FullPath);
 
-        await Assert.That(source.Scan(NOW).Select(s => s.Id)).IsEquivalentTo(["s2"]);
+        await Assert.That(source.Scan(NOW).Sessions.Select(s => s.Id)).IsEquivalentTo(["s2"]);
     }
 
     [Test]
@@ -150,6 +150,6 @@ public class CodexScanTests
         new RolloutFile(dir, Ago(900), "older").Touch(Ago(600));
         new RolloutFile(dir, Ago(900), "newer").Touch(Ago(60));
 
-        await Assert.That(string.Join(",", Source(dir).Scan(NOW).Select(s => s.Id))).IsEqualTo("newer,older");
+        await Assert.That(string.Join(",", Source(dir).Scan(NOW).Sessions.Select(s => s.Id))).IsEqualTo("newer,older");
     }
 }

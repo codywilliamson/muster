@@ -17,7 +17,7 @@ public class GrokStateTests
             .ToolCall(Ago(30), "run_terminal_command", """{"command":"dotnet test"}""")
             .Touch(Ago(30));
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.State).IsEqualTo(SessionState.Working);
         await Assert.That(session.StateSince).IsEqualTo(Ago(60));
@@ -36,7 +36,7 @@ public class GrokStateTests
             .TurnCompleted(Ago(60), "All done, tests pass.")
             .Touch(Ago(60));
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.State).IsEqualTo(SessionState.Idle);
         await Assert.That(session.StateSince).IsEqualTo(Ago(60));
@@ -53,7 +53,7 @@ public class GrokStateTests
             .TurnCompleted(Ago(60))
             .Touch(Ago(60));
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.State).IsEqualTo(SessionState.Idle);
         await Assert.That(session.Activity).IsNull();
@@ -69,7 +69,7 @@ public class GrokStateTests
             .SummaryGenerated(Ago(50))
             .Touch(Ago(50));
 
-        await Assert.That(Source(dir).Scan(NOW).Single().State).IsEqualTo(SessionState.Idle);
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().State).IsEqualTo(SessionState.Idle);
     }
 
     [Test]
@@ -81,7 +81,7 @@ public class GrokStateTests
             .AgentMessage(Ago(20), "reading the tests")
             .Touch(Ago(20));
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.State).IsEqualTo(SessionState.Working);
         await Assert.That(session.StateSince).IsEqualTo(Ago(40));
@@ -97,7 +97,7 @@ public class GrokStateTests
             .UserMessage(Ago(TimeSpan.FromMinutes(12)), "go")
             .Touch(lastWrite);
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.State).IsEqualTo(SessionState.Idle);
         await Assert.That(session.StateSince).IsEqualTo(lastWrite);
@@ -110,7 +110,7 @@ public class GrokStateTests
         using var dir = TempDir.Create();
         new GrokSessionDir(dir, "s1").Summary(Ago(300)).Touch(Ago(200));
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.State).IsEqualTo(SessionState.Idle);
         await Assert.That(session.StateSince).IsEqualTo(Ago(300));
@@ -125,7 +125,7 @@ public class GrokStateTests
             .ToolCall(Ago(190), "run_terminal_command", """{"command":"rm -rf tmp"}""")
             .Touch(Ago(190));
 
-        await Assert.That(Source(dir).Scan(NOW).Single().State).IsEqualTo(SessionState.Working);
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().State).IsEqualTo(SessionState.Working);
     }
 
     [Test]
@@ -136,7 +136,7 @@ public class GrokStateTests
             .Signals(contextTokens: 42_000, contextWindow: 256_000)
             .Touch(Ago(30));
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.Id).IsEqualTo("s1");
         await Assert.That(session.Cwd).IsEqualTo("/work/demo-app");
@@ -156,7 +156,7 @@ public class GrokStateTests
         using var dir = TempDir.Create();
         new GrokSessionDir(dir, "s1", cwd: @"C:\work\win-app\").Summary(Ago(300)).Touch(Ago(30));
 
-        await Assert.That(Source(dir).Scan(NOW).Single().Project).IsEqualTo("win-app");
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().Project).IsEqualTo("win-app");
     }
 
     [Test]
@@ -169,7 +169,7 @@ public class GrokStateTests
             .AgentMessage(Ago(30), "hi", totalTokens: 12_345)
             .Touch(Ago(30));
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.ContextTokens).IsEqualTo(12_345);
         await Assert.That(session.ContextWindow).IsEqualTo(256_000);
@@ -181,6 +181,6 @@ public class GrokStateTests
         using var dir = TempDir.Create();
         new GrokSessionDir(dir, "s1").Summary(Ago(300), kind: "headless").Touch(Ago(30));
 
-        await Assert.That(Source(dir).Scan(NOW).Single().Entrypoint).IsEqualTo("headless");
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().Entrypoint).IsEqualTo("headless");
     }
 }

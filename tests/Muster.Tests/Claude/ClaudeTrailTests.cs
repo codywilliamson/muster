@@ -89,7 +89,7 @@ public class ClaudeTrailTests
         source.Scan(ClaudeFixture.Now);
 
         WriteCalls(fx, 7, CALLS);
-        var session = source.Scan(ClaudeFixture.Now).Single();
+        var session = source.Scan(ClaudeFixture.Now).Sessions.Single();
 
         await Assert.That(session.Trail).IsEquivalentTo(Steps(CALLS - ActivityTrail.MAX_STEPS + 1, CALLS), CollectionOrdering.Matching);
     }

@@ -13,7 +13,7 @@ public class CursorScanTests
     {
         using var dir = TempDir.Create();
 
-        await Assert.That(new CursorSessionSource(Path.Combine(dir.Path, "nope"), WINDOW, Owner.RUNNING).Scan(NOW)).IsEmpty();
+        await Assert.That(new CursorSessionSource(Path.Combine(dir.Path, "nope"), WINDOW, Owner.RUNNING).Scan(NOW).Sessions).IsEmpty();
     }
 
     [Test]
@@ -22,7 +22,7 @@ public class CursorScanTests
         using var dir = TempDir.Create();
         var dbPath = Path.Combine(dir.Path, "User", "globalStorage", "state.vscdb");
 
-        await Assert.That(new CursorSessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW)).IsEmpty();
+        await Assert.That(new CursorSessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW).Sessions).IsEmpty();
         await Assert.That(File.Exists(dbPath)).IsFalse();
         await Assert.That(Directory.Exists(Path.GetDirectoryName(dbPath))).IsFalse();
     }
@@ -33,7 +33,7 @@ public class CursorScanTests
         using var dir = TempDir.Create();
         dir.Write(Path.Combine("User", "globalStorage", "state.vscdb"), "this is not sqlite, just text that is long enough to look like a file");
 
-        await Assert.That(new CursorSessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW)).IsEmpty();
+        await Assert.That(new CursorSessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW).Sessions).IsEmpty();
     }
 
     [Test]
@@ -42,7 +42,7 @@ public class CursorScanTests
         using var dir = TempDir.Create();
         var data = CursorUserData.Create(dir, "CREATE TABLE ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB);");
 
-        await Assert.That(Source(data).Scan(NOW)).IsEmpty();
+        await Assert.That(Source(data).Scan(NOW).Sessions).IsEmpty();
     }
 
     [Test]
@@ -54,7 +54,7 @@ public class CursorScanTests
         data.Run("INSERT INTO composerHeaders (composerId, workspaceId, createdAt, lastUpdatedAt, isArchived, isSubagent, recency, subagentTypeName, value) VALUES ('bad', 'ws1', 1, $a, 0, 0, $a, '', '{broken')",
             CursorUserData.Ms(Ago(4)));
 
-        await Assert.That(Source(data).Scan(NOW).Select(s => s.Id)).IsEquivalentTo(["good"]);
+        await Assert.That(Source(data).Scan(NOW).Sessions.Select(s => s.Id)).IsEquivalentTo(["good"]);
     }
 
     [Test]
@@ -64,7 +64,7 @@ public class CursorScanTests
         var data = CursorUserData.Create(dir);
         data.Add(new FakeComposer("c1", Ago(5)) { Name = "kept", ComposerData = "{not json" });
 
-        var snapshot = Source(data).Scan(NOW).Single();
+        var snapshot = Source(data).Scan(NOW).Sessions.Single();
 
         await Assert.That(snapshot.Title).IsEqualTo("kept");
         await Assert.That(snapshot.State).IsEqualTo(SessionState.Idle);
@@ -79,7 +79,7 @@ public class CursorScanTests
         data.Add(new FakeComposer("c1", Ago(5)) { Status = "generating" });
         data.Run("DELETE FROM cursorDiskKV");
 
-        await Assert.That(Source(data).Scan(NOW).Single().State).IsEqualTo(SessionState.Working);
+        await Assert.That(Source(data).Scan(NOW).Sessions.Single().State).IsEqualTo(SessionState.Working);
     }
 
     [Test]
@@ -89,10 +89,10 @@ public class CursorScanTests
         var data = CursorUserData.Create(dir);
         data.Add(new FakeComposer("c1", Ago(50)));
         var source = Source(data);
-        await Assert.That(source.Scan(NOW).Count).IsEqualTo(1);
+        await Assert.That(source.Scan(NOW).Sessions.Count).IsEqualTo(1);
 
         data.Add(new FakeComposer("c2", Ago(5)) { Status = "generating" });
-        var second = source.Scan(NOW);
+        var second = source.Scan(NOW).Sessions;
 
         await Assert.That(second.Select(s => s.Id)).IsEquivalentTo(["c2", "c1"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(second[0].State).IsEqualTo(SessionState.Working);
@@ -105,14 +105,14 @@ public class CursorScanTests
         var data = CursorUserData.Create(dir);
         data.Add(new FakeComposer("c1", Ago(5)) { Name = "cached" });
         var source = Source(data);
-        var first = source.Scan(NOW);
+        var first = source.Scan(NOW).Sessions;
 
         // same length and mtime, different bytes: a source that queried again would find no database at all
         var info = new FileInfo(data.DbPath);
         var (length, written) = (info.Length, info.LastWriteTimeUtc);
         File.WriteAllBytes(data.DbPath, new byte[length]);
         File.SetLastWriteTimeUtc(data.DbPath, written);
-        var second = source.Scan(NOW + TimeSpan.FromSeconds(1));
+        var second = source.Scan(NOW + TimeSpan.FromSeconds(1)).Sessions;
 
         await Assert.That(second.Select(s => s.Title)).IsEquivalentTo(first.Select(s => s.Title));
         await Assert.That(second.Single().Title).IsEqualTo("cached");
@@ -125,9 +125,9 @@ public class CursorScanTests
         var data = CursorUserData.Create(dir);
         data.Add(new FakeComposer("c1", Ago(5)));
         var source = Source(data);
-        await Assert.That(source.Scan(NOW).Count).IsEqualTo(1);
+        await Assert.That(source.Scan(NOW).Sessions.Count).IsEqualTo(1);
 
-        await Assert.That(source.Scan(NOW + WINDOW)).IsEmpty();
+        await Assert.That(source.Scan(NOW + WINDOW).Sessions).IsEmpty();
     }
 
     [Test]
@@ -137,7 +137,7 @@ public class CursorScanTests
         var data = CursorUserData.Create(dir);
         data.Add(new FakeComposer("c1", Ago(60)) { Status = "generating", Bubbles = [FakeBubble.User("go")] });
         var source = Source(data);
-        var first = source.Scan(NOW).Single();
+        var first = source.Scan(NOW).Sessions.Single();
         data.Run("DELETE FROM composerHeaders");
         data.Run("DELETE FROM cursorDiskKV");
         data.Add(new FakeComposer("c1", Ago(1))
@@ -146,7 +146,7 @@ public class CursorScanTests
             Bubbles = [FakeBubble.User("go"), FakeBubble.Reply("a"), FakeBubble.ToolCall("read_file", """{"target_file":"a.cs"}""")],
         });
 
-        var second = source.Scan(NOW).Single();
+        var second = source.Scan(NOW).Sessions.Single();
 
         await Assert.That(first.Pulse.Sum()).IsEqualTo(0);
         await Assert.That(second.Pulse.Count).IsEqualTo(SessionSnapshot.PULSE_MINUTES);

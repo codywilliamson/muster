@@ -12,7 +12,7 @@ public class AntigravityPulseTests
         using var dir = TempDir.Create();
         new SummaryDbFile(dir).Row("c1", Ago(10), steps: 50);
 
-        var pulse = new AntigravitySessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW).Single().Pulse;
+        var pulse = new AntigravitySessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW).Sessions.Single().Pulse;
 
         await Assert.That(pulse.Count).IsEqualTo(SessionSnapshot.PULSE_MINUTES);
         await Assert.That(pulse.Sum()).IsEqualTo(0);
@@ -30,7 +30,7 @@ public class AntigravityPulseTests
         source.Scan(Ago(140));
         db.Row("c1", Ago(20), steps: 15);
 
-        var pulse = source.Scan(NOW).Single().Pulse;
+        var pulse = source.Scan(NOW).Sessions.Single().Pulse;
 
         await Assert.That(pulse[27]).IsEqualTo(3);
         await Assert.That(pulse[29]).IsEqualTo(2);

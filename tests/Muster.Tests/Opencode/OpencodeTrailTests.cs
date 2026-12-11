@@ -44,7 +44,7 @@ public class OpencodeTrailTests
         db.User("s1", Ago(700));
         WriteCalls(db, 1, CALLS, completeLast: false);
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.State).IsEqualTo(SessionState.Working);
         await Assert.That(session.Trail).IsEquivalentTo(Steps(CALLS - ActivityTrail.MAX_STEPS + 1, CALLS), CollectionOrdering.Matching);
@@ -59,8 +59,8 @@ public class OpencodeTrailTests
         WriteCalls(db, 1, 3, completeLast: true);
         var source = Source(dir);
 
-        var first = source.Scan(NOW).Single();
-        var second = source.Scan(NOW.AddSeconds(1)).Single();
+        var first = source.Scan(NOW).Sessions.Single();
+        var second = source.Scan(NOW.AddSeconds(1)).Sessions.Single();
 
         await Assert.That(first.State).IsEqualTo(SessionState.Idle);
         await Assert.That(first.Trail).IsEquivalentTo(Steps(1, 3), CollectionOrdering.Matching);
@@ -76,7 +76,7 @@ public class OpencodeTrailTests
         WriteCalls(db, 1, 3, completeLast: true);
         db.User("s1", Ago(5));
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.Activity).IsNull();
         await Assert.That(session.Trail).IsEquivalentTo(Steps(1, 3), CollectionOrdering.Matching);
@@ -94,7 +94,7 @@ public class OpencodeTrailTests
             db.User("s1", Ago(100 - i));
         }
 
-        await Assert.That(Source(dir).Scan(NOW).Single().Trail).IsEmpty();
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().Trail).IsEmpty();
     }
 
     [Test]
@@ -108,6 +108,6 @@ public class OpencodeTrailTests
         db.Part("s1", reply, At(2), "{not json");
         db.Part("s1", reply, At(2), """{"type":"step-finish"}""");
 
-        await Assert.That(Source(dir).Scan(NOW).Single().Trail).IsEquivalentTo([Step(1)], CollectionOrdering.Matching);
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().Trail).IsEquivalentTo([Step(1)], CollectionOrdering.Matching);
     }
 }

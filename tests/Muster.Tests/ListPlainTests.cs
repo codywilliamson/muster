@@ -50,11 +50,11 @@ public class ListPlainTests
     }
 
     [Test, NotInParallel(InProcess.CONSOLE)]
-    public async Task Ls_plain_puts_resume_after_the_children_and_failing_sources_last()
+    public async Task Ls_plain_puts_resume_after_the_children_and_failing_and_degraded_sources_last()
     {
         var child = new ChildSession("k1", "scan", SessionState.Idle, null, null);
         var roster = new Roster(Sessions.T0,
-            [new(AgentKind.Claude, SourceHealth.Ok, 1), new(AgentKind.Codex, SourceHealth.Failing, 2), new(AgentKind.Cursor, SourceHealth.Absent, 0)],
+            [new(AgentKind.Claude, SourceHealth.Ok, 1, 0), new(AgentKind.Codex, SourceHealth.Failing, 2, 0), new(AgentKind.Cursor, SourceHealth.Absent, 0, 0), new(AgentKind.Grok, SourceHealth.Degraded, 3, 2)],
             [Sessions.Make("s1") with { Children = [child] }, Sessions.Make("s2", SessionState.Idle, agent: AgentKind.Cursor)]);
 
         var run = await InProcess.CaptureAsync(() =>
@@ -70,6 +70,7 @@ public class ListPlainTests
             resume claude --resume s1
             session idle cursor demo main 1m "Bash: dotnet test"
             source failing codex 2
+            source degraded grok 3
 
             """.Lf());
     }

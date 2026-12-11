@@ -18,7 +18,7 @@ public class GrokSubagentTests
         new GrokSessionDir(dir, "child-b").Summary(Ago(200), title: "Write tests", parentId: "parent", kind: "subagent_fork")
             .UserMessage(Ago(200), "tests").TurnCompleted(Ago(100), "wrote them").Touch(Ago(100));
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.Id).IsEqualTo("parent");
         await Assert.That(session.Subagents).IsEqualTo(1);
@@ -41,7 +41,7 @@ public class GrokSubagentTests
         new GrokSessionDir(dir, "mid").Summary(Ago(300), parentId: "top", kind: "subagent").Touch(Ago(20));
         new GrokSessionDir(dir, "leaf").Summary(Ago(200), parentId: "mid", kind: "subagent").Touch(Ago(20));
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.Children.Select(c => c.Id)).IsEquivalentTo(["mid", "leaf"]);
     }
@@ -53,7 +53,7 @@ public class GrokSubagentTests
         new GrokSessionDir(dir, "origin").Summary(Ago(600)).Touch(Ago(60));
         new GrokSessionDir(dir, "forked").Summary(Ago(300), parentId: "origin", kind: "fork").Touch(Ago(30));
 
-        var ids = Source(dir).Scan(NOW).Select(s => s.Id).ToList();
+        var ids = Source(dir).Scan(NOW).Sessions.Select(s => s.Id).ToList();
 
         await Assert.That(ids).IsEquivalentTo(["origin", "forked"]);
     }
@@ -64,6 +64,6 @@ public class GrokSubagentTests
         using var dir = TempDir.Create();
         new GrokSessionDir(dir, "orphan").Summary(Ago(300), parentId: "gone", kind: "subagent").Touch(Ago(30));
 
-        await Assert.That(Source(dir).Scan(NOW)).IsEmpty();
+        await Assert.That(Source(dir).Scan(NOW).Sessions).IsEmpty();
     }
 }

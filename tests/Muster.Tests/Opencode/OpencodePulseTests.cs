@@ -18,7 +18,7 @@ public class OpencodePulseTests
         db.TextPart("s1", reply, Ago(TimeSpan.FromMinutes(29) + TimeSpan.FromSeconds(30)), "oldest bucket");
         db.TextPart("s1", reply, Ago(TimeSpan.FromMinutes(31)), "outside");
 
-        var pulse = new Muster.Sessions.Opencode.OpencodeSessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW).Single().Pulse;
+        var pulse = new Muster.Sessions.Opencode.OpencodeSessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW).Sessions.Single().Pulse;
 
         await Assert.That(pulse).Count().IsEqualTo(SessionSnapshot.PULSE_MINUTES);
         await Assert.That(pulse[SessionSnapshot.PULSE_MINUTES - 1]).IsEqualTo(2);
@@ -37,8 +37,8 @@ public class OpencodePulseTests
         db.TextPart("s1", reply, Ago(5), "x");
         var source = new Muster.Sessions.Opencode.OpencodeSessionSource(dir.Path, WINDOW, Owner.RUNNING);
 
-        var first = source.Scan(NOW).Single().Pulse;
-        var later = source.Scan(NOW + TimeSpan.FromMinutes(3)).Single().Pulse;
+        var first = source.Scan(NOW).Sessions.Single().Pulse;
+        var later = source.Scan(NOW + TimeSpan.FromMinutes(3)).Sessions.Single().Pulse;
 
         await Assert.That(first[SessionSnapshot.PULSE_MINUTES - 1]).IsEqualTo(1);
         await Assert.That(later[SessionSnapshot.PULSE_MINUTES - 4]).IsEqualTo(1);

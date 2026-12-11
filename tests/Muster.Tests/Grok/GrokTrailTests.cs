@@ -35,7 +35,7 @@ public class GrokTrailTests
         using var dir = TempDir.Create();
         WriteCalls(Started(dir), 1, CALLS).Touch(Ago(10));
 
-        var session = new GrokSessionSource(dir.Path, WINDOW).Scan(NOW).Single();
+        var session = new GrokSessionSource(dir.Path, WINDOW).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.Trail).IsEquivalentTo(Steps(CALLS - ActivityTrail.MAX_STEPS + 1, CALLS), CollectionOrdering.Matching);
     }
@@ -50,7 +50,7 @@ public class GrokTrailTests
             .TurnCompleted(At(4), "all green")
             .Touch(Ago(10));
 
-        var session = new GrokSessionSource(dir.Path, WINDOW).Scan(NOW).Single();
+        var session = new GrokSessionSource(dir.Path, WINDOW).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.Trail).IsEquivalentTo(
             [Step(1), Step(2), new TrailStep(At(4), "all green")], CollectionOrdering.Matching);
@@ -62,7 +62,7 @@ public class GrokTrailTests
         using var dir = TempDir.Create();
         WriteCalls(Started(dir), 1, 3).TurnCompleted(At(4)).Touch(Ago(10));
 
-        var session = new GrokSessionSource(dir.Path, WINDOW).Scan(NOW).Single();
+        var session = new GrokSessionSource(dir.Path, WINDOW).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.State).IsEqualTo(SessionState.Idle);
         await Assert.That(session.Activity).IsNull();
@@ -77,7 +77,7 @@ public class GrokTrailTests
         session.AgentMessage(At(5), new string('x', PADDING_BYTES));
         WriteCalls(session, 6, 8).Touch(Ago(10));
 
-        var snapshot = new GrokSessionSource(dir.Path, WINDOW).Scan(NOW).Single();
+        var snapshot = new GrokSessionSource(dir.Path, WINDOW).Scan(NOW).Sessions.Single();
 
         await Assert.That(snapshot.Trail).IsEquivalentTo(Steps(6, 8), CollectionOrdering.Matching);
     }
@@ -91,7 +91,7 @@ public class GrokTrailTests
         source.Scan(NOW);
 
         WriteCalls(session, 7, CALLS).Touch(Ago(10));
-        var snapshot = source.Scan(NOW).Single();
+        var snapshot = source.Scan(NOW).Sessions.Single();
 
         await Assert.That(snapshot.Trail).IsEquivalentTo(Steps(CALLS - ActivityTrail.MAX_STEPS + 1, CALLS), CollectionOrdering.Matching);
     }

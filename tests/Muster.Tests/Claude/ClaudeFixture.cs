@@ -54,7 +54,7 @@ sealed class ClaudeFixture : IDisposable
 
     public void Overwrite(string text) => File.WriteAllText(TranscriptPath(), text);
 
-    public SessionSnapshot ScanOne() => Source().Scan(Now).Single();
+    public SessionSnapshot ScanOne() => Source().Scan(Now).Sessions.Single();
 
     public string SubagentsFolder => Path.Combine(Path.ChangeExtension(TranscriptPath(), null), "subagents");
 

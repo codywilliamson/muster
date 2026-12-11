@@ -13,7 +13,7 @@ public class CursorStateTests
         using var dir = TempDir.Create();
         var data = CursorUserData.Create(dir);
         data.Add(composer);
-        var snapshots = Source(data).Scan(NOW);
+        var snapshots = Source(data).Scan(NOW).Sessions;
         await Assert.That(snapshots.Count).IsEqualTo(1);
         return snapshots[0];
     }
@@ -90,7 +90,7 @@ public class CursorStateTests
         data.Run("DELETE FROM cursorDiskKV");
         data.Add(new FakeComposer("c1", Ago(2)) { Status = "generating" });
 
-        var snapshot = source.Scan(NOW).Single();
+        var snapshot = source.Scan(NOW).Sessions.Single();
 
         await Assert.That(snapshot.State).IsEqualTo(SessionState.Working);
         await Assert.That(snapshot.StateSince).IsEqualTo(Ago(60));

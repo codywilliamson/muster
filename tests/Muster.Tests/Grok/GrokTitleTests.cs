@@ -14,7 +14,7 @@ public class GrokTitleTests
         new GrokSessionDir(dir, "s1").Summary(Ago(300), title: "Fix the flaky test", sessionSummary: "older summary")
             .UserMessage(Ago(100), "first prompt").Touch(Ago(30));
 
-        await Assert.That(Source(dir).Scan(NOW).Single().Title).IsEqualTo("Fix the flaky test");
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().Title).IsEqualTo("Fix the flaky test");
     }
 
     [Test]
@@ -23,7 +23,7 @@ public class GrokTitleTests
         using var dir = TempDir.Create();
         new GrokSessionDir(dir, "s1").Summary(Ago(300), title: null, sessionSummary: "Refactor the parser").Touch(Ago(30));
 
-        await Assert.That(Source(dir).Scan(NOW).Single().Title).IsEqualTo("Refactor the parser");
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().Title).IsEqualTo("Refactor the parser");
     }
 
     [Test]
@@ -35,7 +35,7 @@ public class GrokTitleTests
             .UserMessage(Ago(100), "  add a\nlogin page  ")
             .Touch(Ago(30));
 
-        await Assert.That(Source(dir).Scan(NOW).Single().Title).IsEqualTo("add a login page");
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().Title).IsEqualTo("add a login page");
     }
 
     [Test]
@@ -45,7 +45,7 @@ public class GrokTitleTests
         var title = "Make\u001b[31m the dashboard " + string.Join(' ', Enumerable.Repeat("much", 30));
         new GrokSessionDir(dir, "s1").Summary(Ago(300), title: title).Touch(Ago(30));
 
-        var shown = Source(dir).Scan(NOW).Single().Title;
+        var shown = Source(dir).Scan(NOW).Sessions.Single().Title;
 
         await Assert.That(shown.Length).IsLessThanOrEqualTo(60);
         await Assert.That(shown).StartsWith("Make[31m the dashboard much");
@@ -61,7 +61,7 @@ public class GrokTitleTests
             .AgentMessage(Ago(30), "line one\nline two " + new string('x', 200))
             .Touch(Ago(30));
 
-        var activity = Source(dir).Scan(NOW).Single().Activity!;
+        var activity = Source(dir).Scan(NOW).Sessions.Single().Activity!;
 
         await Assert.That(activity.Length).IsEqualTo(80);
         await Assert.That(activity).StartsWith("line one line two");
@@ -84,6 +84,6 @@ public class GrokTitleTests
             .ToolCall(Ago(30), name, rawInput)
             .Touch(Ago(30));
 
-        await Assert.That(Source(dir).Scan(NOW).Single().Activity).IsEqualTo(expected);
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().Activity).IsEqualTo(expected);
     }
 }

@@ -35,7 +35,7 @@ public class CodexTrailTests
         using var dir = TempDir.Create();
         WriteCalls(Started(dir), 1, CALLS).Touch(Ago(10));
 
-        var session = new CodexSessionSource(dir.Path, WINDOW).Scan(NOW).Single();
+        var session = new CodexSessionSource(dir.Path, WINDOW).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.Trail).IsEquivalentTo(Steps(CALLS - ActivityTrail.MAX_STEPS + 1, CALLS), CollectionOrdering.Matching);
     }
@@ -50,7 +50,7 @@ public class CodexTrailTests
             .TaskComplete(At(3).AddSeconds(2), "all green")
             .Touch(Ago(10));
 
-        var session = new CodexSessionSource(dir.Path, WINDOW).Scan(NOW).Single();
+        var session = new CodexSessionSource(dir.Path, WINDOW).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.Trail).IsEquivalentTo(
             [Step(1), Step(2), new TrailStep(At(3).AddSeconds(2), "all green")], CollectionOrdering.Matching);
@@ -62,7 +62,7 @@ public class CodexTrailTests
         using var dir = TempDir.Create();
         WriteCalls(Started(dir), 1, 3).TurnAborted(At(4)).Touch(Ago(10));
 
-        var session = new CodexSessionSource(dir.Path, WINDOW).Scan(NOW).Single();
+        var session = new CodexSessionSource(dir.Path, WINDOW).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.State).IsEqualTo(SessionState.Idle);
         await Assert.That(session.Activity).IsNull();
@@ -77,7 +77,7 @@ public class CodexTrailTests
         file.Response(At(5), $$"""{"type":"function_call_output","output":"{{new string('x', PADDING_BYTES)}}"}""");
         WriteCalls(file, 6, 8).Touch(Ago(10));
 
-        var session = new CodexSessionSource(dir.Path, WINDOW).Scan(NOW).Single();
+        var session = new CodexSessionSource(dir.Path, WINDOW).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.Trail).IsEquivalentTo(Steps(6, 8), CollectionOrdering.Matching);
     }
@@ -91,7 +91,7 @@ public class CodexTrailTests
         source.Scan(NOW);
 
         WriteCalls(file, 7, CALLS).Touch(Ago(10));
-        var session = source.Scan(NOW).Single();
+        var session = source.Scan(NOW).Sessions.Single();
 
         await Assert.That(session.Trail).IsEquivalentTo(Steps(CALLS - ActivityTrail.MAX_STEPS + 1, CALLS), CollectionOrdering.Matching);
     }
@@ -102,13 +102,13 @@ public class CodexTrailTests
         using var dir = TempDir.Create();
         var file = WriteCalls(Started(dir), 1, 5).Touch(Ago(20));
         var source = new CodexSessionSource(dir.Path, WINDOW);
-        await Assert.That(source.Scan(NOW).Single().Trail.Count).IsEqualTo(5);
+        await Assert.That(source.Scan(NOW).Sessions.Single().Trail.Count).IsEqualTo(5);
 
         // keep the head and the first two calls, as a rewrite of the file would
         var kept = File.ReadAllLines(file.FullPath).TakeWhile(line => !line.Contains("step 3")).ToArray();
         File.WriteAllLines(file.FullPath, kept[..^1]);
         file.Touch(Ago(10));
 
-        await Assert.That(source.Scan(NOW).Single().Trail).IsEquivalentTo(Steps(1, 2), CollectionOrdering.Matching);
+        await Assert.That(source.Scan(NOW).Sessions.Single().Trail).IsEquivalentTo(Steps(1, 2), CollectionOrdering.Matching);
     }
 }

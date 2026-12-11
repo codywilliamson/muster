@@ -32,7 +32,7 @@ public class ClaudeRegistryTests
         fx.Registry(100, "busy", alive: false);
         fx.Registry(101, "idle", sessionId: "11111111-aaaa-bbbb-cccc-000000000002");
 
-        var sessions = fx.Source().Scan(ClaudeFixture.Now);
+        var sessions = fx.Source().Scan(ClaudeFixture.Now).Sessions;
 
         await Assert.That(sessions.Count).IsEqualTo(1);
         await Assert.That(sessions[0].Pid).IsEqualTo(101);
@@ -60,7 +60,7 @@ public class ClaudeRegistryTests
         File.WriteAllText(Path.Combine(fx.Root, "sessions", "103.json"), "{\"pid\":103}");
         fx.AlivePids.UnionWith([101, 102, 103]);
 
-        var sessions = fx.Source().Scan(ClaudeFixture.Now);
+        var sessions = fx.Source().Scan(ClaudeFixture.Now).Sessions;
 
         await Assert.That(sessions.Count).IsEqualTo(1);
         await Assert.That(sessions[0].Pid).IsEqualTo(100);
@@ -72,12 +72,12 @@ public class ClaudeRegistryTests
         using var fx = new ClaudeFixture();
         fx.Registry(100, "busy");
         var source = fx.Source();
-        await Assert.That(source.Scan(ClaudeFixture.Now).Single().State).IsEqualTo(SessionState.Working);
+        await Assert.That(source.Scan(ClaudeFixture.Now).Sessions.Single().State).IsEqualTo(SessionState.Working);
 
         // a longer value changes the length, so the change shows even when the mtime tick is the same
         fx.Registry(100, "waiting");
 
-        await Assert.That(source.Scan(ClaudeFixture.Now).Single().State).IsEqualTo(SessionState.NeedsYou);
+        await Assert.That(source.Scan(ClaudeFixture.Now).Sessions.Single().State).IsEqualTo(SessionState.NeedsYou);
     }
 
     [Test]
@@ -86,11 +86,11 @@ public class ClaudeRegistryTests
         using var fx = new ClaudeFixture();
         var path = fx.Registry(100, "busy");
         var source = fx.Source();
-        await Assert.That(source.Scan(ClaudeFixture.Now).Count).IsEqualTo(1);
+        await Assert.That(source.Scan(ClaudeFixture.Now).Sessions.Count).IsEqualTo(1);
 
         File.Delete(path);
 
-        await Assert.That(source.Scan(ClaudeFixture.Now).Count).IsEqualTo(0);
+        await Assert.That(source.Scan(ClaudeFixture.Now).Sessions.Count).IsEqualTo(0);
     }
 
     [Test]
@@ -98,7 +98,7 @@ public class ClaudeRegistryTests
     {
         using var fx = new ClaudeFixture();
 
-        await Assert.That(fx.Source().Scan(ClaudeFixture.Now).Count).IsEqualTo(0);
+        await Assert.That(fx.Source().Scan(ClaudeFixture.Now).Sessions.Count).IsEqualTo(0);
     }
 
     [Test]

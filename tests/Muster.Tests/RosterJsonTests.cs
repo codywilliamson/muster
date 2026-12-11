@@ -25,7 +25,7 @@ public class RosterJsonTests
     {
         using var mock = JsonDocument.Parse(Mock());
         var child = new ChildSession("k", "child", SessionState.Working, null, null);
-        var roster = new Roster(Sessions.T0, [new SourceStatus(AgentKind.Claude, SourceHealth.Ok, 1)], [Sessions.Make("a", SessionState.NeedsYou) with { Branch = null, Activity = null, Children = [child] }]);
+        var roster = new Roster(Sessions.T0, [new SourceStatus(AgentKind.Claude, SourceHealth.Ok, 1, 0)], [Sessions.Make("a", SessionState.NeedsYou) with { Branch = null, Activity = null, Children = [child] }]);
 
         using var written = JsonDocument.Parse(RosterJson.Serialize(roster));
 
@@ -43,7 +43,7 @@ public class RosterJsonTests
     [Test]
     public async Task Resume_command_sits_right_after_entrypoint_and_sources_before_sessions()
     {
-        var roster = new Roster(Sessions.T0, [new SourceStatus(AgentKind.Cursor, SourceHealth.Absent, 0)], [Sessions.Make("abc", agent: AgentKind.Codex)]);
+        var roster = new Roster(Sessions.T0, [new SourceStatus(AgentKind.Cursor, SourceHealth.Absent, 0, 0)], [Sessions.Make("abc", agent: AgentKind.Codex)]);
 
         var written = RosterJson.Serialize(roster);
 
@@ -51,7 +51,17 @@ public class RosterJsonTests
             "entrypoint":"cli","resume_command":"codex resume abc","pulse":[
             """.Trim());
         await Assert.That(written).StartsWith("""
-            {"generated_at":"2026-12-09T15:00:00Z","sources":[{"agent":"cursor","status":"absent","sessions":0}],"sessions":[{"id":"abc"
+            {"generated_at":"2026-12-09T15:00:00Z","sources":[{"agent":"cursor","status":"absent","sessions":0,"skipped":0}],"sessions":[{"id":"abc"
+            """.Trim());
+    }
+
+    [Test]
+    public async Task A_degraded_source_writes_its_status_and_skipped_count()
+    {
+        var roster = new Roster(Sessions.T0, [new SourceStatus(AgentKind.Codex, SourceHealth.Degraded, 4, 2)], []);
+
+        await Assert.That(RosterJson.Serialize(roster)).Contains("""
+            "sources":[{"agent":"codex","status":"degraded","sessions":4,"skipped":2}]
             """.Trim());
     }
 
