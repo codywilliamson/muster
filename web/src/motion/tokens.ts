@@ -2,7 +2,6 @@
 // css is the source of truth; the fallbacks only cover a stylesheet that failed to load.
 
 export interface MotionTokens {
-  press: number;
   fast: number;
   base: number;
   move: number;
@@ -14,11 +13,9 @@ export interface MotionTokens {
   easeExit: string;
   shift1: number;
   shift2: number;
-  shift3: number;
 }
 
 const FALLBACK: MotionTokens = {
-  press: 80,
   fast: 130,
   base: 220,
   move: 340,
@@ -30,7 +27,6 @@ const FALLBACK: MotionTokens = {
   easeExit: "cubic-bezier(0.4, 0, 1, 1)",
   shift1: 4,
   shift2: 8,
-  shift3: 16,
 };
 
 /** "220ms", "0.22s" or ".2s" as milliseconds */
@@ -49,7 +45,6 @@ export function parsePx(value: string, fallback: number): number {
 export function readMotionTokens(read: (name: string) => string): MotionTokens {
   const ease = (name: string, fallback: string): string => read(name).trim() || fallback;
   return {
-    press: parseMs(read("--dur-press"), FALLBACK.press),
     fast: parseMs(read("--dur-fast"), FALLBACK.fast),
     base: parseMs(read("--dur-base"), FALLBACK.base),
     move: parseMs(read("--dur-move"), FALLBACK.move),
@@ -61,7 +56,6 @@ export function readMotionTokens(read: (name: string) => string): MotionTokens {
     easeExit: ease("--ease-exit", FALLBACK.easeExit),
     shift1: parsePx(read("--shift-1"), FALLBACK.shift1),
     shift2: parsePx(read("--shift-2"), FALLBACK.shift2),
-    shift3: parsePx(read("--shift-3"), FALLBACK.shift3),
   };
 }
 

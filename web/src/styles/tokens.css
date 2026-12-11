@@ -36,7 +36,6 @@
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --shift-1: 4px;
   --shift-2: 8px;
-  --shift-3: 16px;
   --trail-gap: 0.3rem;
 
   /* dark scene */
@@ -115,6 +114,5 @@
   :root {
     --shift-1: 0px;
     --shift-2: 0px;
-    --shift-3: 0px;
   }
 }

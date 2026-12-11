@@ -1,4 +1,5 @@
 import { stepKey } from "../keys.ts";
+import { motionMode } from "../motion/mode.ts";
 import { travelFocus } from "./focus-travel.ts";
 
 // moving between sessions with the keyboard, and jumping to one from a
@@ -9,14 +10,12 @@ const SESSION_SELECTOR = ".strip[data-key], .map-node[data-key]";
 const LOCATED_CLASS = "is-located";
 const LOCATED_MS = 2400;
 
-const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 function sessionNodes(host: HTMLElement): HTMLElement[] {
   return [...host.querySelectorAll<HTMLElement>(SESSION_SELECTOR)];
 }
 
 function reveal(node: HTMLElement, block: ScrollLogicalPosition): void {
-  node.scrollIntoView({ block, behavior: reducedMotion() ? "auto" : "smooth" });
+  node.scrollIntoView({ block, behavior: motionMode() === "full" ? "smooth" : "auto" });
   node.focus({ preventScroll: true });
 }
 
