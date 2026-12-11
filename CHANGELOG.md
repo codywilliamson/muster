@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.1](https://github.com/codywilliamson/muster/compare/v1.6.0...v1.6.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* sweep .old leftovers on every update run, not only when updating ([#20](https://github.com/codywilliamson/muster/issues/20)) ([d8adff2](https://github.com/codywilliamson/muster/commit/d8adff28990fe2e4aec35ce496911945ecfe8c01))
+
 ## [1.6.0](https://github.com/codywilliamson/muster/compare/v1.5.1...v1.6.0) (2026-12-11)
 
 
