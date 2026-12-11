@@ -1,6 +1,7 @@
 // dev server: serves dist/ plus a mock /api/roster and /api/events (SSE)
 // fed by a simulated fleet. scenario switches for screenshots and testing:
 //   GET /__mock/scenario?name=live|empty|down
+//   GET /__mock/source?agent=cursor&status=ok|failing|absent
 // flags: --port <n>, --scenario <name>, --still (no simulated changes), --plain (no extra sessions)
 import { createServer, type ServerResponse } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -26,6 +27,7 @@ const SCENARIOS: readonly Scenario[] = ["live", "empty", "down"];
 const world = createMockWorld(join(root, "mock", "roster.json"), !process.argv.includes("--plain"));
 const still = process.argv.includes("--still");
 let scenario: Scenario = SCENARIOS.find((s) => s === flag("scenario")) ?? "live";
+const SOURCE_STATUSES = ["ok", "failing", "absent"] as const;
 const streams = new Set<ServerResponse>();
 
 const TYPES: Record<string, string> = {
@@ -34,6 +36,7 @@ const TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".json": "application/json; charset=utf-8",
 };
 
 function currentJson(): string {
@@ -65,6 +68,17 @@ const server = createServer(async (req, res) => {
       else broadcast();
     }
     res.writeHead(200, { "content-type": "text/plain" }).end(scenario);
+    return;
+  }
+
+  if (url.pathname === "/__mock/source") {
+    const agent = url.searchParams.get("agent");
+    const status = SOURCE_STATUSES.find((s) => s === url.searchParams.get("status"));
+    if (agent && status) {
+      world.setSourceStatus(agent, status);
+      if (scenario !== "down") broadcast();
+    }
+    res.writeHead(200, { "content-type": "text/plain" }).end(status ?? "unchanged");
     return;
   }
 
