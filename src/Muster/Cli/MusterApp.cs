@@ -113,9 +113,14 @@ public sealed class MusterApp(CliEnvironment env, CancellationToken ct)
                 new Opt("session=", "Only sessions whose id starts with this", v => session = v),
                 new Opt("timeout=", $"Give up after this long, like 30s, 10m or 2h (exit {(int)ExitCode.TimedOut})", v => timeout = v),
             ],
-            (run, token) => new WaitCommand(run).RunAsync(new WaitOptions(WaitTargets.Parse(target), session, WaitTimeout.Parse(timeout)), token),
+            (run, token) => new WaitCommand(run).RunAsync(new WaitOptions(WaitTargets.Parse(target), SessionPrefix(session), WaitTimeout.Parse(timeout)), token),
             json: true);
     }
+
+    // an empty prefix would match every session, which is what an unset shell variable gives
+    static string? SessionPrefix(string? text) => text is { Length: 0 }
+        ? throw MusterException.Usage("--session needs an id prefix", $"try: {AppInfo.NAME} ls --json")
+        : text;
 
     Command Doctor() => Define("doctor", "Check which agent directories muster can read and what it finds",
         [],

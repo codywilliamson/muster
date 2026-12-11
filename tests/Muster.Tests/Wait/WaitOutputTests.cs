@@ -91,4 +91,14 @@ public class WaitOutputTests
         await Assert.That(run.Stderr).Contains($"'{value}'");
         await Assert.That(run.Stderr).Contains("  try: muster wait ");
     }
+
+    [Test, NotInParallel(InProcess.CONSOLE)]
+    public async Task An_empty_session_prefix_is_a_usage_error_not_a_match_for_everyone()
+    {
+        var run = await InProcess.RunAsync(TestEnv.Create(stdoutRedirected: true), "wait", "--session", "", "--timeout", "1s");
+
+        await Assert.That(run.ExitCode).IsEqualTo(2);
+        await Assert.That(run.Stdout).IsEmpty();
+        await Assert.That(run.Stderr).Contains("--session needs an id prefix");
+    }
 }
