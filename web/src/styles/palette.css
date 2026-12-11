@@ -65,6 +65,19 @@
   box-shadow: inset 0 -2px 0 var(--focus);
 }
 
+/* forced colors drops box-shadows: the field and the highlighted row get real outlines there */
+@media (forced-colors: active) {
+  .palette-field:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .palette-option[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
 .palette-list {
   max-block-size: min(26rem, 58vh);
   overflow-y: auto;
