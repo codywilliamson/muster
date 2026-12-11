@@ -60,6 +60,12 @@ sealed class GrokSessionTracker(string sessionDirectory)
         var updates = GrokFileStamp.Of(_updates.Path);
         if (updates != _updatesStamp)
         {
+            if (updates.Length < _updatesStamp.Length)
+            {
+                // the tail starts over on a shorter file, and its steps would land on top of the old ones
+                State.Trail.Clear();
+            }
+
             _updatesStamp = updates;
             _updates.ReadNew(line => GrokUpdateReader.Apply(State, line));
         }

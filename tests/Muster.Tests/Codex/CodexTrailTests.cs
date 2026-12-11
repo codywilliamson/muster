@@ -95,4 +95,20 @@ public class CodexTrailTests
 
         await Assert.That(session.Trail).IsEquivalentTo(Steps(CALLS - ActivityTrail.MAX_STEPS + 1, CALLS), CollectionOrdering.Matching);
     }
+
+    [Test]
+    public async Task A_rollout_replaced_by_a_shorter_one_starts_the_trail_over()
+    {
+        using var dir = TempDir.Create();
+        var file = WriteCalls(Started(dir), 1, 5).Touch(Ago(20));
+        var source = new CodexSessionSource(dir.Path, WINDOW);
+        await Assert.That(source.Scan(NOW).Single().Trail.Count).IsEqualTo(5);
+
+        // keep the head and the first two calls, as a rewrite of the file would
+        var kept = File.ReadAllLines(file.FullPath).TakeWhile(line => !line.Contains("step 3")).ToArray();
+        File.WriteAllLines(file.FullPath, kept[..^1]);
+        file.Touch(Ago(10));
+
+        await Assert.That(source.Scan(NOW).Single().Trail).IsEquivalentTo(Steps(1, 2), CollectionOrdering.Matching);
+    }
 }

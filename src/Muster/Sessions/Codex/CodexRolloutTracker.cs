@@ -17,6 +17,12 @@ sealed class CodexRolloutTracker(string path)
             return;
         }
 
+        if (info.Length < _seenLength)
+        {
+            // the tail starts over on a shorter file, and its steps would land on top of the old ones
+            State.Trail.Clear();
+        }
+
         _seenLength = info.Length;
         _seenWriteUtc = info.LastWriteTimeUtc;
         if (State.Id is null)
