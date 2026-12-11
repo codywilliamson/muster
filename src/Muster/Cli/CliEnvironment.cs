@@ -1,5 +1,6 @@
 using System.Net;
 using System.Reflection;
+using System.Runtime.InteropServices;
 
 namespace Muster.Cli;
 
@@ -13,7 +14,9 @@ public sealed record CliEnvironment(
     Func<string, string?> GetVariable,
     TimeProvider Clock,
     string Version,
-    string MachineName)
+    string MachineName,
+    string? ProcessPath,
+    string RuntimeId)
 {
     public static CliEnvironment FromProcess() => new(
         Environment.CurrentDirectory,
@@ -24,5 +27,7 @@ public sealed record CliEnvironment(
         Environment.GetEnvironmentVariable,
         TimeProvider.System,
         typeof(CliEnvironment).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion,
-        Dns.GetHostName());
+        Dns.GetHostName(),
+        Environment.ProcessPath,
+        RuntimeInformation.RuntimeIdentifier);
 }

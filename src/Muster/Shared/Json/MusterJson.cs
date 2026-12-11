@@ -8,6 +8,8 @@ namespace Muster.Shared.Json;
 [JsonSerializable(typeof(ErrorLine))]
 [JsonSerializable(typeof(StepLine))]
 [JsonSerializable(typeof(DoneLine))]
+[JsonSerializable(typeof(ReleaseInfo))]
+[JsonSerializable(typeof(UpdateLine))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]

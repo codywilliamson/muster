@@ -25,6 +25,8 @@ static class TestEnv
             name => map.GetValueOrDefault(name),
             clock,
             "0.0.0",
-            "testbox");
+            "testbox",
+            ProcessPath: null,
+            RuntimeId: "win-x64");
     }
 }

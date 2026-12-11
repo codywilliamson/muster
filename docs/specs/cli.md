@@ -11,6 +11,7 @@ Reference for every command, flag, route and output mode. Behavior described her
 | `muster ls` | Scan once and print the live sessions. |
 | `muster wait` | Block until a session needs you or finishes its turn, print that session, exit 0. |
 | `muster doctor` | Report which agent directories exist and what one scan finds. |
+| `muster update` | Replace this install with the latest GitHub release. The only command that uses the network. |
 | `muster skill` | Print the agent skill (`skills/muster/SKILL.md`, embedded in the exe) to stdout. |
 | `muster help [command]` | Long help: examples first, then the command's flags. |
 
@@ -25,7 +26,10 @@ Reference for every command, flag, route and output mode. Behavior described her
 | `--for <what>` | `wait` | What to wait for: `needs-you` (the default), `done` or `any`. Anything else is a usage error. |
 | `--session <id-prefix>` | `wait` | Only sessions whose id starts with this, compared exactly. A prefix that matches nothing, or several sessions, is not an error. |
 | `--timeout <duration>` | `wait` | Give up after this long and exit 5. A whole number above zero and a unit: `30s`, `10m`, `2h`. Anything else is a usage error. Without it, wait runs until a match or ctrl+c. |
-| `--json` | `ls`, `wait`, `doctor` | JSON on stdout. Errors go to stderr as JSON. |
+| `--check` | `update` | Report the current and latest version and stop. No download, exit 0 whether or not an update exists. |
+| `--yes` | `update` | Skip the confirmation question. Without a terminal, or in agent mode, update refuses to run without it. |
+| `--force` | `update` | Update a dev build (version `0.0.0`), which otherwise refuses. |
+| `--json` | `ls`, `wait`, `doctor`, `update` | JSON on stdout. Errors go to stderr as JSON. |
 | `--agent` | all | Force agent mode, even without an agent env var. |
 | `--plain` | all | Plain output even on a terminal. |
 | `--verbose` | all | More detail on stderr, and live widgets off. |
@@ -42,6 +46,7 @@ Reference for every command, flag, route and output mode. Behavior described her
 | `MUSTER_OPENCODE_DIR` | opencode data directory. Falls back to `$XDG_DATA_HOME/opencode`, then `~/.local/share/opencode`. |
 | `MUSTER_CURSOR_DIR` | Cursor app data directory. Falls back to `Cursor` under the OS app data folder: `%APPDATA%` on Windows, `~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME` or `~/.config` on Linux. |
 | `MUSTER_GROK_DIR` | Grok Build directory. Falls back to `GROK_HOME`, then `~/.grok`. |
+| `MUSTER_RELEASES_URL` | For tests. The full url `update` fetches the latest-release json from, instead of `https://api.github.com/repos/codywilliamson/muster/releases/latest`. When set, only plain http to loopback addresses is accepted, redirects included. |
 
 ## Output modes
 
@@ -130,6 +135,24 @@ Nothing is printed while waiting. On a timeout stdout stays empty, the error is 
 
 Agent mode adds the footer `wait: needs_you claude relay, 4.2s` on a match.
 
+### update
+
+`muster update` asks GitHub for the latest release (`GET` with a `User-Agent: muster/<version>` header, no auth, nothing else about you or the machine), and compares its tag with the running version. If the tag is not newer it prints the result and exits 0. `--check` stops there too, when a newer release exists.
+
+Otherwise it picks the archive for the running runtime id (`muster-<version>-win-x64.zip`, `-linux-x64.tar.gz` or `-osx-arm64.tar.gz`; any other id is exit 1 with a hint to download by hand), downloads it and its `.sha256` next to it, and checks the hash. A missing, malformed or mismatching checksum is exit 1 and nothing is installed. Only https urls on GitHub's hosts are followed (`api.github.com`, `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`), redirects included, at most 5 by hand. Each fetch has a 5 minute limit and a size cap (archive 64 MB, 256 MB unpacked), and archive entries that are links, special files or outside the unpack folder are refused.
+
+It installs next to the running exe. The archive is unpacked into a hidden folder in that directory, then each file is swapped in: a leftover `<name>.old` is deleted, the existing file is renamed to `<name>.old`, the new one is moved in. A failure at any step renames everything back. Windows lets a running exe or a loaded `e_sqlite3.dll` be renamed but not overwritten, which is why it renames first. The `.old` files stay until the next update deletes them. When an old copy is locked because an earlier `serve` still runs it, the current file is renamed to `<name>.old.<n>` instead. A dev build, or a process that is not the `muster` executable, is not updated.
+
+On a terminal update asks before replacing. `--yes` skips the question. In agent mode or without a terminal, no `--yes` is exit 2 with the hint `try: muster update --yes`.
+
+Plain mode prints one line, `update <status> <current> <latest>`, where status is `up_to_date`, `available` (`--check` only) or `updated`. After a successful update a note on stderr says a running `muster serve` keeps the old version until restarted. `--json` prints one object:
+
+```json
+{"asset":"muster-1.5.2-win-x64.zip","current":"1.5.1","files":3,"latest":"1.5.2","status":"updated"}
+```
+
+`asset` and `files` (how many files were installed) are omitted unless status is `updated`. Agent mode adds the footer `update: 1.5.1 -> 1.5.2, 2.3s`.
+
 ### serve
 
 Plain mode prints `listening <url>` on stdout as its first line, so a script can wait for it. Pretty mode prints `muster  <url>  ctrl+c to stop`. A build without the dashboard adds a note on stderr that the api still works. Ctrl+C stops the server and exits 0. A busy port exits 1 straight away:
@@ -190,10 +213,10 @@ A change reaches open event streams within one poll, about a second. Identical s
 | code | meaning |
 |---|---|
 | 0 | Success, including an empty roster, a server stopped with ctrl+c and a `wait` that matched. |
-| 1 | A command ran and failed: a busy port, or doctor finding no agent directory. |
+| 1 | A command ran and failed: a busy port, doctor finding no agent directory, or update failing to fetch, verify or install. |
 | 2 | Usage error: bad arguments, unknown command, a bad port or host. |
 | 3 | Cancelled with ctrl+c (any command but a running server). |
-| 4 | Declined a confirmation. |
+| 4 | Declined a confirmation (`update`'s question on a terminal). |
 | 5 | `wait` reached its `--timeout` with no match. |
 
 ## Agent skill
