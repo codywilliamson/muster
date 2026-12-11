@@ -2,12 +2,13 @@ import type { Bay } from "../attention.ts";
 import { agentLabel } from "../agents.ts";
 import { BAY_COPY, BAY_GLYPH } from "../bays.ts";
 import { CHILD_GLYPH, CHILD_LABEL, childActivity } from "../child-state.ts";
+import { COPY_FEEDBACK, RESUME_GLYPH } from "../copy.ts";
 import { compactModel, contextFill, displayTitle } from "../labels.ts";
 import { GEOMETRY, CHILD_W } from "../map-layout.ts";
 import { sessionKey, type Child, type Session } from "../roster.ts";
 import { elapsedSince, formatDuration } from "../time.ts";
 import { el, setAttr, setText } from "./dom.ts";
-import type { DetailRow, MapDetail } from "./map-detail.ts";
+import type { DetailActionSource, DetailRow, MapDetail } from "./map-detail.ts";
 
 // the two kinds of node on the map: a session (state head, title, state +
 // age, agent) and a child satellite (glyph and title). both are focusable
@@ -23,8 +24,8 @@ export interface ChildNode {
   update(child: Child, parentTitle: string, now: number): void;
 }
 
-function bindDetail(node: HTMLElement, detail: MapDetail, rows: () => DetailRow[]): void {
-  const show = (): void => detail.show(node, rows);
+function bindDetail(node: HTMLElement, detail: MapDetail, rows: () => DetailRow[], action?: DetailActionSource): void {
+  const show = (): void => detail.show(node, rows, action);
   const hide = (): void => detail.hide(node);
   node.addEventListener("mouseenter", show);
   node.addEventListener("focus", show);
@@ -56,7 +57,7 @@ function sessionRows(session: Session, bay: Bay, now: number): DetailRow[] {
   return rows;
 }
 
-export function createSessionNode(detail: MapDetail, onCopy: (cwd: string) => Promise<boolean>): SessionNode {
+export function createSessionNode(detail: MapDetail, onCopy: (text: string) => Promise<boolean>): SessionNode {
   const root = el("div", "map-node");
   root.tabIndex = 0;
   root.style.inlineSize = `${GEOMETRY.sessionW}px`;
@@ -76,12 +77,23 @@ export function createSessionNode(detail: MapDetail, onCopy: (cwd: string) => Pr
   root.append(head, body);
 
   let current: { session: Session; bay: Bay; now: number } | null = null;
-  bindDetail(root, detail, () => (current ? sessionRows(current.session, current.bay, current.now) : []));
+
+  function resumeAction(): ReturnType<DetailActionSource> {
+    const command = current?.session.resume_command;
+    if (!current || !command) return null;
+    return {
+      label: "copy resume command",
+      name: `copy resume command for ${displayTitle(current.session)}`,
+      glyph: RESUME_GLYPH,
+      run: () => void onCopy(command).then((ok) => detail.flash(root, ok ? COPY_FEEDBACK.resume : COPY_FEEDBACK.blocked)),
+    };
+  }
+  bindDetail(root, detail, () => (current ? sessionRows(current.session, current.bay, current.now) : []), resumeAction);
 
   async function copy(): Promise<void> {
     if (!current) return;
     const ok = await onCopy(current.session.cwd);
-    detail.flash(root, ok ? "path copied" : "copy blocked");
+    detail.flash(root, ok ? COPY_FEEDBACK.path : COPY_FEEDBACK.blocked);
   }
   root.addEventListener("click", () => void copy());
   root.addEventListener("keydown", (event) => {
@@ -89,6 +101,8 @@ export function createSessionNode(detail: MapDetail, onCopy: (cwd: string) => Pr
       event.preventDefault();
       void copy();
     }
+    // the card's button comes next in tab order, though it lives elsewhere in the dom
+    if (event.key === "Tab" && !event.shiftKey && detail.focusAction(root)) event.preventDefault();
   });
 
   return {

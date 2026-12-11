@@ -1,7 +1,7 @@
 // a small simulated fleet for `pnpm dev`: starts from mock/roster.json, shifts
 // its timestamps to "now", and moves sessions through states over time.
 import { readFileSync } from "node:fs";
-import type { Child, Roster, Session, SessionState } from "../src/roster.ts";
+import type { Child, Roster, Session, SessionState, SourceHealth, SourceStatus } from "../src/roster.ts";
 
 const ACTIVITIES = [
   "Bash: pnpm test",
@@ -53,6 +53,7 @@ const EXTRA: Omit<Session, "state_since" | "started_at" | "last_activity_at">[] 
     subagents: 0,
     pid: 40112,
     entrypoint: "cli",
+    resume_command: "codex resume mock-codex-working",
     pulse: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 6, 9, 12, 10, 8, 11, 14, 9, 7, 10, 12],
     children: [],
   },
@@ -71,6 +72,7 @@ const EXTRA: Omit<Session, "state_since" | "started_at" | "last_activity_at">[] 
     subagents: 0,
     pid: 51220,
     entrypoint: "claude-vscode",
+    resume_command: "claude --resume mock-claude-fresh",
     pulse: [0, 0, 0, 0, 1, 3, 6, 8, 5, 9, 12, 7, 4, 6, 10, 13, 8, 6, 9, 5, 3, 7, 11, 6, 4, 2, 5, 3, 1, 0],
     children: [],
   },
@@ -89,6 +91,7 @@ const EXTRA: Omit<Session, "state_since" | "started_at" | "last_activity_at">[] 
     subagents: 1,
     pid: 33410,
     entrypoint: "cli",
+    resume_command: "claude --resume mock-claude-atlas",
     pulse: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 3, 5, 4, 6, 8, 7, 5, 6, 9, 8, 6, 7, 5, 8, 10, 7, 6, 9, 8],
     children: [{ id: "atlas-child-1", title: "benchmark the tokenizer", state: "working", activity: "Bash: pnpm bench", started_at: null }],
   },
@@ -107,6 +110,7 @@ const EXTRA: Omit<Session, "state_since" | "started_at" | "last_activity_at">[] 
     subagents: 0,
     pid: 33522,
     entrypoint: "cli",
+    resume_command: "opencode --session mock-opencode-atlas-wt",
     pulse: [0, 0, 1, 2, 4, 6, 5, 3, 2, 4, 6, 5, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     children: [],
   },
@@ -125,6 +129,7 @@ const EXTRA: Omit<Session, "state_since" | "started_at" | "last_activity_at">[] 
     subagents: 0,
     pid: null,
     entrypoint: "ide",
+    resume_command: null,
     pulse: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 5, 3, 6, 4, 7, 5, 3, 6, 4],
     children: [],
   },
@@ -143,6 +148,7 @@ const EXTRA: Omit<Session, "state_since" | "started_at" | "last_activity_at">[] 
     subagents: 0,
     pid: null,
     entrypoint: "cli",
+    resume_command: null,
     pulse: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 6, 5, 7, 4, 2, 5, 3, 0, 1, 2],
     children: [],
   },
@@ -152,6 +158,8 @@ const SECOND = 1000;
 
 export interface MockWorld {
   roster(): Roster;
+  /** overrides what one agent's reader reports, to show the header warning */
+  setSourceStatus(agent: string, status: SourceStatus): void;
   /** advances the simulation one step; returns true when something changed */
   step(): boolean;
 }
@@ -200,6 +208,16 @@ export function createMockWorld(rosterPath: string, withExtras: boolean): MockWo
 
   let tick = 0;
   let spawned = 0;
+  const overrides = new Map<string, SourceStatus>();
+
+  // counts follow the simulated sessions; statuses start from the contract file
+  function sources(): SourceHealth[] {
+    return (base.sources ?? []).map((source) => ({
+      agent: source.agent,
+      status: overrides.get(source.agent) ?? source.status,
+      sessions: sessions.filter((s) => s.agent === source.agent).length,
+    }));
+  }
 
   // the orchestrator's children: every few ticks the oldest live one finishes,
   // a new one starts, and finished ones past the cap drop off
@@ -252,8 +270,12 @@ export function createMockWorld(rosterPath: string, withExtras: boolean): MockWo
   return {
     roster: () => ({
       generated_at: now(),
+      sources: sources(),
       sessions: sessions.map((s) => ({ ...s, pulse: [...s.pulse], children: s.children.map((c): Child => ({ ...c })) })),
     }),
+    setSourceStatus(agent, status) {
+      overrides.set(agent, status);
+    },
     step() {
       tick += 1;
       let changed = false;

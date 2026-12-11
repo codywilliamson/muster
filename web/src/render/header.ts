@@ -15,7 +15,14 @@ export interface Header {
   setAgents(agents: readonly AgentKind[], active: AgentFilter): void;
 }
 
-export function createHeader(host: HTMLElement, onFilter: (filter: AgentFilter) => void): Header {
+/** pieces built elsewhere that sit in the rail between the header's own */
+export interface HeaderSlots {
+  warning: HTMLElement;
+  search: HTMLElement;
+  tools: readonly HTMLElement[];
+}
+
+export function createHeader(host: HTMLElement, slots: HeaderSlots, onFilter: (filter: AgentFilter) => void): Header {
   const tally = el("ul", "tally");
   tally.setAttribute("aria-label", "sessions by state");
   const tallyItems = new Map<Bay, { item: HTMLElement; count: HTMLElement }>();
@@ -54,7 +61,10 @@ export function createHeader(host: HTMLElement, onFilter: (filter: AgentFilter) 
   const linkText = el("span", "link-text", "connecting");
   link.append(linkDot, linkText);
 
-  host.append(tally, filter, link);
+  const tools = el("div", "tools");
+  tools.append(...slots.tools);
+
+  host.append(tally, slots.warning, slots.search, filter, link, tools);
 
   return {
     setCounts(counts) {
