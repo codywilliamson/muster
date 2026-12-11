@@ -10,7 +10,8 @@ static class AntigravityRowReader
     // go writes time.Time{} as year 1 for "never"
     const int FIRST_REAL_YEAR = 2000;
 
-    public static List<AntigravitySummary> ReadAll(DbDataReader reader)
+    // Skipped is the rows dropped for lacking an id or time, each one a conversation that is not listed
+    public static AntigravityRows ReadAll(DbDataReader reader)
     {
         var columns = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < reader.FieldCount; i++)
@@ -19,12 +20,14 @@ static class AntigravityRowReader
         }
 
         var rows = new List<AntigravitySummary>();
+        var skipped = 0;
         while (reader.Read())
         {
             var id = Text(reader, columns, "conversation_id");
             var lastModified = Time(reader, columns, "last_modified_time");
             if (id.Length == 0 || lastModified is null)
             {
+                skipped++;
                 continue;
             }
 
@@ -43,7 +46,7 @@ static class AntigravityRowReader
                 Cwd: AntigravityWorkspace.CwdFrom(Text(reader, columns, "workspace_uris"))));
         }
 
-        return rows;
+        return new AntigravityRows(rows, skipped);
     }
 
     static object? Value(DbDataReader reader, Dictionary<string, int> columns, string name) =>

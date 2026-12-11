@@ -9,17 +9,17 @@ sealed class AntigravitySummaryDb(string path, Func<bool> ownerRunning)
     const int BUSY_TIMEOUT_SECONDS = 1;
     const string QUERY = "SELECT * FROM conversation_summaries ORDER BY last_modified_time DESC LIMIT $limit";
 
-    List<AntigravitySummary> _rows = [];
+    AntigravityRows _rows = AntigravityRows.Empty;
     (long, DateTime, long, DateTime)? _seen;
 
-    public IReadOnlyList<AntigravitySummary> Read()
+    public AntigravityRows Read()
     {
         try
         {
             var db = new FileInfo(path);
             if (!db.Exists)
             {
-                _rows = [];
+                _rows = AntigravityRows.Empty;
                 _seen = null;
                 return _rows;
             }
@@ -48,7 +48,7 @@ sealed class AntigravitySummaryDb(string path, Func<bool> ownerRunning)
         return _rows;
     }
 
-    List<AntigravitySummary> Query()
+    AntigravityRows Query()
     {
         using var connection = ReadOnlySqlite.Open(path, ownerRunning());
         using var command = connection.CreateCommand();
