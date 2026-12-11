@@ -1,7 +1,8 @@
-/* the motion layer. the rule: something moves only when it changed, and it
-   moves on transform and opacity. script-driven motion (flip, signals, rolls)
-   lives in src/render and reads the same tokens; this file holds the parts
-   css can do alone, and the one reduced-motion block for the whole page. */
+/* the motion layer. the rule: something moves only when it changed, and what
+   script moves (flip, signals, rolls; see src/render) moves on transform and
+   opacity. three things animate something else, on purpose: the drawer's
+   height, the map's link paths, and the located outline. this file holds the
+   parts css can do alone, and the one reduced-motion block for the whole page. */
 
 /* the frame a signal draws around a strip or node; invisible at rest */
 
