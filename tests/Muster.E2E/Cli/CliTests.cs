@@ -43,6 +43,35 @@ public class CliTests
     }
 
     [Test]
+    public async Task Ls_json_carries_the_trail_and_ls_plain_does_not_grow()
+    {
+        const int CALLS = 10;
+        const int TRAIL_STEPS = 8;
+        using var home = FakeHome.Create();
+        ClaudeRegistry.Write(home, ClaudeRegistry.IDLE);
+        ClaudeTranscript.Write(home, CALLS);
+
+        var json = await MusterProcess.RunAsync(["ls", "--json"], agent: false, home.Environment);
+        var plain = await MusterProcess.RunAsync(["ls", "--plain"], agent: false, home.Environment);
+
+        await Assert.That(json.ExitCode).IsEqualTo(0);
+        using var roster = JsonDocument.Parse(json.Lines[0]);
+        var session = roster.RootElement.GetProperty("sessions")[0];
+        var trail = session.GetProperty("trail").EnumerateArray().ToArray();
+        await Assert.That(session.GetProperty("activity").ValueKind).IsEqualTo(JsonValueKind.Null);
+        await Assert.That(session.EnumerateObject().Last().Name).IsEqualTo("trail");
+        await Assert.That(trail.Select(step => step.GetProperty("text").GetString()!)).IsEquivalentTo(
+            Enumerable.Range(CALLS - TRAIL_STEPS + 1, TRAIL_STEPS).Select(call => "Bash: " + ClaudeTranscript.Command(call)),
+            TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        var times = trail.Select(step => step.GetProperty("at").GetString()!).ToArray();
+        await Assert.That(times.All(at => System.Text.RegularExpressions.Regex.IsMatch(at, @"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$"))).IsTrue();
+        await Assert.That(times).IsEquivalentTo(times.Order(StringComparer.Ordinal), TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(trail.All(step => step.EnumerateObject().Count() == 2)).IsTrue();
+        await Assert.That(plain.Lines.Select(line => line.Split(' ')[0])).IsEquivalentTo(
+            ["sessions", "session", "resume"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
     public async Task Ls_plain_has_no_escape_bytes()
     {
         using var home = FakeHome.Create();
