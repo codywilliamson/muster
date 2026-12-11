@@ -64,8 +64,8 @@ public sealed class UpdateCommand(RunContext run)
             var archivePath = Path.Combine(stage, archiveName);
             var checksumPath = archivePath + ".sha256";
             run.Reporter.Info($"downloading {archiveName}");
-            await client.DownloadAsync(archive.BrowserDownloadUrl, archivePath, ct);
-            await client.DownloadAsync(checksum.BrowserDownloadUrl, checksumPath, ct);
+            await client.DownloadAsync(archive.BrowserDownloadUrl, archivePath, ReleaseClient.MAX_ARCHIVE_BYTES, ct);
+            await client.DownloadAsync(checksum.BrowserDownloadUrl, checksumPath, ReleaseClient.MAX_CHECKSUM_BYTES, ct);
             ChecksumFile.Verify(archivePath, await File.ReadAllTextAsync(checksumPath, ct));
 
             var root = ArchiveExtractor.Extract(archivePath, Path.Combine(stage, "files"));

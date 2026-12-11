@@ -5,60 +5,94 @@ using Muster.Shared.Json;
 
 namespace Muster.Features.Update;
 
-// muster's only network code. sends a User-Agent and nothing else: no auth, no ids, no paths
-sealed class ReleaseClient(string latestUrl, bool testSeam, string version) : IDisposable
+// muster's only network code. sends a User-Agent and nothing else: no auth, no ids, no paths.
+// every fetch has a whole-operation timeout and a byte cap, and fails closed when either is hit
+sealed class ReleaseClient(string latestUrl, bool testSeam, string version, TimeSpan? operationTimeout = null) : IDisposable
 {
     public const string DEFAULT_LATEST_URL = "https://api.github.com/repos/codywilliamson/muster/releases/latest";
-    static readonly TimeSpan Timeout = TimeSpan.FromMinutes(5);
+    public const long MAX_RELEASE_JSON_BYTES = 1L << 20;
+    public const long MAX_ARCHIVE_BYTES = 64L << 20;
+    public const long MAX_CHECKSUM_BYTES = 4L << 10;
+    static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(5);
     const string MANUAL = "try: download it by hand from https://github.com/codywilliamson/muster/releases/latest";
 
-    // the default handler follows redirects and refuses an https to http downgrade
     readonly HttpClient _http = Create(version);
 
     static HttpClient Create(string version)
     {
-        var http = new HttpClient { Timeout = Timeout };
+        // the timeout is ours (it covers the body too), not HttpClient's, which stops at the headers
+        var http = new HttpClient { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
         http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("muster", version));
         return http;
     }
 
     public async Task<ReleaseInfo> LatestAsync(CancellationToken ct)
     {
-        Require(latestUrl);
+        using var body = new MemoryStream();
+        await FetchAsync(latestUrl, body, MAX_RELEASE_JSON_BYTES, ct);
+        body.Position = 0;
         try
         {
-            await using var stream = await _http.GetStreamAsync(latestUrl, ct);
-            var release = await JsonSerializer.DeserializeAsync(stream, MusterJson.Readable.ReleaseInfo, ct);
+            var release = await JsonSerializer.DeserializeAsync(body, MusterJson.Readable.ReleaseInfo, ct);
             return release is { TagName.Length: > 0 } ? release : throw new MusterException("the latest release has no tag", MANUAL);
         }
-        catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
+        catch (JsonException e)
         {
             throw new MusterException($"could not read the latest release ({e.Message})", MANUAL);
         }
     }
 
-    public async Task DownloadAsync(string url, string path, CancellationToken ct)
+    public async Task DownloadAsync(string url, string path, long maxBytes, CancellationToken ct)
     {
-        Require(url);
-        try
-        {
-            await using var source = await _http.GetStreamAsync(url, ct);
-            await using var target = File.Create(path);
-            await source.CopyToAsync(target, ct);
-        }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
-        {
-            throw new MusterException($"download failed ({e.Message})", MANUAL);
-        }
+        await using var target = File.Create(path);
+        await FetchAsync(url, target, maxBytes, ct);
     }
 
-    void Require(string url)
+    async Task FetchAsync(string url, Stream target, long maxBytes, CancellationToken ct)
     {
         if (!ReleaseAssets.IsAllowedUrl(url, testSeam))
         {
             throw new MusterException($"refusing to fetch '{url}', only https is allowed", MANUAL);
         }
+
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(operationTimeout ?? DefaultTimeout);
+        try
+        {
+            using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, limit.Token);
+            response.EnsureSuccessStatusCode();
+            if (response.Content.Headers.ContentLength > maxBytes)
+            {
+                throw TooLarge(url, maxBytes);
+            }
+
+            await using var source = await response.Content.ReadAsStreamAsync(limit.Token);
+            var buffer = new byte[81920];
+            long total = 0;
+            int read;
+            while ((read = await source.ReadAsync(buffer, limit.Token)) > 0)
+            {
+                total += read;
+                if (total > maxBytes)
+                {
+                    throw TooLarge(url, maxBytes);
+                }
+
+                await target.WriteAsync(buffer.AsMemory(0, read), limit.Token);
+            }
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new MusterException($"timed out fetching '{url}'", MANUAL);
+        }
+        catch (HttpRequestException e)
+        {
+            throw new MusterException($"could not fetch '{url}' ({e.Message})", MANUAL);
+        }
     }
+
+    static MusterException TooLarge(string url, long maxBytes) =>
+        new($"'{url}' is larger than {maxBytes} bytes, refusing to use it", MANUAL);
 
     public void Dispose() => _http.Dispose();
 }

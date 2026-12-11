@@ -13,17 +13,19 @@ static class ArchiveExtractor
     const int UNIX_SYMLINK = 0xA000;
     const int UNIX_MODE_SHIFT = 16;
 
-    public static string Extract(string archivePath, string into)
+    public const long MAX_EXTRACTED_BYTES = 256L << 20;
+
+    public static string Extract(string archivePath, string into, long maxBytes = MAX_EXTRACTED_BYTES)
     {
         Directory.CreateDirectory(into);
         var root = Path.GetFullPath(into);
         if (archivePath.EndsWith(".zip", StringComparison.Ordinal))
         {
-            ExtractZip(archivePath, root);
+            ExtractZip(archivePath, root, maxBytes);
         }
         else
         {
-            ExtractTar(archivePath, root);
+            ExtractTar(archivePath, root, maxBytes);
         }
 
         var folders = Directory.GetDirectories(into);
@@ -44,8 +46,9 @@ static class ArchiveExtractor
             .Select(path => new SwapItem(path, Path.Combine(installDirectory, Path.GetRelativePath(root, path))))];
     }
 
-    static void ExtractZip(string archivePath, string root)
+    static void ExtractZip(string archivePath, string root, long maxBytes)
     {
+        var declared = 0L;
         using var zip = ZipFile.OpenRead(archivePath);
         foreach (var entry in zip.Entries)
         {
@@ -61,13 +64,16 @@ static class ArchiveExtractor
                 continue;
             }
 
+            Count(ref declared, entry.Length, maxBytes);
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             entry.ExtractToFile(destination, overwrite: false);
+            CheckWritten(destination, maxBytes);
         }
     }
 
-    static void ExtractTar(string archivePath, string root)
+    static void ExtractTar(string archivePath, string root, long maxBytes)
     {
+        var declared = 0L;
         using var file = File.OpenRead(archivePath);
         using var gzip = new GZipStream(file, CompressionMode.Decompress);
         using var reader = new TarReader(gzip);
@@ -90,12 +96,33 @@ static class ArchiveExtractor
                     Directory.CreateDirectory(destination);
                     break;
                 case TarEntryType.RegularFile or TarEntryType.V7RegularFile:
+                    Count(ref declared, entry.Length, maxBytes);
                     Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                     entry.ExtractToFile(destination, overwrite: false);
+                    CheckWritten(destination, maxBytes);
                     break;
                 default:
                     throw Refuse($"the release archive has an unsupported entry '{entry.Name}'");
             }
+        }
+    }
+
+    // the sizes an archive declares, so a bomb is refused before it is unpacked
+    static void Count(ref long total, long size, long maxBytes)
+    {
+        total += size;
+        if (total > maxBytes)
+        {
+            throw Refuse($"the release archive unpacks to more than {maxBytes} bytes");
+        }
+    }
+
+    // what a file really came to, in case the declared size lied
+    static void CheckWritten(string path, long maxBytes)
+    {
+        if (new FileInfo(path).Length > maxBytes)
+        {
+            throw Refuse($"the release archive unpacks to more than {maxBytes} bytes");
         }
     }
 
