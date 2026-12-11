@@ -27,6 +27,29 @@ muster doctor     # which agent folders it found, if the list is empty
 
 Each archive has a `.sha256` file and a build provenance attestation, checked with `gh attestation verify <archive> --repo codywilliamson/muster`.
 
+## The dashboard
+
+The board racks every session as a strip, loudest first: needs you, just finished, working, standing by. The Map view draws the same roster grouped by project. Clicking a strip copies its folder path. When the agent has a resume command, the `resume` button on the strip (and in a map node's detail card) copies that instead, so you can paste it into a terminal and land back in the session.
+
+Muster can reach you when the tab is in the background, and none of it is on until you ask. The bell in the header turns on desktop notifications: the browser asks for permission on that click, and from then on a session that starts needing you sends one notification. Clicking it brings the tab forward and jumps to that strip. The `?` panel has two more switches, one to also alert when a turn finishes and one for a soft chime. Nothing fires while the dashboard is the tab you are looking at, and nothing fires for sessions that were already waiting when you opened it. The settings live in the browser's localStorage. Browsers only allow notifications on `localhost`, `127.0.0.1` or https, so on a plain-http LAN address the bell shows as unavailable and says why. A notification carries the session title, agent, project and activity line, so it can show a command line on your lock screen.
+
+Keys, when you are not typing in a field:
+
+| key | does |
+|---|---|
+| `/` | focus the search box |
+| `j` `k` or arrows | move between sessions in display order |
+| `c` | copy the focused session's resume command, or its path when it has none |
+| `Enter` | copy the focused session's folder path |
+| `Esc` | clear the search, close the `?` panel |
+| `?` | keys, alert switches and reader status |
+
+Search matches title, project, branch, agent, model and activity. Every word has to match, case ignored, and it stacks with the agent filter in both views. The tab title, favicon, tally and notifications always count the whole roster, whatever is filtered.
+
+A strip whose context window is 85% full or more says so in words (`context 91%`). If one agent's reader keeps failing on the server, the header shows a chip naming it (`cursor reader failing`); the `?` panel lists every reader with its status and session count.
+
+Chromium browsers offer to install the page as an app (the install icon in the address bar), which gives it its own window and taskbar entry. It still needs `muster` running: there is no offline mode.
+
 ## What it reads
 
 | agent | folder | override |

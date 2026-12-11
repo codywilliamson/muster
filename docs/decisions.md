@@ -2,6 +2,21 @@
 
 Newest first. Each entry says what was decided, why, and the evidence. Superseded entries stay, marked as such.
 
+## 2026-12-10: the dashboard reaches you, and stays quiet until asked
+
+Desktop notifications, a chime, search, keyboard moves, resume copy and an installable manifest were added to the dashboard. The rule for all of it: nothing new interrupts unless you turned it on.
+
+- Notifications are off by default and the permission prompt only ever comes from a click on the bell. What to send is decided by a pure function (`web/src/notify.ts`, `planNotices`) that takes the roster before and after: one notice when a session enters needs you, and, as a separate opt-in, one when a turn goes from working to idle. It dedupes on session key + state + `state_since`, sends nothing for the first roster of a page load, and nothing while the tab is visible and focused. A change that was skipped (tab focused, alerts off) is still marked as handled, so it never fires late. Each notice uses a per-session `tag`, so a newer one replaces the older instead of stacking.
+- Subagents that need you don't notify. Only top-level sessions do, to keep the count of popups equal to the count of strips that turned amber.
+- The chime is two sine notes from WebAudio, so there is no audio file and no extra request. It is its own switch and works even where notifications are blocked. After a reload the browser keeps audio suspended until the first click or key press on the page.
+- No service worker. Chromium installs a page from the manifest alone, and a worker would add an offline cache for a page that is useless without the live server. The cost: no notifications on Android Chrome, which only allows them from a worker.
+- The manifest is `manifest.json`, not `.webmanifest`, because `DashboardAssets` already maps `.json` to `application/json` and has no entry for `.webmanifest`. The existing CSP (`default-src 'self'; img-src 'self' data:`) covers it: `manifest-src` falls back to `default-src`. No server change was needed.
+- Search leaves the folder path out. A home folder name would match every session.
+- The resume control in the map's detail card is a real button, reached with Tab from the node. The card's text rows stay `aria-hidden` because the node's accessible name already carries them.
+- The context warning starts at 85% (`CONTEXT_PRESSURE_RATIO`). The meter still turns warm at 80% as before; at 85% the text itself changes to `context 91%`, bold, with a taller meter, so it reads without color.
+
+Evidence: `web/test/reach.test.ts` (35 tests: transitions and dedupe, search, context threshold, parser defaults, key map, reader health). Headless Chrome 1440 and 375 wide, both schemes, driven over CDP against `pnpm serve`: keyboard flow, search with the agent filter on board and map, resume copy to the clipboard, the failing-reader chip, no console errors, every request same-origin, `Page.getInstallabilityErrors` empty. The notification flow was run in that same browser with a recording stand-in for `Notification`, because headless Chrome denies the permission. Not checked: a real OS notification and its click, the chime's sound, and Firefox and Safari.
+
 ## 2026-12-10: Grok Build is read from its source code, without real data
 
 The Grok Build source follows the session writer in xAI's open-source [grok-build](https://github.com/xai-org/grok-build) repo: `<grok home>/sessions/<encoded cwd>/<session id>/` with `summary.json`, `signals.json` and `updates.jsonl`, grok home being `MUSTER_GROK_DIR`, else `GROK_HOME` (which Grok itself honors), else `~/.grok`. No machine available had a real Grok Build session, so the fixtures are written from that code, not copied from disk.
