@@ -33,7 +33,8 @@ public sealed class AntigravitySessionSource : ISessionSource
     public ScanResult Scan(DateTimeOffset now)
     {
         var cutoff = now - _activeWindow;
-        var live = _db.Read().Where(r => r.LastModifiedAt >= cutoff).ToList();
+        var read = _db.Read();
+        var live = read.Rows.Where(r => r.LastModifiedAt >= cutoff).ToList();
         TrackPulses(live);
 
         var parentOf = new Dictionary<string, string?>();
@@ -53,7 +54,7 @@ public sealed class AntigravitySessionSource : ISessionSource
             .Select(r => Build(r, now, children.GetValueOrDefault(r.Id) ?? ChildList.Empty))
             .OrderByDescending(s => s.LastActivityAt)
             .ToList();
-        return new ScanResult(sessions, Skipped: 0);
+        return new ScanResult(sessions, read.Skipped);
     }
 
     // the summary db has no tool calls or start time, so a child is a name and a state

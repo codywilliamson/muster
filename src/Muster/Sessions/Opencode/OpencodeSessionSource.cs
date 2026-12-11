@@ -10,6 +10,7 @@ public sealed class OpencodeSessionSource : ISessionSource
     readonly OpencodeDatabase _database;
     IReadOnlyDictionary<string, OpencodeSessionData> _cache = new Dictionary<string, OpencodeSessionData>();
     OpencodeFileStamp? _loadedStamp;
+    int _skipped;
 
     // opencode is one compiled binary named opencode on every os, also when installed through npm or bun
     public static readonly string[] OWNER_PROCESS_NAMES = ["opencode"];
@@ -31,6 +32,7 @@ public sealed class OpencodeSessionSource : ISessionSource
         {
             _cache = new Dictionary<string, OpencodeSessionData>();
             _loadedStamp = null;
+            _skipped = 0;
             return new ScanResult([], Skipped: 0);
         }
 
@@ -40,17 +42,20 @@ public sealed class OpencodeSessionSource : ISessionSource
             switch (result.Status)
             {
                 case OpencodeReadStatus.Ok:
+                    _skipped = 0;
                     _cache = result.Sessions.ToDictionary(s => s.Row.Id);
                     _loadedStamp = stamp;
                     break;
                 case OpencodeReadStatus.Broken:
+                    // a db that exists but won't open or parse is one lost source of sessions
+                    _skipped = 1;
                     _cache = new Dictionary<string, OpencodeSessionData>();
                     _loadedStamp = stamp;
                     break;
-                // busy: keep the last good cache and look again next scan
+                // busy: keep the last good cache and skipped count, and look again next scan
             }
         }
 
-        return new ScanResult(OpencodeSnapshotBuilder.Build([.. _cache.Values], now, _activeWindow), Skipped: 0);
+        return new ScanResult(OpencodeSnapshotBuilder.Build([.. _cache.Values], now, _activeWindow), Skipped: _skipped);
     }
 }

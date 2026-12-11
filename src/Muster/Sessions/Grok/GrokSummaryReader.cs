@@ -6,20 +6,22 @@ static class GrokSummaryReader
     // grok's own is_hidden() treats every kind starting with this as a subagent
     public const string SUBAGENT_KIND_PREFIX = "subagent";
 
-    // false when the file is missing or has no session id, which leaves the state untouched
-    public static bool Read(string path, GrokSessionState state)
+    // anything but Ok leaves the state untouched. Broken is a file that parsed to no session, Busy a transient failure
+    public static GrokFileRead Read(string path, GrokSessionState state)
     {
-        using var doc = GrokJson.ReadObjectFile(path);
-        if (doc is null || !GrokJson.TryObject(doc.RootElement, "info", out var info))
+        var status = GrokJson.TryReadObjectFile(path, out var doc);
+        using var _ = doc;
+        if (status != GrokFileRead.Ok)
         {
-            return false;
+            return status;
+        }
+
+        if (!GrokJson.TryObject(doc!.RootElement, "info", out var info) || string.IsNullOrEmpty(GrokJson.String(info, "id")))
+        {
+            return GrokFileRead.Broken;
         }
 
         var id = GrokJson.String(info, "id");
-        if (string.IsNullOrEmpty(id))
-        {
-            return false;
-        }
 
         var root = doc.RootElement;
         state.Id = id;
@@ -31,7 +33,7 @@ static class GrokSummaryReader
         state.Title = NullIfEmpty(GrokJson.String(root, "generated_title")) ?? NullIfEmpty(GrokJson.String(root, "session_summary"));
         state.MessageCount = GrokJson.Long(root, "num_messages") ?? 0;
         state.StartedAt = GrokJson.Time(root, "created_at");
-        return true;
+        return GrokFileRead.Ok;
     }
 
     static string? NullIfEmpty(string? text) => string.IsNullOrWhiteSpace(text) ? null : text;

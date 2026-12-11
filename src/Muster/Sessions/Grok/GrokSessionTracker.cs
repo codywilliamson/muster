@@ -16,6 +16,9 @@ sealed class GrokSessionTracker(string sessionDirectory)
 
     public GrokSessionState State { get; } = new();
 
+    // the summary.json on disk is there but could not be read as a session. stays true until the file changes
+    public bool Unreadable { get; private set; }
+
     // a readable summary.json was seen and the file is still there
     public bool IsSession => _summary.Exists && State.Id is not null;
 
@@ -38,10 +41,11 @@ sealed class GrokSessionTracker(string sessionDirectory)
         if (summary != _summary)
         {
             // a broken rewrite keeps what the last good read found
-            _summary = summary;
-            if (summary.Exists)
+            var read = summary.Exists ? GrokSummaryReader.Read(_summaryPath, State) : GrokFileRead.Ok;
+            if (read != GrokFileRead.Busy)
             {
-                GrokSummaryReader.Read(_summaryPath, State);
+                _summary = summary;
+                Unreadable = read == GrokFileRead.Broken;
             }
         }
 
