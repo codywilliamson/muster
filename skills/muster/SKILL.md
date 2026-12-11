@@ -10,7 +10,7 @@ Reads the session files that local coding agents already write and reports every
 ## Commands
 
 - `muster ls` prints the live sessions once. Use `--json` to parse them.
-- `muster wait` blocks until a session needs the human, prints that session and exits 0. `--for done` waits for a session to go from working to idle instead, `--for any` for either. `--session <id-prefix>` limits it to matching ids. Always pass `--timeout` (`30s`, `10m`, `2h`): without one it runs until a match, and on a timeout it exits 5 with nothing on stdout.
+- `muster wait` blocks until a session needs the human, prints that session and exits 0. `--for done` waits for a session to go from working to idle instead, `--for any` for either. `--session <id-prefix>` limits it to matching ids. Always pass `--timeout` (`30s`, `10m`, `2h`): without one it runs until a match, and on a timeout it exits 5 with nothing on stdout. For every agent but Claude Code, `done` can also mean the session went 10 minutes without writing, so check `last_activity_at` before trusting it on a long tool call.
 - `muster serve` (or just `muster`) starts the dashboard at `http://127.0.0.1:4590/` and runs until ctrl+c. Do not start it from an agent unless asked; it does not exit on its own.
 - `muster doctor` says which agent directories were found and what one scan sees. Exit 1 means no agent directory exists at all.
 - `muster help <command>` is the long help with examples first.

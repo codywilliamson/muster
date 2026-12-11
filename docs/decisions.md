@@ -39,7 +39,6 @@ No error text and no path go on the wire. An exception message from a file read 
 `muster ls` in plain mode prints a `source` line only for a failing source, after the last session. An absent agent is the normal state of most machines and would add up to five lines to every run. New facts in plain output are new line kinds (`resume`, `source`), never new fields on `session` or `child` lines, so those stay byte-compatible.
 
 Evidence: `SourceStatusTests`, `ListPlainTests.Ls_plain_puts_resume_after_the_children_and_failing_sources_last`, `PrettyOutputTests.Ls_names_a_failing_source_under_the_table`, and the e2e `Ls_json_lists_every_source_as_ok_on_a_fake_home`.
-||||||| 8f382f9
 
 ## 2026-12-10: the dashboard reaches you, and stays quiet until asked
 
