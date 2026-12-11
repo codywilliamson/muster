@@ -15,7 +15,7 @@ sealed record CursorHeader(
     bool IsDraft,
     string? Branch);
 
-// what composerData:<id> and its newest bubble add to the header. null fields were not stored
+// what composerData:<id> and its newest bubbles add to the header. null fields were not stored. Trail is oldest first
 sealed record CursorDetail(
     string? Status,
     bool Blocking,
@@ -23,9 +23,10 @@ sealed record CursorDetail(
     long? ContextTokens,
     long? ContextWindow,
     int BubbleCount,
-    string? Activity)
+    string? Activity,
+    IReadOnlyList<TrailStep> Trail)
 {
-    public static readonly CursorDetail Unknown = new(null, false, null, null, null, 0, null);
+    public static readonly CursorDetail Unknown = new(null, false, null, null, null, 0, null, []);
 
     public bool IsGenerating => Status == CursorComposerJson.GENERATING;
 }

@@ -101,7 +101,10 @@ sealed class CursorSnapshotBuilder(CursorWorkspaceFolders folders)
             Pid: null,
             Entrypoint: ENTRYPOINT,
             Pulse: track.Pulse(now),
-            Children: children.Children);
+            Children: children.Children)
+        {
+            Trail = detail?.Trail ?? [],
+        };
     }
 
     static string? FirstText(params string?[] candidates) => candidates.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c));

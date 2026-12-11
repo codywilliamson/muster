@@ -182,6 +182,9 @@ sealed record FakeComposer(string Id, DateTimeOffset Updated)
 // a bubble: type 1 is the user, 2 the assistant
 sealed record FakeBubble(int Type, string? Text, string? Tool = null, string? RawArgs = null)
 {
+    // cursor's own iso stamp on the bubble. null writes none, like older storage
+    public DateTimeOffset? CreatedAt { get; init; }
+
     public static FakeBubble User(string text) => new(1, text);
 
     public static FakeBubble Reply(string text) => new(2, text);
@@ -193,7 +196,8 @@ sealed record FakeBubble(int Type, string? Text, string? Tool = null, string? Ra
         var tool = Tool is null
             ? ""
             : $",\"toolFormerData\":{{\"name\":{Q(Tool)},\"status\":\"completed\",\"rawArgs\":{Q(RawArgs ?? "")}}}";
-        return $"{{\"_v\":2,\"type\":{Type},\"bubbleId\":{Q(id)},\"text\":{Q(Text ?? "")}{tool}}}";
+        var created = CreatedAt is { } at ? $",\"createdAt\":{Q(at.UtcDateTime.ToString("O"))}" : "";
+        return $"{{\"_v\":2,\"type\":{Type},\"bubbleId\":{Q(id)},\"text\":{Q(Text ?? "")}{created}{tool}}}";
     }
 
     static string Q(string text) => CursorUserData.Quote(text);
