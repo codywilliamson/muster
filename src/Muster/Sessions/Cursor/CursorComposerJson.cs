@@ -5,7 +5,9 @@ static class CursorComposerJson
 {
     public const string GENERATING = "generating";
 
-    public sealed record Parsed(string? Status, bool Blocking, string? Model, long? ContextTokens, long? ContextWindow, int BubbleCount, string? LastBubbleId);
+    // LastBubbleIds are the newest ActivityTrail.MAX_STEPS bubbles, oldest first
+    public sealed record Parsed(
+        string? Status, bool Blocking, string? Model, long? ContextTokens, long? ContextWindow, int BubbleCount, IReadOnlyList<string> LastBubbleIds);
 
     public static Parsed? Parse(string? json)
     {
@@ -18,7 +20,15 @@ static class CursorComposerJson
         var root = document.RootElement;
         var bubbles = CursorJson.Path(root, "fullConversationHeadersOnly");
         var count = bubbles is { ValueKind: System.Text.Json.JsonValueKind.Array } list ? list.GetArrayLength() : 0;
-        var last = count > 0 ? CursorJson.String(bubbles!.Value[count - 1], "bubbleId") : null;
+        var last = new List<string>(ActivityTrail.MAX_STEPS);
+        for (var i = Math.Max(0, count - ActivityTrail.MAX_STEPS); i < count; i++)
+        {
+            if (CursorJson.String(bubbles!.Value[i], "bubbleId") is { Length: > 0 } id)
+            {
+                last.Add(id);
+            }
+        }
+
         var window = CursorJson.Long(root, "contextTokenLimit");
         return new Parsed(
             Status: CursorJson.String(root, "status"),
@@ -27,6 +37,6 @@ static class CursorComposerJson
             ContextTokens: CursorJson.Long(root, "contextTokensUsed"),
             ContextWindow: window > 0 ? window : null,
             BubbleCount: count,
-            LastBubbleId: last);
+            LastBubbleIds: last);
     }
 }

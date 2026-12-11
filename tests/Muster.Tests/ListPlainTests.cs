@@ -30,6 +30,26 @@ public class ListPlainTests
     }
 
     [Test, NotInParallel(InProcess.CONSOLE)]
+    public async Task Ls_plain_prints_nothing_for_the_trail()
+    {
+        TrailStep[] trail = [new(Sessions.T0.AddMinutes(-2), "Read: a.cs"), new(Sessions.T0.AddMinutes(-1), "Bash: dotnet test")];
+        var roster = new Roster(Sessions.T0, [], [Sessions.Make("s1") with { Trail = trail }]);
+
+        var run = await InProcess.CaptureAsync(() =>
+        {
+            ListWriters.For(OutputMode.Plain, new FixedClock(Sessions.T0)).Write(roster, TimeSpan.Zero);
+            return Task.FromResult(0);
+        });
+
+        await Assert.That(run.Stdout.Lf()).IsEqualTo("""
+            sessions 1
+            session working claude demo main 1m "Bash: dotnet test"
+            resume claude --resume s1
+
+            """.Lf());
+    }
+
+    [Test, NotInParallel(InProcess.CONSOLE)]
     public async Task Ls_plain_puts_resume_after_the_children_and_failing_sources_last()
     {
         var child = new ChildSession("k1", "scan", SessionState.Idle, null, null);

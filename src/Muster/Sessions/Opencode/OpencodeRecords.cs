@@ -17,8 +17,9 @@ sealed record OpencodeTurn(
     public static OpencodeTurn Empty(long touchedMs) => new(false, false, null, null, touchedMs, null, null, null);
 }
 
-// everything the snapshot builder needs for one session, cached between scans
-sealed record OpencodeSessionData(OpencodeSessionRow Row, string? Branch, OpencodeTurn Turn, IReadOnlyList<long> PartMs);
+// everything the snapshot builder needs for one session, cached between scans. Trail is oldest first
+sealed record OpencodeSessionData(
+    OpencodeSessionRow Row, string? Branch, OpencodeTurn Turn, IReadOnlyList<long> PartMs, IReadOnlyList<TrailStep> Trail);
 
 enum OpencodeReadStatus
 {

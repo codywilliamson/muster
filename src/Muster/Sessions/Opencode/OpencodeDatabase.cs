@@ -55,12 +55,17 @@ sealed class OpencodeDatabase(string path, Func<bool> ownerRunning)
     {
         try
         {
+            var messages = OpencodeTurnReader.ReadMessages(connection, row.Id);
             return new OpencodeSessionData(
-                row, branch, OpencodeTurnReader.ReadTurn(connection, row), OpencodeTurnReader.ReadPartTimes(connection, row.Id, pulseFromMs));
+                row,
+                branch,
+                OpencodeTurnReader.ReadTurn(connection, row, messages),
+                OpencodeTurnReader.ReadPartTimes(connection, row.Id, pulseFromMs),
+                OpencodeTrailReader.Read(connection, messages));
         }
         catch (SqliteException error) when (!IsTransient(error))
         {
-            return new OpencodeSessionData(row, branch, OpencodeTurn.Empty(row.UpdatedMs), []);
+            return new OpencodeSessionData(row, branch, OpencodeTurn.Empty(row.UpdatedMs), [], []);
         }
     }
 
@@ -115,6 +120,6 @@ sealed class OpencodeDatabase(string path, Func<bool> ownerRunning)
         return branches;
     }
 
-    static bool IsTransient(SqliteException error) =>
+    public static bool IsTransient(SqliteException error) =>
         TRANSIENT_CODES.Contains(error.SqliteErrorCode & PRIMARY_CODE_MASK);
 }

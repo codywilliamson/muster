@@ -107,7 +107,10 @@ public sealed class CodexSessionSource : ISessionSource
             Pid: null,
             Entrypoint: state.Originator,
             Pulse: PulseBuckets.FromSeconds(state.LineSeconds, now),
-            Children: children.Children);
+            Children: children.Children)
+        {
+            Trail = state.Trail.Steps,
+        };
     }
 
     // cwd may be a windows or posix path whatever machine runs the code

@@ -114,7 +114,7 @@ static class MessageReader
                 line.Text = text;
                 break;
             case "tool_use" when name is not null:
-                line.ToolActivity = ToolActivity.Format(name, inputs);
+                line.ToolActivities.Add(ToolActivity.Format(name, inputs));
                 if (id is not null && ToolActivity.StartsSubagent(name))
                 {
                     line.SubagentCalls.Add(new SubagentCall(id, inputs[ToolActivity.DESCRIPTION_INDEX]));

@@ -190,6 +190,12 @@ function start(): void {
       case "copy":
         void copyFocused();
         break;
+      case "trail": {
+        // the map shows a node's trail in its card already
+        const key = focusedKey();
+        if (view === "board" && key) board.toggleMore(key);
+        break;
+      }
       case "legend":
         event.preventDefault();
         legend.toggle();

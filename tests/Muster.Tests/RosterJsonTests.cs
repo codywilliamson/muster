@@ -56,6 +56,44 @@ public class RosterJsonTests
     }
 
     [Test]
+    public async Task The_mock_trail_survives_the_round_trip_step_for_step_and_stays_the_last_field()
+    {
+        using var mock = JsonDocument.Parse(Mock());
+        var roster = JsonSerializer.Deserialize(Mock(), RosterJson.Wire.Roster)!;
+
+        using var written = JsonDocument.Parse(RosterJson.Serialize(roster));
+
+        var steps = 0;
+        foreach (var (mockSession, session) in mock.RootElement.GetProperty("sessions").EnumerateArray().Zip(written.RootElement.GetProperty("sessions").EnumerateArray()))
+        {
+            await Assert.That(Names(session)).IsEquivalentTo(Names(mockSession), TUnit.Assertions.Enums.CollectionOrdering.Matching);
+            await Assert.That(Names(session)[^2..]).IsEquivalentTo(["children", "trail"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+            await Assert.That(SameArray(session.GetProperty("trail"), mockSession.GetProperty("trail"))).IsTrue();
+            steps += session.GetProperty("trail").GetArrayLength();
+        }
+
+        await Assert.That(steps).IsGreaterThan(0);
+        await Assert.That(roster.Sessions.All(s => s.Trail.Count <= ActivityTrail.MAX_STEPS)).IsTrue();
+        await Assert.That(roster.Sessions.All(s => s.Trail.SequenceEqual(s.Trail.OrderBy(step => step.At)))).IsTrue();
+    }
+
+    [Test]
+    public async Task A_trail_serializes_oldest_first_as_at_and_text()
+    {
+        TrailStep[] trail = [new(Sessions.T0.AddMinutes(-2), "Read: a.cs"), new(Sessions.T0.AddMinutes(-1), "Bash: dotnet test")];
+        var roster = new Roster(Sessions.T0, [], [Sessions.Make("a") with { Trail = trail }, Sessions.Make("b")]);
+
+        var written = RosterJson.Serialize(roster);
+
+        await Assert.That(written).Contains("""
+            "children":[],"trail":[{"at":"2026-12-09T14:58:00Z","text":"Read: a.cs"},{"at":"2026-12-09T14:59:00Z","text":"Bash: dotnet test"}]}
+            """.Trim());
+        await Assert.That(written).EndsWith("""
+            "children":[],"trail":[]}]}
+            """.Trim());
+    }
+
+    [Test]
     public async Task The_mock_lists_every_agent_as_a_source_in_enum_order()
     {
         var roster = JsonSerializer.Deserialize(Mock(), RosterJson.Wire.Roster)!;
@@ -100,6 +138,9 @@ public class RosterJsonTests
             "cwd":"C:\\src\\it's here"
             """);
     }
+
+    // arrays compare in order
+    static bool SameArray(JsonElement a, JsonElement b) => JsonNode.DeepEquals(JsonNode.Parse(a.GetRawText()), JsonNode.Parse(b.GetRawText()));
 
     static string[] Names(JsonElement element) => [.. element.EnumerateObject().Select(p => p.Name)];
 }

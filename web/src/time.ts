@@ -29,6 +29,17 @@ export function formatDuration(ms: number): string {
   return `${days}d ${hours}h`;
 }
 
+const JUST_NOW_MS = 5 * SECOND;
+
+// one unit, so a column of ages scans: just now, 42s ago, 3m ago, 2h ago, 4d ago
+export function formatAgo(ms: number): string {
+  if (ms < JUST_NOW_MS) return "just now";
+  if (ms < MINUTE) return `${Math.floor(ms / SECOND)}s ago`;
+  if (ms < HOUR) return `${Math.floor(ms / MINUTE)}m ago`;
+  if (ms < DAY) return `${Math.floor(ms / HOUR)}h ago`;
+  return `${Math.floor(ms / DAY)}d ago`;
+}
+
 /** wall-clock time for the stale indicator, e.g. 15:04 */
 export function formatClock(epochMs: number): string {
   const d = new Date(epochMs);

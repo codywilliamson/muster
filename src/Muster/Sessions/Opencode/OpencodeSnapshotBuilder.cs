@@ -80,7 +80,10 @@ static class OpencodeSnapshotBuilder
             Pid: null,
             Entrypoint: null,
             Pulse: OpencodePulse.Build(data.PartMs, now),
-            Children: children.Children);
+            Children: children.Children)
+        {
+            Trail = data.Trail,
+        };
     }
 
     static DateTimeOffset FromMs(long ms) => DateTimeOffset.FromUnixTimeMilliseconds(ms);

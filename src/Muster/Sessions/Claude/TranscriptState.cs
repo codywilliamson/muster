@@ -13,6 +13,7 @@ public sealed class TranscriptState
     readonly List<DateTimeOffset> _eventTimes = [];
     // tool_use id -> the call's description
     readonly Dictionary<string, string?> _pendingSubagents = new(StringComparer.Ordinal);
+    readonly ActivityTrail _trail = new();
     string? _customTitle;
     string? _lastPrompt;
     string? _activity;
@@ -30,6 +31,10 @@ public sealed class TranscriptState
 
     // the newest user prompt, raw: the title fallback
     public string? LastPrompt => _lastPrompt;
+
+    // the tool calls read so far, newest last. text stays out: claude narrates before nearly every call and would fill it.
+    // history, so a new prompt or an idle turn leaves it alone
+    public IReadOnlyList<TrailStep> Trail => _trail.Steps;
 
     // an idle session only shows text: a tool call left over from a finished turn says nothing useful
     public string? ActivityFor(SessionState state) => state == SessionState.Idle && _activityIsTool ? null : _activity;
@@ -105,6 +110,7 @@ public sealed class TranscriptState
         {
             _activity = line.ToolActivity;
             _activityIsTool = true;
+            AddToTrail(line);
         }
         else if (!string.IsNullOrWhiteSpace(line.Text))
         {
@@ -115,6 +121,20 @@ public sealed class TranscriptState
         foreach (var call in line.SubagentCalls)
         {
             _pendingSubagents[call.ToolUseId] = call.Description;
+        }
+    }
+
+    // a call with no timestamp can't be placed, so it is left out
+    void AddToTrail(ParsedLine line)
+    {
+        if (line.Timestamp is not { } at)
+        {
+            return;
+        }
+
+        foreach (var call in line.ToolActivities)
+        {
+            _trail.Add(at, call);
         }
     }
 

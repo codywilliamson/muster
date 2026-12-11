@@ -53,6 +53,10 @@ public sealed record SessionSnapshot(
     public const int PULSE_MINUTES = 30;
     public const int WIRE_ORDER_LAST = 1;
 
+    // the last things the session did, oldest first, at most ActivityTrail.MAX_STEPS. empty when the agent's files don't say
+    [JsonPropertyOrder(WIRE_ORDER_LAST)]
+    public IReadOnlyList<TrailStep> Trail { get; init; } = [];
+
     // worked out from agent and id in one place, so no source has to know it
     public string? ResumeCommand => ResumeCommands.For(Agent, Id);
 }

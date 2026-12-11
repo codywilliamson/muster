@@ -9,15 +9,9 @@ static class CursorActivityText
     static readonly string[] PATH_KEYS = ["target_file", "file_path", "relative_workspace_path", "target_directory"];
     static readonly string[] TEXT_KEYS = ["command", "pattern", "query", "search_term", "glob_pattern"];
 
-    public static string? FromBubble(string? json)
+    // root is a parsed bubbleId:<composer>:<bubble> value
+    public static string? FromBubble(JsonElement root)
     {
-        using var document = CursorJson.Parse(json);
-        if (document is null)
-        {
-            return null;
-        }
-
-        var root = document.RootElement;
         if (CursorJson.String(root, "toolFormerData", "name") is { Length: > 0 } tool)
         {
             return ToolCall(tool, CursorJson.String(root, "toolFormerData", "rawArgs"));

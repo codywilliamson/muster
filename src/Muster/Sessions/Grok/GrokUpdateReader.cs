@@ -52,6 +52,7 @@ static class GrokUpdateReader
                 state.StateSince = stamp ?? state.StateSince;
                 var result = GrokActivityText.Snippet(GrokJson.String(update, "agent_result"));
                 state.Activity = result.Length > 0 ? result : null;
+                AddToTrail(state, result, stamp);
                 break;
         }
     }
@@ -82,7 +83,9 @@ static class GrokUpdateReader
             case UPDATE_TOOL_CALL:
                 OpenTurn(state, stamp);
                 var rawInput = update.TryGetProperty("rawInput", out var input) ? input : default;
-                SetActivity(state, GrokActivityText.ToolCall(GrokJson.String(update, "title") ?? "tool", rawInput));
+                var call = GrokActivityText.ToolCall(GrokJson.String(update, "title") ?? "tool", rawInput);
+                SetActivity(state, call);
+                AddToTrail(state, call, stamp);
                 break;
             case UPDATE_THOUGHT_CHUNK or UPDATE_TOOL_CALL_UPDATE:
                 OpenTurn(state, stamp);
@@ -116,6 +119,16 @@ static class GrokUpdateReader
         if (text.Length > 0)
         {
             state.Activity = text;
+        }
+    }
+
+    // tool calls and the turn's result only: a reply is streamed in chunks, each a fragment, and would fill the trail.
+    // a line with no timestamp can't be placed, so it is left out
+    static void AddToTrail(GrokSessionState state, string text, DateTimeOffset? stamp)
+    {
+        if (stamp is { } at)
+        {
+            state.Trail.Add(at, text);
         }
     }
 
