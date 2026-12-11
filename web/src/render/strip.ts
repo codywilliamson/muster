@@ -1,19 +1,27 @@
 import type { Bay } from "../attention.ts";
 import { agentLabel } from "../agents.ts";
 import { BAY_COPY, BAY_GLYPH } from "../bays.ts";
-import { COPY_FEEDBACK, RESUME_GLYPH } from "../copy.ts";
+import { COPIED_GLYPH, COPY_FEEDBACK, RESUME_GLYPH } from "../copy.ts";
 import { TRAIL_KEY } from "../keys.ts";
-import { compactModel, contextFill, contextPressure, displayTitle, hasOwnTitle } from "../labels.ts";
+import { compactModel, contextFill, contextPressure, CONTEXT_PRESSURE_RATIO, displayTitle, hasOwnTitle } from "../labels.ts";
+import { crossedUp, type SignalKind } from "../motion/change.ts";
+import type { Box } from "../motion/flip.ts";
+import { motionMode, type MotionMode } from "../motion/mode.ts";
 import { pulsePaths, pulseTotal } from "../pulse.ts";
 import { sessionKey, type Session } from "../roster.ts";
 import { elapsedSince, formatDuration } from "../time.ts";
 import { el, setAttr, setHidden, setText, svgEl } from "./dom.ts";
+import { createDrawer } from "./drawer.ts";
+import { createNewsTag } from "./news-tag.ts";
+import { createRing, playBeat, playSignal } from "./signals.ts";
 import { createStripMore } from "./strip-more.ts";
 
 const PULSE_WIDTH = 120;
 const PULSE_HEIGHT = 28;
 const CONTEXT_WARN_RATIO = 0.8;
 const COPIED_FLASH_MS = 1600;
+const RESUME_LABEL = "resume";
+const RESUME_DONE_LABEL = "copied";
 let stripCount = 0;
 
 // what the activity line says when the agent reported nothing
@@ -27,12 +35,19 @@ const QUIET_ACTIVITY: Record<Bay, string> = {
 export interface StripView {
   root: HTMLElement;
   bay: Bay | null;
-  update(session: Session, bay: Bay, now: number): void;
+  /** `mode` is how much may move during this update */
+  update(session: Session, bay: Bay, now: number, mode: MotionMode): void;
   tick(now: number): void;
   /** shows a short message in the strip's corner, the way a copy does */
   flash(text: string): void;
   /** opens or closes the drawer (trail and subagents), when there is anything in it */
   toggleMore(): void;
+  /** opens the drawer if it has anything in it; does nothing when it is already open */
+  openMore(): void;
+  /** plays a one-shot state signal; `box` is the strip's measured size when known */
+  signal(kind: SignalKind, mode: MotionMode, box: Box | null, delay: number): void;
+  /** marks the strip as changed while the tab was hidden; clears itself */
+  markNews(): void;
 }
 
 /** `openKeys` holds the session keys whose drawer is open; it outlives any one strip */
@@ -56,8 +71,11 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys
   const branch = el("span", "strip-branch");
   const resume = el("button", "strip-resume");
   resume.type = "button";
-  resume.innerHTML = RESUME_GLYPH;
-  resume.append(el("span", "strip-resume-text", "resume"));
+  // both glyphs share one box; the chip turns into a check in place when the copy lands
+  const resumeMark = el("span", "strip-resume-mark");
+  resumeMark.innerHTML = RESUME_GLYPH + COPIED_GLYPH;
+  const resumeText = el("span", "strip-resume-text", RESUME_LABEL);
+  resume.append(resumeMark, resumeText);
   setHidden(resume, true);
   meta.append(project, branch, resume);
   const now = el("div", "strip-now");
@@ -79,6 +97,7 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys
   const moreId = `strip-more-${++stripCount}`;
   const more = createStripMore(moreId);
   setHidden(more.root, true);
+  const drawer = createDrawer(more.root, more.rows);
   crew.append(agent, model, subagents);
 
   const pulse = svgEl("svg", "strip-pulse");
@@ -102,19 +121,26 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys
   copied.setAttribute("role", "status");
   setHidden(copied, true);
 
-  root.append(state, body, side, more.root, copied);
+  const news = createNewsTag(root);
+  const ring = createRing();
+
+  root.append(state, body, side, more.root, copied, news.root, ring);
 
   let current: Session | null = null;
   let copiedTimer = 0;
+  let resumeTimer = 0;
+  let lastPulse: readonly number[] = [];
+  let lastFill = "";
+  let lastRatio: number | null = null;
 
   const hasMore = (session: Session): boolean => session.trail.length > 0 || session.children.length > 0;
 
   // both toggles open the same drawer, so both report the same state
-  function showMore(session: Session): void {
+  function showMore(session: Session, mode: MotionMode): void {
     const key = sessionKey(session);
     if (!hasMore(session)) openKeys.delete(key);
     const open = openKeys.has(key);
-    setHidden(more.root, !open);
+    drawer.set(open, mode);
     const verb = open ? "hide" : "show";
     const name = displayTitle(session);
     const listed = session.children.length;
@@ -132,7 +158,7 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys
     if (!current || !hasMore(current)) return;
     const key = sessionKey(current);
     if (!openKeys.delete(key)) openKeys.add(key);
-    showMore(current);
+    showMore(current, motionMode());
   }
 
   for (const toggle of [trailToggle, subagents]) {
@@ -154,13 +180,31 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys
     flash((await onCopy(current.cwd)) ? COPY_FEEDBACK.path : COPY_FEEDBACK.blocked);
   }
 
+  function confirmResume(): void {
+    resume.classList.add("is-done");
+    setText(resumeText, RESUME_DONE_LABEL);
+    window.clearTimeout(resumeTimer);
+    resumeTimer = window.setTimeout(() => {
+      resume.classList.remove("is-done");
+      setText(resumeText, RESUME_LABEL);
+    }, COPIED_FLASH_MS);
+  }
+
   resume.addEventListener("click", (event) => {
     event.stopPropagation();
     const command = current?.resume_command;
     if (!command) return;
-    void onCopy(command).then((ok) => flash(ok ? COPY_FEEDBACK.resume : COPY_FEEDBACK.blocked));
+    void onCopy(command).then((ok) => {
+      if (ok) confirmResume();
+      flash(ok ? COPY_FEEDBACK.resume : COPY_FEEDBACK.blocked);
+    });
   });
 
+  // the strip gives under the pointer only when the press is the strip's own (it copies the path)
+  root.addEventListener("pointerdown", (event) => {
+    const inner = event.target instanceof Element && event.target.closest("button, .strip-more") !== null;
+    root.classList.toggle("is-pressing-inside", inner);
+  });
   root.addEventListener("click", () => void copyPath());
   root.addEventListener("keydown", (event) => {
     if (event.target !== root) return;
@@ -170,10 +214,55 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys
     }
   });
 
+  // redrawn in place: the line is a reading, and a reading that slides once a minute is decoration
+  function drawPulse(session: Session): void {
+    if (session.pulse === lastPulse) return;
+    lastPulse = session.pulse;
+    const paths = pulsePaths(session.pulse, PULSE_WIDTH, PULSE_HEIGHT);
+    setAttr(pulseLine, "d", paths.line);
+    setAttr(pulseArea, "d", paths.area);
+    const total = pulseTotal(session.pulse);
+    setAttr(pulse, "aria-label", `${total} events in the last 30 minutes`);
+    pulse.classList.toggle("is-flat", total === 0);
+  }
+
+  function drawContext(session: Session, mode: MotionMode): void {
+    const fill = contextFill(session);
+    setHidden(context, fill === null);
+    if (!fill) return;
+    const pressure = contextPressure(session);
+    setText(contextText, pressure ?? fill.text);
+    context.classList.toggle("is-pressed", pressure !== null);
+    setHidden(meter, fill.ratio === null);
+    if (fill.ratio !== null) {
+      // the bar is full width and scaled, so easing it never touches layout
+      const scale = fill.ratio.toFixed(3);
+      if (scale !== lastFill) {
+        lastFill = scale;
+        meterFill.style.setProperty("--fill", scale);
+      }
+      context.classList.toggle("is-full", fill.ratio >= CONTEXT_WARN_RATIO);
+      setAttr(context, "title", `context ${Math.round(fill.ratio * 100)}% full (${fill.text})`);
+      if (crossedUp(lastRatio, fill.ratio, CONTEXT_PRESSURE_RATIO)) playBeat(context, mode);
+    } else {
+      context.classList.remove("is-full");
+      setAttr(context, "title", "context tokens (window unknown)");
+    }
+    lastRatio = fill.ratio;
+  }
+
   const view: StripView = {
     root,
     bay: null,
-    update(session, bay, now) {
+    update(session, bay, now, mode) {
+      const open = openKeys.has(sessionKey(session));
+      // a tick with no new roster: only the clocks move
+      if (session === current && view.bay === bay) {
+        if (open) more.update(session, now, false);
+        view.tick(now);
+        return;
+      }
+      const fresh = current === null;
       current = session;
       if (view.bay !== bay) {
         glyph.innerHTML = BAY_GLYPH[bay];
@@ -216,32 +305,12 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys
       setHidden(subagents, session.subagents <= 0 && !hasList);
       subagents.disabled = !hasList;
       subagents.classList.toggle("is-idle", session.subagents <= 0);
-      more.update(session, now);
-      showMore(session);
+      more.update(session, now, open && mode === "full");
+      // a strip that comes back with its drawer open just shows it; nothing was toggled
+      showMore(session, fresh ? "off" : mode);
 
-      const paths = pulsePaths(session.pulse, PULSE_WIDTH, PULSE_HEIGHT);
-      setAttr(pulseLine, "d", paths.line);
-      setAttr(pulseArea, "d", paths.area);
-      const total = pulseTotal(session.pulse);
-      setAttr(pulse, "aria-label", `${total} events in the last 30 minutes`);
-      pulse.classList.toggle("is-flat", total === 0);
-
-      const fill = contextFill(session);
-      setHidden(context, fill === null);
-      if (fill) {
-        const pressure = contextPressure(session);
-        setText(contextText, pressure ?? fill.text);
-        context.classList.toggle("is-pressed", pressure !== null);
-        setHidden(meter, fill.ratio === null);
-        if (fill.ratio !== null) {
-          meterFill.style.inlineSize = `${(fill.ratio * 100).toFixed(1)}%`;
-          context.classList.toggle("is-full", fill.ratio >= CONTEXT_WARN_RATIO);
-          setAttr(context, "title", `context ${Math.round(fill.ratio * 100)}% full (${fill.text})`);
-        } else {
-          context.classList.remove("is-full");
-          setAttr(context, "title", "context tokens (window unknown)");
-        }
-      }
+      drawPulse(session);
+      drawContext(session, mode);
 
       setAttr(root, "aria-label", `${name}, ${session.project}: ${BAY_COPY[bay].label.toLowerCase()}. activate to copy path`);
       view.tick(now);
@@ -251,6 +320,13 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys
     },
     flash,
     toggleMore,
+    openMore() {
+      if (current && !openKeys.has(sessionKey(current))) toggleMore();
+    },
+    signal(kind, mode, box, delay) {
+      playSignal(kind, { ring, glyph }, mode, box, delay);
+    },
+    markNews: news.mark,
   };
   return view;
 }

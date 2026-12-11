@@ -4,7 +4,9 @@ import type { Cluster } from "../clusters.ts";
 import { displayTitle } from "../labels.ts";
 import { GEOMETRY, CHILD_W, type ClusterLayout, type SessionPlacement } from "../map-layout.ts";
 import { sessionKey, type Session } from "../roster.ts";
+import { motionMode } from "../motion/mode.ts";
 import { el, setAttr, setText, svgEl } from "./dom.ts";
+import { fadeAway } from "./flip-play.ts";
 import type { MapDetail } from "./map-detail.ts";
 import { createChildNode, createSessionNode, setPosition, type ChildNode, type SessionNode } from "./map-node.ts";
 
@@ -14,7 +16,9 @@ import { createChildNode, createSessionNode, setPosition, type ChildNode, type S
 
 export interface ClusterView {
   root: HTMLElement;
-  update(cluster: Cluster, layout: ClusterLayout, now: number): void;
+  update(cluster: Cluster, layout: ClusterLayout, now: number, quiet: boolean): void;
+  /** tags the nodes of these sessions as changed while the tab was hidden */
+  markNews(keys: readonly string[]): void;
 }
 
 interface SessionEntry {
@@ -148,7 +152,10 @@ export function createClusterView(detail: MapDetail, onCopy: (text: string) => P
 
   return {
     root,
-    update(cluster, layout, now) {
+    markNews(keys) {
+      for (const key of keys) entries.get(key)?.node.markNews();
+    },
+    update(cluster, layout, now, quiet) {
       root.style.inlineSize = `${layout.width}px`;
       root.style.blockSize = `${layout.height}px`;
       edges.setAttribute("viewBox", `0 0 ${layout.width} ${layout.height}`);
@@ -169,13 +176,14 @@ export function createClusterView(detail: MapDetail, onCopy: (text: string) => P
         setPosition(entry.root, place.x, place.y);
         const bay = bayOf(session, now);
         entry.root.dataset.bay = bay;
-        entry.node.update(session, bay, now);
+        entry.node.update(session, bay, now, quiet);
         updateChildren(entry, session, place, now);
         if (list.children[index] !== entry.root) list.insertBefore(entry.root, list.children[index] ?? null);
       });
       for (const [key, entry] of entries) {
         if (!seen.has(key)) {
-          entry.root.remove();
+          // it is placed by transform, so it can fade where it stands while the rest close up
+          fadeAway(entry.root, motionMode());
           entries.delete(key);
         }
       }

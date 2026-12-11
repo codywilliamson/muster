@@ -181,8 +181,39 @@ const EXTRA_TRAILS: readonly (readonly [secondsAgo: number, text: string])[][] =
   ],
 ];
 
+// more synthetic sessions for `--crowd <n>`: enough strips to measure a full-board reorder
+const CROWD_TITLES = [
+  "cache the tile index",
+  "port the importer to streams",
+  "fix the flaky retry test",
+  "split the settings reducer",
+  "add csv export to reports",
+  "trim the docker image",
+  "rename the ledger columns",
+  "profile cold start",
+  "draft the migration guide",
+  "tighten the rate limiter",
+  "upgrade the lint rules",
+  "replace the date parser",
+];
+const CROWD_PROJECTS = ["harbor", "quill", "lantern", "ferry"];
+const CROWD_AGENTS = ["claude", "codex", "opencode", "cursor"] as const;
+const SHUFFLE_STATES: readonly SessionState[] = ["needs_you", "idle", "working", "idle"];
+/** past the fresh-idle window, so a shuffled idle session lands in standing by */
+const STALE_IDLE_MS = 20 * 60 * 1000;
+
 export interface MockWorld {
   roster(): Roster;
+  /** pads the fleet with synthetic sessions until it has `count` */
+  crowd(count: number): void;
+  /** moves every session to another state and order, so every strip changes place */
+  shuffle(): void;
+  /** forces one session's state; false when the id is unknown */
+  setSessionState(id: string, state: SessionState): boolean;
+  /** adds one synthetic session and returns its id */
+  spawn(): string;
+  /** removes a session; false when the id is unknown */
+  drop(id: string): boolean;
   /** overrides what one agent's reader reports, to show the header warning */
   setSourceStatus(agent: string, status: SourceStatus): void;
   /** advances the simulation one step; returns true when something changed */
@@ -303,7 +334,67 @@ export function createMockWorld(rosterPath: string, withExtras: boolean): MockWo
     { state: "working", activity: "Read: README.md" },
   ];
 
+  let crowded = 0;
+  let shuffles = 0;
+
+  function spawn(): string {
+    const n = crowded++;
+    const id = `mock-crowd-${n}`;
+    const project = CROWD_PROJECTS[n % CROWD_PROJECTS.length]!;
+    sessions.push({
+      id,
+      agent: CROWD_AGENTS[n % CROWD_AGENTS.length]!,
+      title: CROWD_TITLES[n % CROWD_TITLES.length]!,
+      cwd: `/home/dev/src/${project}`,
+      project,
+      branch: n % 3 === 0 ? "main" : `feat/task-${n}`,
+      model: "claude-sonnet-5-5",
+      state: SHUFFLE_STATES[n % SHUFFLE_STATES.length]!,
+      state_since: ago((n + 1) * 50 * SECOND + (n % 4 === 3 ? STALE_IDLE_MS : 0)),
+      started_at: ago((n + 30) * 60 * SECOND),
+      last_activity_at: now(),
+      activity: n % 4 === 1 || n % 4 === 3 ? null : ACTIVITIES[n % ACTIVITIES.length]!,
+      context_tokens: 20000 + n * 9000,
+      context_window: 200000,
+      subagents: 0,
+      pid: 60000 + n,
+      entrypoint: "cli",
+      resume_command: `claude --resume ${id}`,
+      pulse: Array.from({ length: 30 }, (_, i) => (i * (n + 3)) % 11),
+      children: [],
+      trail: [{ at: ago(90 * SECOND), text: ACTIVITIES[(n + 1) % ACTIVITIES.length]! }, { at: ago(30 * SECOND), text: ACTIVITIES[n % ACTIVITIES.length]! }],
+    });
+    return id;
+  }
+
   return {
+    crowd(count) {
+      while (sessions.length < count) spawn();
+    },
+    shuffle() {
+      shuffles += 1;
+      sessions.forEach((session, index) => {
+        const turn = (index + shuffles) % SHUFFLE_STATES.length;
+        session.state = SHUFFLE_STATES[turn]!;
+        // reversed ages each time, so order inside a bay flips too
+        const rank = shuffles % 2 === 0 ? index : sessions.length - index;
+        session.state_since = ago((rank + 1) * 20 * SECOND + (turn === 3 ? STALE_IDLE_MS : 0));
+        session.activity = session.state === "idle" ? null : ACTIVITIES[index % ACTIVITIES.length]!;
+      });
+    },
+    setSessionState(id, state) {
+      const session = sessions.find((s) => s.id === id);
+      if (!session) return false;
+      setState(session, state, state === "idle" ? null : ACTIVITIES[0]!);
+      return true;
+    },
+    spawn,
+    drop(id) {
+      const index = sessions.findIndex((s) => s.id === id);
+      if (index < 0) return false;
+      sessions.splice(index, 1);
+      return true;
+    },
     roster: () => ({
       generated_at: now(),
       sources: sources(),

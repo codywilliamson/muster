@@ -18,13 +18,32 @@
   --state-col: 7.75rem;
   --side-col: 10rem;
 
+  /* motion: one system, read by css and by src/motion/tokens.ts.
+     press and fast answer a hand (under 150ms); base and move carry a state
+     change (under 400ms); slow is the whole scene dimming or switching;
+     signal is a held mark for the corner of your eye, and blocks nothing. */
+  --dur-press: 80ms;
+  --dur-fast: 130ms;
+  --dur-base: 220ms;
+  --dur-move: 340ms;
+  --dur-slow: 400ms;
+  --dur-signal: 800ms;
+  --dur-breathe: 2.8s;
+  --stagger: 24ms;
+  /* arrivals decelerate; travel between two places starts promptly and lands soft; exits accelerate away */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-move: cubic-bezier(0.3, 0, 0.1, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --shift-1: 4px;
+  --shift-2: 8px;
+  --trail-gap: 0.3rem;
 
   /* dark scene */
   --ground: oklch(0.185 0.011 255);
   --rail: oklch(0.215 0.012 255);
   --strip: oklch(0.245 0.013 255);
   --strip-hover: oklch(0.275 0.014 255);
+  --strip-press: oklch(0.3 0.015 255);
   --edge: oklch(0.33 0.014 255);
   --ink: oklch(0.96 0.004 255);
   --ink-2: oklch(0.82 0.01 255);
@@ -60,6 +79,7 @@
     --rail: oklch(0.975 0.003 255);
     --strip: oklch(0.995 0.001 255);
     --strip-hover: oklch(0.97 0.004 255);
+    --strip-press: oklch(0.945 0.006 255);
     --edge: oklch(0.86 0.007 255);
     --ink: oklch(0.2 0.015 255);
     --ink-2: oklch(0.36 0.015 255);
@@ -85,5 +105,14 @@
     --agent-grok: #2a97cf;
     --agent-cursor: #b85500;
     --agent-other: oklch(0.58 0.012 255);
+  }
+}
+
+/* reduced motion keeps the timing and drops the distance: every token-driven
+   slide becomes a fade in place */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --shift-1: 0px;
+    --shift-2: 0px;
   }
 }

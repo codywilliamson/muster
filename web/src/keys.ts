@@ -1,12 +1,13 @@
 // keyboard map for the dashboard. pure, so the dom listener stays a thin shell.
 
-export type KeyAction = "search" | "next" | "previous" | "copy" | "trail" | "legend" | "dismiss";
+export type KeyAction = "search" | "next" | "previous" | "copy" | "trail" | "legend" | "dismiss" | "palette";
 
 export interface KeyPress {
   key: string;
   ctrlKey: boolean;
   metaKey: boolean;
   altKey: boolean;
+  shiftKey?: boolean;
 }
 
 // not a letter: screen readers take the letters for quick navigation
@@ -24,9 +25,20 @@ const ACTIONS: Readonly<Record<string, KeyAction>> = {
   Escape: "dismiss",
 };
 
-/** `typing` is true while focus is in a text field: every key belongs to the field then */
-export function keyAction(press: KeyPress, typing: boolean): KeyAction | null {
-  if (typing || press.ctrlKey || press.metaKey || press.altKey) return null;
+export const PALETTE_KEY = "k";
+
+/** ctrl+k, or cmd+k on a mac: one modifier, never both, never with alt or shift */
+function isPaletteChord(press: KeyPress): boolean {
+  return press.key.toLowerCase() === PALETTE_KEY && press.ctrlKey !== press.metaKey && !press.altKey && press.shiftKey !== true;
+}
+
+/**
+ * `typing` is true while focus is in a text field: every key but the palette chord belongs to the field then.
+ * `modal` is true while the palette is open: the page behind it takes no keys at all
+ */
+export function keyAction(press: KeyPress, typing: boolean, modal = false): KeyAction | null {
+  if (isPaletteChord(press)) return "palette";
+  if (modal || typing || press.ctrlKey || press.metaKey || press.altKey) return null;
   return ACTIONS[press.key] ?? null;
 }
 
@@ -39,6 +51,7 @@ export function stepKey(order: readonly string[], current: string | null, step: 
 }
 
 export const KEY_LEGEND: readonly { keys: readonly string[]; does: string }[] = [
+  { keys: ["Ctrl", "K"], does: "command palette: jump to a session, run a command (Cmd+K on a Mac)" },
   { keys: ["/"], does: "search sessions" },
   { keys: ["j", "k"], does: "next, previous session (arrows work too)" },
   { keys: ["c"], does: "copy the resume command, or the path when there is none" },

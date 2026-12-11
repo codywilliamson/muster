@@ -9,6 +9,9 @@ TestResults/
 
 .claude/worktrees/
 
+# generated design sidecar; DESIGN.md is the source
+.impeccable/
+
 # web dashboard
 web/node_modules/
 web/dist/
