@@ -2,6 +2,33 @@
 
 Newest first. Each entry says what was decided, why, and the evidence. Superseded entries stay, marked as such.
 
+## 2026-12-10: each session carries a trail, filled from what the sources already read
+
+`trail` is the last 8 `activity` lines of a session with the time of each, oldest first (`ActivityTrail`, `TrailStep`). Every step is the text the source's own activity formatter produced, so nothing reaches the wire that `activity` could not already carry, and there is no second formatter. It is history: a source that nulls `activity` on idle or on a new prompt leaves the trail alone. A step with no timestamp is left out, because it can't be placed.
+
+What goes in differs per agent, on purpose:
+
+| agent | steps | a cold start sees |
+|---|---|---|
+| Claude Code | tool calls only, every `tool_use` block of a main-chain line, at the line's timestamp | the last 4 MB of the transcript (`JsonlTail.DEFAULT_MAX_INITIAL_BYTES`) |
+| Codex | every activity set: tool calls and replies, at the line's timestamp | the last 4 MB of the rollout |
+| Grok Build | tool calls and each turn's `agent_result` | the last 4 MB of `updates.jsonl` |
+| opencode | tool parts, at the part's `time_created` | the tool parts of the session's 20 newest messages (`MESSAGE_LOOKBACK`), read from the db, so the same on every start |
+| Cursor | the chat's last 8 bubbles that have a `createdAt`, plus the newest bubble at the chat's `lastUpdatedAt` | the same, read from the store |
+| Antigravity | none | - |
+
+- Claude leaves reply text out. It narrates a sentence before nearly every call, so text would take half of 8 slots and say less than the call next to it. The turn's last text is still `activity` once the session is idle.
+- Codex writes one reply three times (an `agent_message` event, a `message` response item, `task_complete.last_agent_message`). `ActivityTrail` folds a repeat of the newest step into it, so that is one step, at the last of the three times.
+- Grok streams a reply as `agent_message_chunk` fragments. Each one sets `activity`, and 8 of them would be the whole trail, so only tool calls and the turn's result go in.
+- The three jsonl sources get the cold start for free: the tracker's first `JsonlTail` read already folds every line of the last 4 MB, and the trail is fed in that same fold. No transcript is read twice and nothing is re-read to fill it. One `ActivityTrail` lives in each tracker's state and goes when the tracker is dropped.
+- opencode adds one query per reloaded session (`OpencodeTrailReader`): parts whose `message_id` is one of the assistant messages the turn read already listed, filtered to `type = tool` by sqlite's json functions, `ORDER BY id DESC LIMIT 8`. It is bounded by those 20 messages however long the session is, and only 8 rows are parsed in muster. A session is reloaded only when its row changed or its turn is running, as before. A failed trail query loses the trail, not the session. Part ids are assumed to sort by creation, which the existing newest-parts query assumes too.
+- Cursor already knew the bubble ids from `fullConversationHeadersOnly`. The single keyed lookup of the newest bubble became one keyed `IN` lookup of the newest 8, so the query count per chat is unchanged and `cursorDiskKV` is still never scanned. Bubbles that carry no `createdAt` leave a one-step trail.
+- Antigravity's summary db has no step text (`activity` is always null), and no new file is opened for it.
+- `RosterComparer` compares `Trail` step by step like `Pulse` and `Children`, so a trail change alone reaches the event stream and a fresh list with equal steps does not.
+- `ls` plain and pretty output print nothing for it. Only `--json` and the api carry it.
+
+Evidence: `ClaudeTrailTests`, `CodexTrailTests`, `GrokTrailTests`, `OpencodeTrailTests`, `CursorTrailTests` (more than 8 calls, a 5 MB line in front of the tail for the cold start, idle keeps the trail), `SessionRosterTests.A_trail_change_alone_counts_as_a_change` and `An_equal_trail_in_a_fresh_list_is_not_a_change`, the mock round trip in `RosterJsonTests`, `ListPlainTests.Ls_plain_prints_nothing_for_the_trail`, and the e2e `Ls_json_carries_the_trail_and_ls_plain_does_not_grow` on the native exe. `muster ls --json` on one Windows machine with 4 live Claude Code and 6 Antigravity sessions, 21 runs each, two rounds, wall time including process start: median 242 and 243 ms before, 240 and 247 ms after. Every Claude session there showed 8 steps in time order. Unchecked: Cursor's `createdAt` on a bubble is from memory of its storage and has not been seen in a real `state.vscdb`, and no live Codex, opencode, Cursor or Grok Build session was on the machine, so their trails are only proven on synthetic fixtures.
+
 ## 2026-12-10: `muster wait` polls in its own process and exits 5 on a timeout
 
 `wait` is how muster reaches someone who isn't looking at the dashboard: a script runs it and pings them when it returns. It builds the same `SessionRoster` as `serve` and polls it once a second in its own process. Asking a running server over `/api/events` was the other option, but then `wait` would only work while a server is up, on a port it has to be told about.
