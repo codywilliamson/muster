@@ -208,6 +208,10 @@ function start(): void {
     items: (text) => paletteItems(roster?.sessions ?? [], paletteFacts(), text, serverNow(Date.now(), offset)),
     run: runPaletteItem,
     now: () => serverNow(Date.now(), offset),
+    // per-session commands act on the session you were on when it opened, by key or by button
+    onOpen() {
+      paletteTarget = focusedKey();
+    },
   });
   app.append(palette.root);
 
@@ -294,8 +298,6 @@ function start(): void {
     switch (action) {
       case "palette":
         event.preventDefault();
-        // per-session commands act on the session you were on when you opened it
-        if (!palette.isOpen()) paletteTarget = focusedKey();
         palette.toggle();
         break;
       case "search":

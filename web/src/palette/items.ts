@@ -111,7 +111,8 @@ export function rankActions(facts: PaletteFacts, query: string): ActionItem[] {
   const actions = paletteActions(facts).map((action, order) => ({ action, order }));
   const item = (action: (typeof actions)[number]["action"], ranges: Range[]): ActionItem => ({
     kind: "action",
-    id: `action:${action.id}`,
+    // a session command is a different row for a different session
+    id: action.sessionKey === null ? `action:${action.id}` : `action:${action.id}:${action.sessionKey}`,
     action: action.id,
     label: { text: action.label, ranges },
     detail: action.detail,

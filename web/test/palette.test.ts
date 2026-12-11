@@ -146,6 +146,26 @@ describe("palette actions", () => {
     assert.deepEqual(rankActions(facts(), "zzz"), []);
   });
 
+  it("names a session command after its session, so a retargeted row is a different row", () => {
+    const a = session({ id: "a", title: "first" });
+    const b = session({ id: "b", title: "second" });
+    const idOf = (target: typeof a): string | undefined => rankActions(facts({ target }), "").find((item) => item.action === "copy-path")?.id;
+    assert.equal(idOf(a), "action:copy-path:claude:a");
+    assert.notEqual(idOf(a), idOf(b));
+    assert.equal(rankActions(facts(), "").find((item) => item.action === "switch-view")?.id, "action:switch-view");
+  });
+
+  it("signs a row by what it shows, never by its ticking age", () => {
+    const at = (minutes: number) => session({ id: "a", title: "map the sources", state_since: new Date(NOW - minutes * TIME.MINUTE).toISOString() });
+    const sign = (list: Parameters<typeof rankSessions>[0], query: string): string | undefined => rankSessions(list, query, NOW).map(itemSignature)[0];
+    assert.equal(sign([at(1)], ""), sign([at(2)], ""));
+    assert.notEqual(sign([at(1)], ""), sign([{ ...at(1), title: "other" }], ""));
+    assert.notEqual(sign([at(1)], ""), sign([{ ...at(1), state: "needs_you" }], ""));
+    assert.notEqual(sign([at(1)], "map"), sign([at(1)], "sources"));
+    const [action] = rankActions(facts(), "map");
+    assert.ok(action && itemSignature(action).includes("Switch to Map"));
+  });
+
   it("lists sessions before actions and gives every row its own id", () => {
     const items = paletteItems([session({ id: "a", title: "map the sources" })], facts(), "map", NOW);
     assert.deepEqual(items.map((item) => item.kind), ["session", "action"]);

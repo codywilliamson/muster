@@ -15,6 +15,8 @@ export interface PaletteDeps {
   items(query: string): PaletteItem[];
   run(item: PaletteItem): void;
   now(): number;
+  /** called as it opens, before the first list is read */
+  onOpen(): void;
 }
 
 export interface Palette {
@@ -166,7 +168,7 @@ export function createPalette(deps: PaletteDeps): Palette {
     if (root.open) return;
     closing = false;
     input.value = "";
-    drawn = "";
+    deps.onOpen();
     root.showModal();
     draw(false);
     list.scrollTop = 0;
