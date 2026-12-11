@@ -7,7 +7,8 @@ static class CursorComposerJson
 
     // LastBubbleIds are the newest ActivityTrail.MAX_STEPS bubbles, oldest first
     public sealed record Parsed(
-        string? Status, bool Blocking, string? Model, long? ContextTokens, long? ContextWindow, int BubbleCount, IReadOnlyList<string> LastBubbleIds);
+        string? Status, bool Blocking, string? Model, long? ContextTokens, long? ContextWindow, int BubbleCount, IReadOnlyList<string> LastBubbleIds,
+        bool UnfinishedRun, long? CheckpointMs, long? StateLength);
 
     public static Parsed? Parse(string? json)
     {
@@ -37,6 +38,18 @@ static class CursorComposerJson
             ContextTokens: CursorJson.Long(root, "contextTokensUsed"),
             ContextWindow: window > 0 ? window : null,
             BubbleCount: count,
-            LastBubbleIds: last);
+            LastBubbleIds: last,
+            UnfinishedRun: CursorJson.Long(root, "unfinishedRunAt") is not null,
+            CheckpointMs: CursorJson.Long(root, "conversationCheckpointLastUpdatedAt"),
+            StateLength: StateLength(root));
     }
+
+    // only the size of conversationState, never its content: subagents keep their chat there and it grows while they work
+    static long? StateLength(System.Text.Json.JsonElement root) => CursorJson.Path(root, "conversationState") switch
+    {
+        { ValueKind: System.Text.Json.JsonValueKind.String } text => text.GetString()?.Length,
+        { ValueKind: System.Text.Json.JsonValueKind.Null or System.Text.Json.JsonValueKind.Undefined } => null,
+        { } other => other.GetRawText().Length,
+        _ => null,
+    };
 }

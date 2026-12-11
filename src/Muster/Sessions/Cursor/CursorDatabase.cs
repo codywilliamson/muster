@@ -120,7 +120,7 @@ sealed class CursorDatabase(string path, Func<bool> ownerRunning)
         var bubbles = CursorTrail.From(Bubbles(connection, header.Id, composer.LastBubbleIds), header.UpdatedMs);
         return new CursorDetail(
             composer.Status, composer.Blocking, composer.Model, composer.ContextTokens, composer.ContextWindow, composer.BubbleCount,
-            bubbles.Activity, bubbles.Steps);
+            bubbles.Activity, bubbles.Steps, composer.UnfinishedRun, composer.CheckpointMs, composer.StateLength);
     }
 
     // one keyed query for a handful of bubbles, back in the order the ids came. a missing or oversized one is null

@@ -29,6 +29,7 @@ public class CursorStateTests
     }
 
     [Test]
+    // a finished or abandoned run with no unfinishedRunAt stays idle. aborted with the marker still set is working (CursorRunMarkerTests)
     [Arguments("completed")]
     [Arguments("aborted")]
     [Arguments("none")]
