@@ -37,14 +37,14 @@ public class CursorRunMarkerTests
         var data = CursorUserData.Create(dir);
         data.Add(Subagent(6013));
         var source = Source(data);
-        await Assert.That(source.Scan(NOW).Sessions.Single().State).IsEqualTo(SessionState.Working);
+        source.Scan(NOW);
 
         var later = NOW + TimeSpan.FromMinutes(8);
         Reseed(data, Subagent(6505));
         var snapshot = source.Scan(later).Sessions.Single();
 
         await Assert.That(snapshot.State).IsEqualTo(SessionState.Working);
-        await Assert.That(snapshot.StateSince).IsEqualTo(NOW);
+        await Assert.That(snapshot.StateSince).IsEqualTo(later);
         await Assert.That(snapshot.LastActivityAt).IsEqualTo(later);
     }
 
@@ -56,6 +56,8 @@ public class CursorRunMarkerTests
         data.Add(Subagent(6013));
         var source = Source(data);
         source.Scan(NOW);
+        Reseed(data, Subagent(6500));
+        source.Scan(NOW + TimeSpan.FromSeconds(30));
 
         Reseed(data, Subagent(6817, marker: false));
         var snapshot = source.Scan(NOW + TimeSpan.FromMinutes(1)).Sessions.Single();
@@ -71,26 +73,13 @@ public class CursorRunMarkerTests
         using var dir = TempDir.Create();
         var data = CursorUserData.Create(dir);
         data.Add(Subagent(6013) with { HeaderUnfinishedRun = inHeader, DataUnfinishedRun = inData, Status = "none" });
-
-        var snapshot = Source(data).Scan(NOW).Sessions.Single();
-
-        await Assert.That(snapshot.State).IsEqualTo(SessionState.Working);
-    }
-
-    [Test]
-    public async Task Marked_run_that_never_grows_goes_idle_after_the_cutoff_from_first_sight()
-    {
-        using var dir = TempDir.Create();
-        var data = CursorUserData.Create(dir);
-        data.Add(Subagent(6013));
         var source = Source(data);
         source.Scan(NOW);
+        Reseed(data, Subagent(6200) with { HeaderUnfinishedRun = inHeader, DataUnfinishedRun = inData, Status = "none" });
 
-        var justBefore = source.Scan(NOW + CUTOFF - TimeSpan.FromSeconds(1)).Sessions.Single();
-        var justAfter = source.Scan(NOW + CUTOFF + TimeSpan.FromSeconds(1)).Sessions.Single();
+        var snapshot = source.Scan(NOW + TimeSpan.FromSeconds(30)).Sessions.Single();
 
-        await Assert.That(justBefore.State).IsEqualTo(SessionState.Working);
-        await Assert.That(justAfter.State).IsEqualTo(SessionState.Idle);
+        await Assert.That(snapshot.State).IsEqualTo(SessionState.Working);
     }
 
     [Test]
@@ -135,7 +124,34 @@ public class CursorRunMarkerTests
         var snapshot = Source(data).Scan(NOW).Sessions.Single();
 
         await Assert.That(snapshot.State).IsEqualTo(SessionState.Working);
-        await Assert.That(snapshot.LastActivityAt).IsEqualTo(NOW);
+        await Assert.That(snapshot.LastActivityAt).IsEqualTo(Ago(TimeSpan.FromMinutes(3)));
+    }
+
+    [Test]
+    public async Task Restarted_source_never_reads_a_frozen_marked_run_as_fresh()
+    {
+        using var dir = TempDir.Create();
+        var data = CursorUserData.Create(dir);
+        var frozen = Subagent(6013) with { CheckpointAt = Ago(TimeSpan.FromHours(1)) };
+        data.Add(frozen);
+        var source = Source(data);
+
+        var first = source.Scan(NOW).Sessions.Single();
+        var second = source.Scan(NOW + TimeSpan.FromSeconds(30)).Sessions.Single();
+
+        await Assert.That(first.State).IsEqualTo(SessionState.Idle);
+        await Assert.That(first.Stale).IsTrue();
+        await Assert.That(first.LastActivityAt).IsEqualTo(Ago(TimeSpan.FromHours(1)));
+        await Assert.That(second.State).IsEqualTo(SessionState.Idle);
+        await Assert.That(second.Stale).IsTrue();
+
+        var grewAt = NOW + TimeSpan.FromMinutes(1);
+        Reseed(data, frozen with { StateLength = 6400 });
+        var grown = source.Scan(grewAt).Sessions.Single();
+
+        await Assert.That(grown.State).IsEqualTo(SessionState.Working);
+        await Assert.That(grown.Stale).IsFalse();
+        await Assert.That(grown.LastActivityAt).IsEqualTo(grewAt);
     }
 
     [Test]

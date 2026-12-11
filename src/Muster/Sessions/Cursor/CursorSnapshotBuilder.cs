@@ -46,15 +46,13 @@ sealed class CursorSnapshotBuilder(CursorWorkspaceFolders folders)
             .ToList();
     }
 
-    // quiet is measured from the freshest sign of life: a stored write time, then a checkpoint or the last scan that saw
-    // conversationState change (a row that stores no lastUpdatedAt). never from createdAt while a run is marked
+    // quiet is measured from the freshest sign of life: a stored write time, else the later of a checkpoint and the last scan
+    // that saw conversationState change, else createdAt (a row that stores no lastUpdatedAt). a first sighting adds nothing
     static CursorReading Read(CursorComposer composer, CursorTrack track, DateTimeOffset now, bool childWorking)
     {
         var header = composer.Header;
         var marked = composer.Generating;
-        var recency = header.UpdatedKnown || !(marked || composer.Blocking)
-            ? FromMs(header.UpdatedMs)
-            : Latest(composer.CheckpointMs is { } checkpoint ? FromMs(checkpoint) : null, track.StateChangedAt);
+        var recency = Recency(composer, track);
         var quiet = childWorking ? TimeSpan.Zero : now - recency;
         if (composer.Blocking && quiet <= APPROVAL_STALE_AFTER)
         {
@@ -66,7 +64,18 @@ sealed class CursorSnapshotBuilder(CursorWorkspaceFolders folders)
             : new CursorReading(SessionState.Idle, recency, marked);
     }
 
-    static DateTimeOffset Latest(DateTimeOffset? a, DateTimeOffset b) => a is { } x && x > b ? x : b;
+    static DateTimeOffset Recency(CursorComposer composer, CursorTrack track)
+    {
+        var header = composer.Header;
+        var created = FromMs(header.UpdatedMs);
+        if (header.UpdatedKnown || !(composer.Generating || composer.Blocking))
+        {
+            return created;
+        }
+
+        var checkpoint = composer.CheckpointMs is { } ms ? FromMs(ms) : created;
+        return track.StateChangedAt is { } grew && grew > checkpoint ? grew : checkpoint;
+    }
 
     CursorReading Track(CursorComposer composer, DateTimeOffset now, bool childWorking)
     {

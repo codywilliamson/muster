@@ -15,16 +15,16 @@ sealed class CursorTrack
 
     public DateTimeOffset StateSince { get; private set; }
 
-    // the last scan that saw conversationState change, or the first scan that saw this composer at all.
-    // it stands in for a write time on rows that store none
-    public DateTimeOffset StateChangedAt { get; private set; }
+    // the last scan that saw conversationState change. null until a later scan sees it move: the first sighting only
+    // records the length, so a restart (or a row re-entering the window) never makes a frozen run look fresh
+    public DateTimeOffset? StateChangedAt { get; private set; }
 
     // a new bubble is one event each. without a bubble list (newer storage), a fresh write or a longer conversationState counts as one
     public void Observe(int bubbleCount, long updatedMs, long? stateLength, DateTimeOffset now)
     {
         var first = _lastBubbles < 0;
         var grew = _lastStateLength >= 0 && stateLength > _lastStateLength;
-        if (first || (stateLength is { } length && _lastStateLength >= 0 && length != _lastStateLength))
+        if (!first && stateLength is { } length && _lastStateLength >= 0 && length != _lastStateLength)
         {
             StateChangedAt = now;
         }
