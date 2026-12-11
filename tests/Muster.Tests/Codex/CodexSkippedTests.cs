@@ -109,4 +109,43 @@ public class CodexSkippedTests
         await Assert.That(early.Skipped).IsEqualTo(0);
         await Assert.That(later.Skipped).IsEqualTo(1);
     }
+
+    [Test]
+    public async Task Locked_rollout_keeps_the_previous_skip_and_is_retried_when_it_opens()
+    {
+        using var dir = TempDir.Create();
+        var bad = CorruptRollout(dir);
+        var source = Source(dir);
+        await Assert.That(source.Scan(NOW).Skipped).IsEqualTo(1);
+
+        File.AppendAllText(bad, "{\"more\":1}\n");
+        File.SetLastWriteTimeUtc(bad, Ago(20).UtcDateTime);
+        using (new FileStream(bad, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            await Assert.That(source.Scan(NOW.AddSeconds(1)).Skipped).IsEqualTo(1);
+        }
+
+        File.WriteAllText(bad, GoodRolloutText("fixed"));
+        File.SetLastWriteTimeUtc(bad, Ago(10).UtcDateTime);
+        var result = source.Scan(NOW.AddSeconds(2));
+
+        await Assert.That(result.Sessions.Select(s => s.Id)).IsEquivalentTo(["fixed"]);
+        await Assert.That(result.Skipped).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Locked_good_rollout_is_not_a_skip_and_lists_once_it_opens()
+    {
+        using var dir = TempDir.Create();
+        var good = new RolloutFile(dir, Ago(3600), "good").TaskStarted(Ago(60)).Touch(Ago(60));
+        var source = Source(dir);
+        using (new FileStream(good.FullPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            await Assert.That(source.Scan(NOW).Skipped).IsEqualTo(0);
+        }
+
+        var result = source.Scan(NOW.AddSeconds(1));
+
+        await Assert.That(result.Sessions.Select(s => s.Id)).IsEquivalentTo(["good"]);
+    }
 }

@@ -6,9 +6,10 @@ static class CodexRolloutHead
     const int HEAD_MAX_BYTES = 1024 * 1024;
     const byte NEWLINE = (byte)'\n';
 
-    // true when the file is unreadable, or has complete lines but none of them is a session_meta.
-    // an empty file or a half-written first line is a writer still going, not a failure
-    public static bool Read(string path, CodexRolloutState state)
+    // true when the file is unreadable, or has complete lines but none of them is a session_meta, and null when a
+    // transient failure (a lock) means this read says nothing. an empty file or a half-written first line is a
+    // writer still going, not a failure
+    public static bool? Read(string path, CodexRolloutState state)
     {
         try
         {
@@ -46,7 +47,7 @@ static class CodexRolloutHead
         }
         catch (IOException)
         {
-            return false;
+            return null;
         }
         catch (UnauthorizedAccessException)
         {

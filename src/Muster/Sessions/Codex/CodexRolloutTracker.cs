@@ -34,7 +34,17 @@ sealed class CodexRolloutTracker(string path)
         _seenWriteUtc = info.LastWriteTimeUtc;
         if (State.Id is null)
         {
-            _headBroken = CodexRolloutHead.Read(path, State);
+            var head = CodexRolloutHead.Read(path, State);
+            if (head is null)
+            {
+                // locked: keep the last verdict and look at the head again next scan
+                _seenLength = -1;
+            }
+            else
+            {
+                _headBroken = head.Value;
+            }
+
             Unreadable = _headBroken && State.Id is null && !WriteGrace.IsRecent(info.LastWriteTimeUtc, now);
         }
 
