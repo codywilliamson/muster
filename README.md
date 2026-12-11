@@ -16,6 +16,7 @@ Download the archive for your platform from the [latest release](https://github.
 muster            # dashboard at http://127.0.0.1:4590/, ctrl+c to stop
 muster --open     # same, and open it in your browser
 muster ls         # the same list once, in the terminal
+muster wait       # block until a session needs you, then print it and how to resume it
 muster doctor     # which agent folders it found, if the list is empty
 ```
 
@@ -72,6 +73,15 @@ Each session lists the subagents or child threads it started, one level deep (a 
 mkdir -p ~/.claude/skills/muster
 muster skill > ~/.claude/skills/muster/SKILL.md
 ```
+
+`muster wait` blocks until a session needs you and prints it with the command that reopens it, so a script can ping you when you aren't looking at the dashboard:
+
+```sh
+muster wait --timeout 2h && notify-send "an agent needs you"
+muster wait --for done --session 0b1c2d3e    # that one session finished its turn
+```
+
+It exits 0 on a match and 5 on a timeout. Each session in the JSON carries a `resume_command` such as `claude --resume <id>` (null for Antigravity and Cursor, which have none); run it from the session's folder. The roster's `sources` list says per agent whether its folder was found and whether the last scan worked.
 
 The full command, flag and output spec is in [docs/specs/cli.md](docs/specs/cli.md).
 

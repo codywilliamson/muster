@@ -25,7 +25,7 @@ static class ListChildLines
             var activity = child.Activity is { Length: > 0 } a && room >= ACTIVITY_MIN
                 ? $"{GAP}[dim]{MarkupText.Escape(TextFit.KeepStart(a, room))}[/]"
                 : "";
-            ListPrettyWriter.Line($"[dim]{BRANCH}[/]{ListPrettyWriter.Glyph(child.State)} {MarkupText.Escape(title)}{activity}");
+            ListPrettyWriter.Line($"[dim]{BRANCH}[/]{StateGlyph.Markup(child.State)} {MarkupText.Escape(title)}{activity}");
         }
 
         var finished = children.Count(c => c.State == SessionState.Idle);

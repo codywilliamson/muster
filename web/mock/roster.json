@@ -452,7 +452,7 @@
       "subagents": 0,
       "pid": null,
       "entrypoint": "cli",
-      "resume_command": null,
+      "resume_command": "grok --resume grok-9a2b5f",
       "pulse": [
         0,
         0,
