@@ -4,7 +4,7 @@ Muster is a NativeAOT .NET 10 tool that shows live coding-agent sessions (Claude
 
 ## Status
 
-Commands: `serve` (the default, a Kestrel server with the embedded dashboard), `ls` (one scan, a result shape) and `doctor` (agent dirs and a scan, a steps shape). The sources under `src/Muster/Sessions/<Agent>/` each turn one agent's files into `SessionSnapshot`s; `SessionSources.ForMachine` is the one place that lists them.
+Commands: `serve` (the default, a Kestrel server with the embedded dashboard), `ls` (one scan, a result shape), `wait` (polls until a session needs you or finishes, a result shape) and `doctor` (agent dirs and a scan, a steps shape). The sources under `src/Muster/Sessions/<Agent>/` each turn one agent's files into `SessionSnapshot`s; `SessionSources.ForMachine` is the one place that lists them.
 
 ## Layout
 

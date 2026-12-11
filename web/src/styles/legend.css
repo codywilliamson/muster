@@ -1,0 +1,158 @@
+/* the ? panel: keys, alert options, reader status. hangs off the rail's end */
+
+.legend {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-2));
+  inset-inline-end: var(--space-5);
+  z-index: 4;
+  display: grid;
+  gap: var(--space-2);
+  inline-size: min(23rem, calc(100vw - 2 * var(--space-3)));
+  max-block-size: calc(100dvh - var(--rail-clear, var(--rail-height)) - var(--space-5));
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  background: var(--rail);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-strip);
+  box-shadow: 0 6px 20px oklch(0 0 0 / 0.3);
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+}
+
+.legend:focus-visible {
+  outline-offset: -2px;
+}
+
+.legend-heading {
+  margin-block-start: var(--space-2);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--ink-3);
+}
+
+.legend-heading:first-child {
+  margin-block-start: 0;
+}
+
+.legend-keys {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.35rem var(--space-3);
+  align-items: baseline;
+  margin: 0;
+}
+
+.legend-key {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.legend-does {
+  margin: 0;
+}
+
+.key {
+  min-inline-size: 1.35rem;
+  padding: 0 0.35rem;
+  border: 1px solid var(--edge);
+  border-block-end-width: 2px;
+  border-radius: 3px;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.search-key {
+  flex: none;
+  padding: 0 0.3rem;
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.4;
+}
+
+.legend-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.legend-option input {
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin: 0;
+  accent-color: var(--focus);
+}
+
+.legend-note {
+  color: var(--ink-3);
+}
+
+.legend-sources {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legend-source {
+  display: grid;
+  grid-template-columns: 0.6rem 6.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.legend-source-agent {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.legend-source-status {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+/* ok: filled dot. absent: hollow ring. failing: solid square, and the words say so */
+.legend-source-mark {
+  inline-size: 0.55rem;
+  block-size: 0.55rem;
+  border-radius: 50%;
+  background: var(--move);
+}
+
+.legend-source[data-status="absent"] {
+  color: var(--ink-3);
+}
+
+.legend-source[data-status="absent"] .legend-source-agent {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+
+.legend-source[data-status="absent"] .legend-source-mark {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--rest);
+}
+
+.legend-source[data-status="failing"] .legend-source-mark {
+  border-radius: 1px;
+  background: var(--warn);
+}
+
+.legend-source[data-status="failing"] .legend-source-status {
+  color: var(--warn);
+  font-weight: 650;
+}
+
+@media (max-width: 40rem) {
+  .legend {
+    inset-inline-end: var(--space-3);
+  }
+}

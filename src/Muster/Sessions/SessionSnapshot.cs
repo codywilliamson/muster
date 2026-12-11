@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Muster.Sessions;
 
 public enum AgentKind
@@ -41,13 +43,19 @@ public sealed record SessionSnapshot(
     int Subagents,
     int? Pid,
     string? Entrypoint,
-    // transcript events per minute, oldest first, PULSE_MINUTES buckets ending at the scan time
-    IReadOnlyList<int> Pulse,
+    // transcript events per minute, oldest first, PULSE_MINUTES buckets ending at the scan time.
+    // pulse and children are ordered last on the wire so resume_command lands right after entrypoint
+    [property: JsonPropertyOrder(SessionSnapshot.WIRE_ORDER_LAST)] IReadOnlyList<int> Pulse,
     // subagents and child threads, active first then most recent, at most ChildList.MAX_CHILDREN
-    IReadOnlyList<ChildSession> Children)
+    [property: JsonPropertyOrder(SessionSnapshot.WIRE_ORDER_LAST)] IReadOnlyList<ChildSession> Children)
 {
     public const int ACTIVITY_MAX_LENGTH = 80;
     public const int PULSE_MINUTES = 30;
+    public const int WIRE_ORDER_LAST = 1;
+
+    // worked out from agent and id in one place, so no source has to know it
+    public string? ResumeCommand => ResumeCommands.For(Agent, Id);
 }
 
-public sealed record Roster(DateTimeOffset GeneratedAt, IReadOnlyList<SessionSnapshot> Sessions);
+// sources has one entry per agent muster reads, in AgentKind order
+public sealed record Roster(DateTimeOffset GeneratedAt, IReadOnlyList<SourceStatus> Sources, IReadOnlyList<SessionSnapshot> Sessions);

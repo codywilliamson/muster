@@ -2,8 +2,9 @@ namespace Muster.Sessions;
 
 // polls every source, merges them into one sorted roster and says when it changed.
 // a source that throws keeps its last good sessions for a while, so one bad poll never blanks it,
-// and loses them after FAILED_POLLS_BEFORE_DROP failures in a row, so a broken source can't freeze them as working
-public sealed class SessionRoster(IReadOnlyList<ISessionSource> sources, TimeProvider clock)
+// and loses them after FAILED_POLLS_BEFORE_DROP failures in a row, so a broken source can't freeze them as working.
+// directoryFound says whether an agent's directory exists right now; without it every source counts as found
+public sealed class SessionRoster(IReadOnlyList<ISessionSource> sources, TimeProvider clock, Func<AgentKind, bool>? directoryFound = null)
 {
     public static readonly TimeSpan POLL_INTERVAL = TimeSpan.FromSeconds(1);
 
@@ -12,7 +13,7 @@ public sealed class SessionRoster(IReadOnlyList<ISessionSource> sources, TimePro
 
     readonly IReadOnlyList<SessionSnapshot>[] _lastGood = [.. sources.Select(_ => (IReadOnlyList<SessionSnapshot>)[])];
     readonly int[] _failuresInARow = new int[sources.Count];
-    volatile Roster _current = new(clock.GetUtcNow(), []);
+    volatile Roster _current = new(clock.GetUtcNow(), [], []);
     TaskCompletionSource _next = NewSignal();
 
     public Roster Current => _current;
@@ -23,7 +24,7 @@ public sealed class SessionRoster(IReadOnlyList<ISessionSource> sources, TimePro
     // how many scans have thrown since start, for doctor. never printed by the server
     public int SourceFailures { get; private set; }
 
-    // one scan of every source. returns true when the sessions changed
+    // one scan of every source. returns true when the sessions or a source's status changed
     public bool Poll()
     {
         var now = clock.GetUtcNow();
@@ -45,13 +46,30 @@ public sealed class SessionRoster(IReadOnlyList<ISessionSource> sources, TimePro
         }
 
         var sessions = RosterOrder.Sort(_lastGood.SelectMany(list => list));
-        var changed = !RosterComparer.SameSessions(_current.Sessions, sessions);
-        _current = new Roster(now, changed ? sessions : _current.Sessions);
+        var statuses = Statuses();
+        var sessionsChanged = !RosterComparer.SameSessions(_current.Sessions, sessions);
+        var changed = sessionsChanged || !_current.Sources.SequenceEqual(statuses);
+        _current = new Roster(now, statuses, sessionsChanged ? sessions : _current.Sessions);
         if (changed)
         {
             Interlocked.Exchange(ref _next, NewSignal()).TrySetResult();
         }
         return changed;
+    }
+
+    // a missing directory wins over a failing scan: there is nothing to scan
+    SourceStatus[] Statuses()
+    {
+        var statuses = new SourceStatus[sources.Count];
+        for (var i = 0; i < sources.Count; i++)
+        {
+            var agent = sources[i].Agent;
+            var health = directoryFound is not null && !directoryFound(agent) ? SourceHealth.Absent
+                : _failuresInARow[i] > 0 ? SourceHealth.Failing
+                : SourceHealth.Ok;
+            statuses[i] = new SourceStatus(agent, health, _lastGood[i].Count);
+        }
+        return statuses;
     }
 
     public async Task RunAsync(CancellationToken ct)

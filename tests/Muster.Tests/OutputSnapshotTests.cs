@@ -30,7 +30,7 @@ public class OutputSnapshotTests
         var run = await InProcess.RunAsync(TestEnv.Create("/work", clock, stdoutRedirected: true), "ls", "--json");
 
         await Assert.That(run.ExitCode).IsEqualTo(0);
-        await Assert.That(run.Stdout.Lf()).IsEqualTo("""{"generated_at":"2026-12-09T15:00:00Z","sessions":[]}""" + "\n");
+        await Assert.That(run.Stdout.Lf()).IsEqualTo("""{"generated_at":"2026-12-09T15:00:00Z","sources":[{"agent":"claude","status":"absent","sessions":0},{"agent":"codex","status":"absent","sessions":0},{"agent":"antigravity","status":"absent","sessions":0},{"agent":"opencode","status":"absent","sessions":0},{"agent":"cursor","status":"absent","sessions":0},{"agent":"grok","status":"absent","sessions":0}],"sessions":[]}""" + "\n");
     }
 
     [Test, NotInParallel(InProcess.CONSOLE)]
@@ -154,6 +154,7 @@ public class OutputSnapshotTests
     [Test, NotInParallel(InProcess.CONSOLE)]
     [Arguments("serve")]
     [Arguments("ls")]
+    [Arguments("wait")]
     [Arguments("doctor")]
     public async Task Every_command_help_ends_with_examples_and_exit_codes(string command)
     {
@@ -161,6 +162,6 @@ public class OutputSnapshotTests
         var text = run.Stdout.Lf();
 
         await Assert.That(text).Contains($"Examples:\n  muster {command}");
-        await Assert.That(text.TrimEnd()).EndsWith("Exit codes: 0 ok, 1 failed, 2 usage, 3 cancelled, 4 declined");
+        await Assert.That(text.TrimEnd()).EndsWith("Exit codes: 0 ok, 1 failed, 2 usage, 3 cancelled, 4 declined, 5 timed out");
     }
 }

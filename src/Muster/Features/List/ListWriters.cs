@@ -19,9 +19,8 @@ sealed class ListJsonWriter : IResultWriter<Roster>
     public void Write(Roster result, TimeSpan elapsed) => Console.Out.WriteLine(RosterJson.Serialize(result));
 }
 
-// `sessions <n>`, then `session <state> <agent> <project> <branch|-> <age> <activity|->`,
-// each followed by its `child <state> <age|-> <title> <activity|->` lines.
-// free text goes through PlainField, so a space in a folder name can't shift the fields
+// `sessions <n>`, then per session its `session` line, its `child` lines and a `resume` line when it has a command,
+// then one `source` line per failing source. the line formats live in SessionLines
 sealed class ListPlainWriter(TimeProvider clock) : IResultWriter<Roster>
 {
     public void Write(Roster result, TimeSpan elapsed)
@@ -30,18 +29,22 @@ sealed class ListPlainWriter(TimeProvider clock) : IResultWriter<Roster>
         Console.Out.WriteLine($"sessions {result.Sessions.Count}");
         foreach (var s in result.Sessions)
         {
-            Console.Out.WriteLine(Line(s, now));
+            Console.Out.WriteLine(SessionLines.Session(s, now));
             foreach (var child in s.Children)
             {
-                Console.Out.WriteLine(ChildLine(child, now));
+                Console.Out.WriteLine(SessionLines.Child(child, now));
+            }
+
+            if (SessionLines.Resume(s) is { } resume)
+            {
+                Console.Out.WriteLine(resume);
             }
         }
+
+        // an absent agent is the normal case on most machines and doctor names those, so only a failing one is worth a line
+        foreach (var source in result.Sources.Where(source => source.Status == SourceHealth.Failing))
+        {
+            Console.Out.WriteLine(SessionLines.Source(source));
+        }
     }
-
-    public static string Line(SessionSnapshot s, DateTimeOffset now) =>
-        $"session {StateNames.Wire(s.State)} {StateNames.Wire(s.Agent)} {PlainField.Format(s.Project)} {PlainField.Format(s.Branch)} {Durations.Short(now - s.StateSince)} {PlainField.Format(s.Activity)}";
-
-    // age is since the child started, - when the agent doesn't record it
-    public static string ChildLine(ChildSession c, DateTimeOffset now) =>
-        $"child {StateNames.Wire(c.State)} {(c.StartedAt is { } at ? Durations.Short(now - at) : "-")} {PlainField.Format(c.Title)} {PlainField.Format(c.Activity)}";
 }

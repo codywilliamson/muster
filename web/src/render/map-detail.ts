@@ -1,8 +1,9 @@
-import { el, setHidden } from "./dom.ts";
+import { el, setAttr, setHidden, setText } from "./dom.ts";
 
 // one floating card for the whole map: shows the hovered or focused node's
-// detail. it is visual only (aria-hidden); every node already carries the
-// same facts in its accessible name.
+// detail. the rows are visual only (aria-hidden); every node already carries
+// the same facts in its accessible name. the one real control is an optional
+// action button, reachable by mouse and by tab from the node.
 
 export interface DetailRow {
   text: string;
@@ -11,32 +12,71 @@ export interface DetailRow {
 
 export type DetailSource = () => DetailRow[];
 
+export interface DetailAction {
+  /** the visible words on the button */
+  label: string;
+  /** the accessible name */
+  name: string;
+  /** svg markup shown before the label */
+  glyph: string;
+  run(): void;
+}
+
+export type DetailActionSource = () => DetailAction | null;
+
 export interface MapDetail {
   root: HTMLElement;
-  show(anchor: HTMLElement, source: DetailSource): void;
+  show(anchor: HTMLElement, source: DetailSource, action?: DetailActionSource): void;
+  /** asks to close the card; it stays while the pointer or focus is on the anchor or the card */
   hide(anchor: HTMLElement): void;
   /** re-reads the current source so durations keep ticking */
   refresh(): void;
   flash(anchor: HTMLElement, text: string): void;
+  /** moves focus to the action button; false when there is none */
+  focusAction(anchor: HTMLElement): boolean;
 }
 
 const GAP_PX = 8;
 const FLASH_MS = 1600;
+/** long enough to cross the gap between a node and the card */
+const HIDE_GRACE_MS = 350;
 
 export function createMapDetail(host: HTMLElement): MapDetail {
   const root = el("div", "map-detail");
-  root.setAttribute("aria-hidden", "true");
+  const rowsHost = el("div", "map-detail-rows");
+  rowsHost.setAttribute("aria-hidden", "true");
+  const button = el("button", "map-detail-action");
+  button.type = "button";
+  const buttonGlyph = el("span", "map-detail-action-glyph");
+  const buttonText = el("span");
+  button.append(buttonGlyph, buttonText);
+  const flashLine = el("p", "map-detail-flash");
+  flashLine.setAttribute("aria-hidden", "true");
+  root.append(rowsHost, button, flashLine);
   setHidden(root, true);
+  setHidden(button, true);
+  setHidden(flashLine, true);
+
   let anchor: HTMLElement | null = null;
   let source: DetailSource | null = null;
-  let flashText: string | null = null;
+  let actionSource: DetailActionSource | null = null;
+  let action: DetailAction | null = null;
   let flashTimer = 0;
+  let hideTimer = 0;
 
   function draw(): void {
     if (!anchor || !source) return;
-    const rows = source();
-    if (flashText) rows.push({ text: flashText, className: "map-detail-flash" });
-    root.replaceChildren(...rows.map((row) => el("p", row.className ?? "map-detail-row", row.text)));
+    rowsHost.replaceChildren(...source().map((row) => el("p", row.className ?? "map-detail-row", row.text)));
+    action = actionSource?.() ?? null;
+    setHidden(button, action === null);
+    if (action) {
+      if (buttonGlyph.dataset.glyph !== action.glyph) {
+        buttonGlyph.dataset.glyph = action.glyph;
+        buttonGlyph.innerHTML = action.glyph;
+      }
+      setText(buttonText, action.label);
+      setAttr(button, "aria-label", action.name);
+    }
   }
 
   function place(): void {
@@ -52,28 +92,56 @@ export function createMapDetail(host: HTMLElement): MapDetail {
     root.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
   }
 
+  function close(): void {
+    anchor = null;
+    source = null;
+    actionSource = null;
+    action = null;
+    setHidden(root, true);
+    setHidden(flashLine, true);
+  }
+
+  const held = (node: HTMLElement): boolean => node.matches(":hover") || node.contains(document.activeElement);
+
+  function closeUnlessHeld(): void {
+    if (anchor && !held(anchor) && !held(root)) close();
+  }
+
+  function closeSoon(): void {
+    window.clearTimeout(hideTimer);
+    hideTimer = window.setTimeout(closeUnlessHeld, HIDE_GRACE_MS);
+  }
+
+  root.addEventListener("mouseleave", closeSoon);
+  root.addEventListener("focusout", closeSoon);
+  button.addEventListener("click", () => action?.run());
+  // the card sits at the end of the map, so tab order is put right by hand:
+  // both directions land back on the node, and tab then carries on from there
+  button.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab" || !anchor) return;
+    anchor.focus({ preventScroll: true });
+    if (event.shiftKey) event.preventDefault();
+  });
+
   return {
     root,
-    show(next, nextSource) {
-      if (anchor !== next) flashText = null;
+    show(next, nextSource, nextAction) {
+      window.clearTimeout(hideTimer);
+      if (anchor !== next) setHidden(flashLine, true);
       anchor = next;
       source = nextSource;
+      actionSource = nextAction ?? null;
       draw();
       setHidden(root, false);
       place();
     },
     hide(from) {
-      // focus and hover can both hold the card; only the current anchor clears it
-      if (anchor !== from || from.matches(":hover") || from === document.activeElement) return;
-      anchor = null;
-      source = null;
-      setHidden(root, true);
+      if (anchor === from) closeSoon();
     },
     refresh() {
       if (!anchor) return;
       if (!anchor.isConnected) {
-        anchor = null;
-        setHidden(root, true);
+        close();
         return;
       }
       draw();
@@ -81,13 +149,19 @@ export function createMapDetail(host: HTMLElement): MapDetail {
     },
     flash(from, text) {
       if (anchor !== from) return;
-      flashText = text;
-      draw();
+      setText(flashLine, text);
+      setHidden(flashLine, false);
+      place();
       window.clearTimeout(flashTimer);
       flashTimer = window.setTimeout(() => {
-        flashText = null;
-        draw();
+        setHidden(flashLine, true);
+        place();
       }, FLASH_MS);
+    },
+    focusAction(from) {
+      if (anchor !== from || action === null) return false;
+      button.focus({ preventScroll: true });
+      return true;
     },
   };
 }

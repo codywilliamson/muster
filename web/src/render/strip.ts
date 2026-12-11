@@ -1,9 +1,10 @@
 import type { Bay } from "../attention.ts";
 import { agentLabel } from "../agents.ts";
 import { BAY_COPY, BAY_GLYPH } from "../bays.ts";
-import { compactModel, contextFill, displayTitle, hasOwnTitle } from "../labels.ts";
+import { COPY_FEEDBACK, RESUME_GLYPH } from "../copy.ts";
+import { compactModel, contextFill, contextPressure, displayTitle, hasOwnTitle } from "../labels.ts";
 import { pulsePaths, pulseTotal } from "../pulse.ts";
-import type { Session } from "../roster.ts";
+import { sessionKey, type Session } from "../roster.ts";
 import { elapsedSince, formatDuration } from "../time.ts";
 import { el, setAttr, setHidden, setText, svgEl } from "./dom.ts";
 import { createStripChildren } from "./strip-children.ts";
@@ -27,9 +28,11 @@ export interface StripView {
   bay: Bay | null;
   update(session: Session, bay: Bay, now: number): void;
   tick(now: number): void;
+  /** shows a short message in the strip's corner, the way a copy does */
+  flash(text: string): void;
 }
 
-export function createStrip(onCopy: (cwd: string) => Promise<boolean>): StripView {
+export function createStrip(onCopy: (text: string) => Promise<boolean>): StripView {
   const root = el("article", "strip");
   root.tabIndex = 0;
 
@@ -47,7 +50,12 @@ export function createStrip(onCopy: (cwd: string) => Promise<boolean>): StripVie
   const meta = el("p", "strip-meta");
   const project = el("span", "strip-project");
   const branch = el("span", "strip-branch");
-  meta.append(project, branch);
+  const resume = el("button", "strip-resume");
+  resume.type = "button";
+  resume.innerHTML = RESUME_GLYPH;
+  resume.append(el("span", "strip-resume-text", "resume"));
+  setHidden(resume, true);
+  meta.append(project, branch, resume);
   const activity = el("p", "strip-activity");
   body.append(title, meta, activity);
 
@@ -110,14 +118,24 @@ export function createStrip(onCopy: (cwd: string) => Promise<boolean>): StripVie
   let current: Session | null = null;
   let copiedTimer = 0;
 
-  async function copyPath(): Promise<void> {
-    if (!current) return;
-    const ok = await onCopy(current.cwd);
-    setText(copied, ok ? "path copied" : "copy blocked");
+  function flash(text: string): void {
+    setText(copied, text);
     setHidden(copied, false);
     window.clearTimeout(copiedTimer);
     copiedTimer = window.setTimeout(() => setHidden(copied, true), COPIED_FLASH_MS);
   }
+
+  async function copyPath(): Promise<void> {
+    if (!current) return;
+    flash((await onCopy(current.cwd)) ? COPY_FEEDBACK.path : COPY_FEEDBACK.blocked);
+  }
+
+  resume.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const command = current?.resume_command;
+    if (!command) return;
+    void onCopy(command).then((ok) => flash(ok ? COPY_FEEDBACK.resume : COPY_FEEDBACK.blocked));
+  });
 
   root.addEventListener("click", () => void copyPath());
   root.addEventListener("keydown", (event) => {
@@ -141,6 +159,7 @@ export function createStrip(onCopy: (cwd: string) => Promise<boolean>): StripVie
         view.bay = bay;
       }
       root.dataset.agent = session.agent;
+      root.dataset.key = sessionKey(session);
 
       const name = displayTitle(session);
       setText(title, name);
@@ -150,6 +169,10 @@ export function createStrip(onCopy: (cwd: string) => Promise<boolean>): StripVie
       setText(branch, session.branch ?? "");
       setHidden(branch, session.branch === null);
       setAttr(meta, "title", session.cwd);
+      setHidden(resume, session.resume_command === null);
+      // claude and grok look a session up by folder, so say where to run it
+      setAttr(resume, "title", session.resume_command === null ? null : `${session.resume_command}\nrun it from ${session.cwd}`);
+      setAttr(resume, "aria-label", `copy resume command for ${name}`);
 
       const activityText = session.activity ?? QUIET_ACTIVITY[bay];
       setText(activity, activityText);
@@ -184,12 +207,14 @@ export function createStrip(onCopy: (cwd: string) => Promise<boolean>): StripVie
       const fill = contextFill(session);
       setHidden(context, fill === null);
       if (fill) {
-        setText(contextText, fill.text);
+        const pressure = contextPressure(session);
+        setText(contextText, pressure ?? fill.text);
+        context.classList.toggle("is-pressed", pressure !== null);
         setHidden(meter, fill.ratio === null);
         if (fill.ratio !== null) {
           meterFill.style.inlineSize = `${(fill.ratio * 100).toFixed(1)}%`;
           context.classList.toggle("is-full", fill.ratio >= CONTEXT_WARN_RATIO);
-          setAttr(context, "title", `context ${Math.round(fill.ratio * 100)}% full`);
+          setAttr(context, "title", `context ${Math.round(fill.ratio * 100)}% full (${fill.text})`);
         } else {
           context.classList.remove("is-full");
           setAttr(context, "title", "context tokens (window unknown)");
@@ -202,6 +227,7 @@ export function createStrip(onCopy: (cwd: string) => Promise<boolean>): StripVie
     tick(now) {
       if (current) setText(ageValue, formatDuration(elapsedSince(current.state_since, now)));
     },
+    flash,
   };
   return view;
 }

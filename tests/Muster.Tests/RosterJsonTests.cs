@@ -25,7 +25,7 @@ public class RosterJsonTests
     {
         using var mock = JsonDocument.Parse(Mock());
         var child = new ChildSession("k", "child", SessionState.Working, null, null);
-        var roster = new Roster(Sessions.T0, [Sessions.Make("a", SessionState.NeedsYou) with { Branch = null, Activity = null, Children = [child] }]);
+        var roster = new Roster(Sessions.T0, [new SourceStatus(AgentKind.Claude, SourceHealth.Ok, 1)], [Sessions.Make("a", SessionState.NeedsYou) with { Branch = null, Activity = null, Children = [child] }]);
 
         using var written = JsonDocument.Parse(RosterJson.Serialize(roster));
 
@@ -38,6 +38,33 @@ public class RosterJsonTests
         await Assert.That(Names(writtenChild)).IsEquivalentTo(Names(mockChild));
         await Assert.That(writtenChild.GetProperty("state").GetString()).IsEqualTo("working");
         await Assert.That(writtenChild.GetProperty("started_at").ValueKind).IsEqualTo(JsonValueKind.Null);
+    }
+
+    [Test]
+    public async Task Resume_command_sits_right_after_entrypoint_and_sources_before_sessions()
+    {
+        var roster = new Roster(Sessions.T0, [new SourceStatus(AgentKind.Cursor, SourceHealth.Absent, 0)], [Sessions.Make("abc", agent: AgentKind.Codex)]);
+
+        var written = RosterJson.Serialize(roster);
+
+        await Assert.That(written).Contains("""
+            "entrypoint":"cli","resume_command":"codex resume abc","pulse":[
+            """.Trim());
+        await Assert.That(written).StartsWith("""
+            {"generated_at":"2026-12-09T15:00:00Z","sources":[{"agent":"cursor","status":"absent","sessions":0}],"sessions":[{"id":"abc"
+            """.Trim());
+    }
+
+    [Test]
+    public async Task The_mock_lists_every_agent_as_a_source_in_enum_order()
+    {
+        var roster = JsonSerializer.Deserialize(Mock(), RosterJson.Wire.Roster)!;
+
+        await Assert.That(roster.Sources.Select(s => s.Agent)).IsEquivalentTo(Enum.GetValues<AgentKind>(), TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        foreach (var source in roster.Sources)
+        {
+            await Assert.That(source.Sessions).IsEqualTo(roster.Sessions.Count(s => s.Agent == source.Agent));
+        }
     }
 
     [Test]
@@ -55,7 +82,7 @@ public class RosterJsonTests
     public async Task Enums_are_snake_strings_and_times_are_utc_seconds()
     {
         var since = new DateTimeOffset(2026, 12, 9, 10, 4, 5, 678, TimeSpan.FromHours(-5));
-        var roster = new Roster(Sessions.T0, [Sessions.Make("a", SessionState.NeedsYou, agent: AgentKind.Codex) with { StateSince = since }]);
+        var roster = new Roster(Sessions.T0, [], [Sessions.Make("a", SessionState.NeedsYou, agent: AgentKind.Codex) with { StateSince = since }]);
 
         var session = JsonDocument.Parse(RosterJson.Serialize(roster)).RootElement.GetProperty("sessions")[0];
 
@@ -67,7 +94,7 @@ public class RosterJsonTests
     [Test]
     public async Task Paths_keep_their_backslashes_readable()
     {
-        var roster = new Roster(Sessions.T0, [Sessions.Make("a") with { Cwd = @"C:\src\it's here" }]);
+        var roster = new Roster(Sessions.T0, [], [Sessions.Make("a") with { Cwd = @"C:\src\it's here" }]);
 
         await Assert.That(RosterJson.Serialize(roster)).Contains("""
             "cwd":"C:\\src\\it's here"

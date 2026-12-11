@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace Muster.Features.List;
+namespace Muster.Shared.Output;
 
 // one free-text field of a plain line. bare when it can't be mistaken for more than one field,
 // otherwise double-quoted with backslash escapes like a json string. a missing value is a bare -
