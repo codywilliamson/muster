@@ -261,13 +261,14 @@ function start(): void {
     // the board always renders (it tracks needs-you arrivals), but only one view shows
     boardHost.hidden = view !== "board" || shown.length === 0;
     mapHost.hidden = view !== "map" || shown.length === 0;
-    const arrivals = board.render(shown, now);
-    if (arrivals.length > 0) announcer.textContent = `${arrivals.join(", ")} needs you`;
-
+    // the rail is written first, so the one layout the board forces when it measures covers both.
     // the tally, title and favicon always count the whole roster, never the filtered one
     const counts = countByBay(all, now);
     header.setCounts(counts);
     header.setAgents(agents, filter);
+    const arrivals = board.render(shown, now);
+    if (arrivals.length > 0) announcer.textContent = `${arrivals.join(", ")} needs you`;
+
     applySignal(counts, status === "down", icon);
     sourceChip.set(roster?.sources ?? []);
     legend.setSources(roster?.sources ?? []);

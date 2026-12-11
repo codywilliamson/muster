@@ -15,7 +15,10 @@ export interface Roller {
 export function createRoller(className: string): Roller {
   const root = el("span", `${className} roll`);
   const shown = el("span", "roll-value");
-  root.append(shown);
+  // the outgoing value: always in the page and invisible at rest, so a roll never adds or removes a node
+  const ghost = el("span", "roll-ghost");
+  ghost.setAttribute("aria-hidden", "true");
+  root.append(shown, ghost);
   let current: number | null = null;
 
   return {
@@ -31,13 +34,8 @@ export function createRoller(className: string): Roller {
       const timing = { duration: tokens.base, easing: tokens.easeOut };
       const offset = direction * tokens.shift2;
       shown.animate([{ opacity: 0, transform: `translateY(${offset}px)` }, { opacity: 1, transform: "none" }], timing);
-      const ghost = el("span", "roll-ghost", previous);
-      ghost.setAttribute("aria-hidden", "true");
-      root.append(ghost);
-      const leave = ghost.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: `translateY(${-offset}px)` }], timing);
-      const remove = (): void => ghost.remove();
-      leave.onfinish = remove;
-      leave.oncancel = remove;
+      ghost.textContent = previous;
+      ghost.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: `translateY(${-offset}px)` }], timing);
     },
   };
 }

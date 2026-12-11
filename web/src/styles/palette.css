@@ -91,10 +91,10 @@
   cursor: pointer;
 }
 
-/* the highlighted row: a filled bar and a mark at its head, so it reads without color */
+/* the highlighted row: filled and outlined, so it reads without color */
 .palette-option[aria-selected="true"] {
   background: var(--strip-hover);
-  box-shadow: inset 2px 0 0 var(--focus);
+  box-shadow: inset 0 0 0 1px var(--ink-3);
 }
 
 .palette-option:active {
