@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/codywilliamson/muster/compare/v1.4.0...v1.5.0) (2026-12-11)
+
+
+### Features
+
+* sources report degraded when they skip unreadable files ([#13](https://github.com/codywilliamson/muster/issues/13)) ([8073f2c](https://github.com/codywilliamson/muster/commit/8073f2c62590cd925fb0586116dfbc332fcb9335))
+
 ## [1.4.0](https://github.com/codywilliamson/muster/compare/v1.3.0...v1.4.0) (2026-12-11)
 
 
