@@ -24,14 +24,14 @@ public sealed class OpencodeSessionSource : ISessionSource
 
     public AgentKind Agent => AgentKind.Opencode;
 
-    public IReadOnlyList<SessionSnapshot> Scan(DateTimeOffset now)
+    public ScanResult Scan(DateTimeOffset now)
     {
         var stamp = OpencodeFileStamp.Of(_databasePath);
         if (!stamp.DbExists)
         {
             _cache = new Dictionary<string, OpencodeSessionData>();
             _loadedStamp = null;
-            return [];
+            return new ScanResult([], Skipped: 0);
         }
 
         if (_loadedStamp != stamp)
@@ -51,6 +51,6 @@ public sealed class OpencodeSessionSource : ISessionSource
             }
         }
 
-        return OpencodeSnapshotBuilder.Build([.. _cache.Values], now, _activeWindow);
+        return new ScanResult(OpencodeSnapshotBuilder.Build([.. _cache.Values], now, _activeWindow), Skipped: 0);
     }
 }

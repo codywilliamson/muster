@@ -19,7 +19,7 @@ public sealed class GrokSessionSource : ISessionSource
 
     public AgentKind Agent => AgentKind.Grok;
 
-    public IReadOnlyList<SessionSnapshot> Scan(DateTimeOffset now)
+    public ScanResult Scan(DateTimeOffset now)
     {
         var cutoff = now - _activeWindow;
         // dirs already followed are re-checked even when the listing skipped them, so a session
@@ -52,7 +52,7 @@ public sealed class GrokSessionSource : ISessionSource
             }
         }
 
-        return Snapshots(live, now);
+        return new ScanResult(Snapshots(live, now), Skipped: 0);
     }
 
     List<SessionSnapshot> Snapshots(List<(GrokSessionState State, DateTimeOffset WrittenAt)> live, DateTimeOffset now)

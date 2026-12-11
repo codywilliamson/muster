@@ -31,7 +31,7 @@ public sealed class ClaudeSessionSource : ISessionSource
 
     public AgentKind Agent => AgentKind.Claude;
 
-    public IReadOnlyList<SessionSnapshot> Scan(DateTimeOffset now)
+    public ScanResult Scan(DateTimeOffset now)
     {
         var snapshots = new List<SessionSnapshot>();
         var live = new HashSet<string>(StringComparer.Ordinal);
@@ -65,7 +65,7 @@ public sealed class ClaudeSessionSource : ISessionSource
         }
 
         snapshots.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
-        return snapshots;
+        return new ScanResult(snapshots, Skipped: 0);
     }
 
     SessionSnapshot Build(RegistryEntry entry, DateTimeOffset now)

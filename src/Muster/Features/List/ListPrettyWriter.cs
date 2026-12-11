@@ -44,9 +44,12 @@ sealed class ListPrettyWriter(TimeProvider clock) : IResultWriter<Roster>
             WriteResume(s, Terminal.Size.Columns - 1);
         }
 
-        foreach (var source in result.Sources.Where(source => source.Status == SourceHealth.Failing))
+        foreach (var source in result.Sources.Where(source => source.Status is SourceHealth.Failing or SourceHealth.Degraded))
         {
-            Line($"[yellow]![/] [dim]{StateNames.Wire(source.Agent)} scans are failing, its rows are the last good ones[/]");
+            var note = source.Status == SourceHealth.Failing
+                ? "scans are failing, its rows are the last good ones"
+                : $"has {source.Skipped} unreadable {(source.Skipped == 1 ? "file" : "files")}, some sessions may be missing";
+            Line($"[yellow]![/] [dim]{StateNames.Wire(source.Agent)} {note}[/]");
         }
     }
 

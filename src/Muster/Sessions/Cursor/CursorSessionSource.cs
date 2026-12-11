@@ -27,14 +27,14 @@ public sealed class CursorSessionSource : ISessionSource
 
     public AgentKind Agent => AgentKind.Cursor;
 
-    public IReadOnlyList<SessionSnapshot> Scan(DateTimeOffset now)
+    public ScanResult Scan(DateTimeOffset now)
     {
         var stamp = CursorFileStamp.Of(_databasePath);
         if (!stamp.DbExists)
         {
             _cache = new Dictionary<string, CursorComposer>();
             _loadedStamp = null;
-            return [];
+            return new ScanResult([], Skipped: 0);
         }
 
         // the cutoff only moves forward, so an unchanged db never needs a second look for a later scan
@@ -55,6 +55,6 @@ public sealed class CursorSessionSource : ISessionSource
             }
         }
 
-        return _builder.Build([.. _cache.Values], now, _activeWindow);
+        return new ScanResult(_builder.Build([.. _cache.Values], now, _activeWindow), Skipped: 0);
     }
 }

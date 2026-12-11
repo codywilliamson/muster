@@ -18,6 +18,6 @@ public static class SessionLines
     // resume <command>, the command being the rest of the line. null when the session has none
     public static string? Resume(SessionSnapshot s) => s.ResumeCommand is { } command ? $"resume {command}" : null;
 
-    // source <status> <agent> <sessions>
+    // source <status> <agent> <sessions>, printed for failing and degraded sources only
     public static string Source(SourceStatus s) => $"source {StateNames.Wire(s.Status)} {StateNames.Wire(s.Agent)} {s.Sessions}";
 }

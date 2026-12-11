@@ -23,7 +23,7 @@ public sealed class CodexSessionSource : ISessionSource
     // for tests: what every followed rollout holds right now
     internal IEnumerable<CodexRolloutState> TrackedStates() => _trackers.Values.Select(t => t.State);
 
-    public IReadOnlyList<SessionSnapshot> Scan(DateTimeOffset now)
+    public ScanResult Scan(DateTimeOffset now)
     {
         var live = new List<(CodexRolloutState State, DateTimeOffset WrittenAt)>();
         var seen = new HashSet<string>();
@@ -56,7 +56,7 @@ public sealed class CodexSessionSource : ISessionSource
             _trackers.Remove(gone);
         }
 
-        return Snapshots(live, now);
+        return new ScanResult(Snapshots(live, now), Skipped: 0);
     }
 
     List<SessionSnapshot> Snapshots(List<(CodexRolloutState State, DateTimeOffset WrittenAt)> live, DateTimeOffset now)
