@@ -22,6 +22,8 @@ sealed class GrokSessionState
     public DateTimeOffset? StateSince { get; set; }
     public string? Activity { get; set; }
     public string? FirstUserText { get; set; }
+    // tool calls and turn results so far, newest last. it outlives the turn, unlike Activity
+    public ActivityTrail Trail { get; } = new();
 
     // unix seconds of every update line seen, pruned to the pulse window each scan
     public Queue<long> LineSeconds { get; } = new();

@@ -26,7 +26,7 @@ sealed class CursorDatabase(string path, Func<bool> ownerRunning)
             {
                 composers.Add(cache.TryGetValue(header.Id, out var cached) && IsFresh(cached, header)
                     ? cached with { Header = header }
-                    : new CursorComposer(header, LoadDetail(connection, header.Id)));
+                    : new CursorComposer(header, LoadDetail(connection, header)));
             }
 
             return new CursorReadResult(CursorReadStatus.Ok, composers);
@@ -89,12 +89,12 @@ sealed class CursorDatabase(string path, Func<bool> ownerRunning)
         return headers;
     }
 
-    // composer data and its newest bubble. a broken value only loses the detail, the header still lists
-    static CursorDetail? LoadDetail(SqliteConnection connection, string id)
+    // composer data and its newest bubbles. a broken value only loses the detail, the header still lists
+    static CursorDetail? LoadDetail(SqliteConnection connection, CursorHeader header)
     {
         try
         {
-            return ReadDetail(connection, id);
+            return ReadDetail(connection, header);
         }
         catch (SqliteException error) when (!IsTransient(error))
         {
@@ -102,19 +102,53 @@ sealed class CursorDatabase(string path, Func<bool> ownerRunning)
         }
     }
 
-    static CursorDetail? ReadDetail(SqliteConnection connection, string id)
+    static CursorDetail? ReadDetail(SqliteConnection connection, CursorHeader header)
     {
-        var composer = CursorComposerJson.Parse(Value(connection, COMPOSER_KEY_PREFIX + id));
+        var composer = CursorComposerJson.Parse(Value(connection, COMPOSER_KEY_PREFIX + header.Id));
         if (composer is null)
         {
             return null;
         }
 
-        var activity = composer.LastBubbleId is { } bubble
-            ? CursorActivityText.FromBubble(Value(connection, $"{BUBBLE_KEY_PREFIX}{id}:{bubble}"))
-            : null;
+        var bubbles = CursorTrail.From(Bubbles(connection, header.Id, composer.LastBubbleIds), header.UpdatedMs);
         return new CursorDetail(
-            composer.Status, composer.Blocking, composer.Model, composer.ContextTokens, composer.ContextWindow, composer.BubbleCount, activity);
+            composer.Status, composer.Blocking, composer.Model, composer.ContextTokens, composer.ContextWindow, composer.BubbleCount,
+            bubbles.Activity, bubbles.Steps);
+    }
+
+    // one keyed query for a handful of bubbles, back in the order the ids came. a missing or oversized one is null
+    static string?[] Bubbles(SqliteConnection connection, string composerId, IReadOnlyList<string> bubbleIds)
+    {
+        var values = new string?[bubbleIds.Count];
+        if (values.Length == 0)
+        {
+            return values;
+        }
+
+        using var command = connection.CreateCommand();
+        var names = new string[values.Length];
+        var keys = new string[values.Length];
+        for (var i = 0; i < values.Length; i++)
+        {
+            names[i] = $"$k{i}";
+            keys[i] = $"{BUBBLE_KEY_PREFIX}{composerId}:{bubbleIds[i]}";
+            command.Parameters.AddWithValue(names[i], keys[i]);
+        }
+
+        command.CommandText =
+            $"SELECT key, CASE WHEN length(value) <= $max THEN CAST(value AS TEXT) END FROM cursorDiskKV WHERE key IN ({string.Join(',', names)})";
+        command.Parameters.AddWithValue("$max", MAX_VALUE_BYTES);
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            var index = Array.IndexOf(keys, reader.GetString(0));
+            if (index >= 0 && !reader.IsDBNull(1))
+            {
+                values[index] = reader.GetString(1);
+            }
+        }
+
+        return values;
     }
 
     static string? Value(SqliteConnection connection, string key)
