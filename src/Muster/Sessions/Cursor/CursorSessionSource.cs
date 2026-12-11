@@ -10,6 +10,7 @@ public sealed class CursorSessionSource : ISessionSource
     readonly CursorSnapshotBuilder _builder;
     IReadOnlyDictionary<string, CursorComposer> _cache = new Dictionary<string, CursorComposer>();
     CursorFileStamp? _loadedStamp;
+    int _skipped;
 
     // Cursor.exe on windows, Cursor on macos, cursor on linux
     public static readonly string[] OWNER_PROCESS_NAMES = ["Cursor"];
@@ -34,6 +35,7 @@ public sealed class CursorSessionSource : ISessionSource
         {
             _cache = new Dictionary<string, CursorComposer>();
             _loadedStamp = null;
+            _skipped = 0;
             return new ScanResult([], Skipped: 0);
         }
 
@@ -44,17 +46,20 @@ public sealed class CursorSessionSource : ISessionSource
             switch (result.Status)
             {
                 case CursorReadStatus.Ok:
+                    _skipped = 0;
                     _cache = result.Composers.ToDictionary(c => c.Header.Id);
                     _loadedStamp = stamp;
                     break;
                 case CursorReadStatus.Broken:
+                    // a db that exists but won't open or parse is one lost source of sessions
+                    _skipped = 1;
                     _cache = new Dictionary<string, CursorComposer>();
                     _loadedStamp = stamp;
                     break;
-                // busy: keep the last good cache and look again next scan
+                // busy: keep the last good cache and skipped count, and look again next scan
             }
         }
 
-        return new ScanResult(_builder.Build([.. _cache.Values], now, _activeWindow), Skipped: 0);
+        return new ScanResult(_builder.Build([.. _cache.Values], now, _activeWindow), Skipped: _skipped);
     }
 }
