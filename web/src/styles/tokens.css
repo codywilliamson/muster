@@ -18,7 +18,26 @@
   --state-col: 7.75rem;
   --side-col: 10rem;
 
+  /* motion: one system, read by css and by src/motion/tokens.ts.
+     press and fast answer a hand (under 150ms); base and move carry a state
+     change (under 400ms); slow is the whole scene dimming or switching;
+     signal is a held mark for the corner of your eye, and blocks nothing. */
+  --dur-press: 80ms;
+  --dur-fast: 130ms;
+  --dur-base: 220ms;
+  --dur-move: 340ms;
+  --dur-slow: 400ms;
+  --dur-signal: 1400ms;
+  --dur-breathe: 2.8s;
+  --stagger: 24ms;
+  /* arrivals decelerate; travel between two places starts promptly and lands soft; exits accelerate away */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-move: cubic-bezier(0.3, 0, 0.1, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --shift-1: 4px;
+  --shift-2: 8px;
+  --shift-3: 16px;
+  --trail-gap: 0.3rem;
 
   /* dark scene */
   --ground: oklch(0.185 0.011 255);
@@ -85,5 +104,15 @@
     --agent-grok: #2a97cf;
     --agent-cursor: #b85500;
     --agent-other: oklch(0.58 0.012 255);
+  }
+}
+
+/* reduced motion keeps the timing and drops the distance: every token-driven
+   slide becomes a fade in place */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --shift-1: 0px;
+    --shift-2: 0px;
+    --shift-3: 0px;
   }
 }
