@@ -30,7 +30,7 @@ public class OutputSnapshotTests
         var run = await InProcess.RunAsync(TestEnv.Create("/work", clock, stdoutRedirected: true), "ls", "--json");
 
         await Assert.That(run.ExitCode).IsEqualTo(0);
-        await Assert.That(run.Stdout.Lf()).IsEqualTo("""{"generated_at":"2026-12-09T15:00:00Z","sources":[{"agent":"claude","status":"absent","sessions":0},{"agent":"codex","status":"absent","sessions":0},{"agent":"antigravity","status":"absent","sessions":0},{"agent":"opencode","status":"absent","sessions":0},{"agent":"cursor","status":"absent","sessions":0},{"agent":"grok","status":"absent","sessions":0}],"sessions":[]}""" + "\n");
+        await Assert.That(run.Stdout.Lf()).IsEqualTo("""{"generated_at":"2026-12-09T15:00:00Z","sources":[{"agent":"claude","status":"absent","sessions":0,"skipped":0},{"agent":"codex","status":"absent","sessions":0,"skipped":0},{"agent":"antigravity","status":"absent","sessions":0,"skipped":0},{"agent":"opencode","status":"absent","sessions":0,"skipped":0},{"agent":"cursor","status":"absent","sessions":0,"skipped":0},{"agent":"grok","status":"absent","sessions":0,"skipped":0}],"sessions":[]}""" + "\n");
     }
 
     [Test, NotInParallel(InProcess.CONSOLE)]

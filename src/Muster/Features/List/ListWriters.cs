@@ -41,8 +41,8 @@ sealed class ListPlainWriter(TimeProvider clock) : IResultWriter<Roster>
             }
         }
 
-        // an absent agent is the normal case on most machines and doctor names those, so only a failing one is worth a line
-        foreach (var source in result.Sources.Where(source => source.Status == SourceHealth.Failing))
+        // an absent agent is the normal case on most machines and doctor names those, so only a failing or degraded one is worth a line
+        foreach (var source in result.Sources.Where(source => source.Status is SourceHealth.Failing or SourceHealth.Degraded))
         {
             Console.Out.WriteLine(SessionLines.Source(source));
         }

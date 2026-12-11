@@ -17,7 +17,7 @@ public class OpencodeStateTests
         db.User("s1", Ago(30));
         db.Assistant("s1", Ago(20), completed: null);
 
-        var snapshot = Source(dir).Scan(NOW).Single();
+        var snapshot = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(snapshot.State).IsEqualTo(SessionState.Working);
         await Assert.That(snapshot.Agent).IsEqualTo(AgentKind.Opencode);
@@ -33,7 +33,7 @@ public class OpencodeStateTests
         db.User("s1", Ago(200));
         db.Assistant("s1", Ago(190), completed: Ago(100));
 
-        var snapshot = Source(dir).Scan(NOW).Single();
+        var snapshot = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(snapshot.State).IsEqualTo(SessionState.Idle);
         await Assert.That(snapshot.StateSince).IsEqualTo(Ago(100));
@@ -49,7 +49,7 @@ public class OpencodeStateTests
         db.Assistant("s1", Ago(100), completed: Ago(60));
         db.User("s1", Ago(3));
 
-        await Assert.That(Source(dir).Scan(NOW).Single().State).IsEqualTo(SessionState.Working);
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().State).IsEqualTo(SessionState.Working);
     }
 
     [Test]
@@ -61,7 +61,7 @@ public class OpencodeStateTests
         db.Session("s1", crashed);
         db.Assistant("s1", crashed, completed: null);
 
-        var snapshot = Source(dir).Scan(NOW).Single();
+        var snapshot = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(snapshot.State).IsEqualTo(SessionState.Idle);
         await Assert.That(snapshot.StateSince).IsEqualTo(crashed);
@@ -77,7 +77,7 @@ public class OpencodeStateTests
         var reply = db.Assistant("s1", asked, completed: null);
         db.ToolPart("s1", reply, asked, "question", "running", "{}");
 
-        await Assert.That(Source(dir).Scan(NOW).Single().State).IsEqualTo(SessionState.NeedsYou);
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().State).IsEqualTo(SessionState.NeedsYou);
     }
 
     [Test]
@@ -89,7 +89,7 @@ public class OpencodeStateTests
         var reply = db.Assistant("s1", Ago(2), completed: null);
         db.ToolPart("s1", reply, Ago(2), "bash", "running", """{"command":"pnpm test"}""");
 
-        await Assert.That(Source(dir).Scan(NOW).Single().State).IsEqualTo(SessionState.Working);
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().State).IsEqualTo(SessionState.Working);
     }
 
     [Test]
@@ -100,7 +100,7 @@ public class OpencodeStateTests
         db.Session("fresh", Ago(60));
         db.Session("old", Ago(TimeSpan.FromHours(7)));
 
-        await Assert.That(Source(dir).Scan(NOW).Select(s => s.Id)).IsEquivalentTo(["fresh"]);
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Select(s => s.Id)).IsEquivalentTo(["fresh"]);
     }
 
     [Test]
@@ -115,7 +115,7 @@ public class OpencodeStateTests
         db.Session("done-child", Ago(4), parent: "parent");
         db.Assistant("done-child", Ago(4), completed: Ago(4));
 
-        var snapshots = Source(dir).Scan(NOW);
+        var snapshots = Source(dir).Scan(NOW).Sessions;
 
         await Assert.That(snapshots.Select(s => s.Id)).IsEquivalentTo(["parent"]);
         await Assert.That(snapshots[0].Subagents).IsEqualTo(1);
@@ -137,7 +137,7 @@ public class OpencodeStateTests
         db.Session("grandchild", Ago(3), parent: "busy-child", title: "nested look");
         db.Assistant("grandchild", Ago(3), completed: Ago(3));
 
-        var parent = Source(dir).Scan(NOW).Single();
+        var parent = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(parent.Children.Select(c => c.Id)).IsEquivalentTo(
             ["busy-child", "grandchild", "done-child"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
@@ -160,7 +160,7 @@ public class OpencodeStateTests
         db.Session("s1", Ago(5), title: "Fix the sender", directory: @"C:\work\demo-app\", workspace: "w1");
         db.Session("s2", Ago(9), title: "", directory: "/work/other");
 
-        var snapshots = Source(dir).Scan(NOW);
+        var snapshots = Source(dir).Scan(NOW).Sessions;
         var first = snapshots[0];
 
         await Assert.That(first.Title).IsEqualTo("Fix the sender");
@@ -180,7 +180,7 @@ public class OpencodeStateTests
         using var dir = TempDir.Create();
         OpencodeDb.Create(dir).Session("s1", Ago(5), title: "\u001b[31mred\u001b[0m \u202Etitle\nline");
 
-        await Assert.That(Source(dir).Scan(NOW).Single().Title).IsEqualTo("[31mred[0m title line");
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().Title).IsEqualTo("[31mred[0m title line");
     }
 
     [Test]
@@ -194,7 +194,7 @@ public class OpencodeStateTests
         db.User("s1", Ago(100));
         db.Assistant("s1", Ago(90), completed: null, model: "new-model", input: 1000, cacheRead: 200, cacheWrite: 30);
 
-        var snapshot = Source(dir).Scan(NOW).Single();
+        var snapshot = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(snapshot.Model).IsEqualTo("new-model");
         await Assert.That(snapshot.ContextTokens).IsEqualTo(1230L);
@@ -209,6 +209,6 @@ public class OpencodeStateTests
         db.Assistant("s1", Ago(90), completed: Ago(80), input: 500, cacheRead: 100);
         db.Assistant("s1", Ago(5), completed: null);
 
-        await Assert.That(Source(dir).Scan(NOW).Single().ContextTokens).IsEqualTo(600L);
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Single().ContextTokens).IsEqualTo(600L);
     }
 }

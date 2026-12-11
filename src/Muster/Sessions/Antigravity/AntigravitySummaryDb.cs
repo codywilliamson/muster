@@ -9,23 +9,26 @@ sealed class AntigravitySummaryDb(string path, Func<bool> ownerRunning)
     const int BUSY_TIMEOUT_SECONDS = 1;
     const string QUERY = "SELECT * FROM conversation_summaries ORDER BY last_modified_time DESC LIMIT $limit";
 
-    List<AntigravitySummary> _rows = [];
+    static readonly AntigravityRows BROKEN = new([], Skipped: 1);
+
+    AntigravityRows _rows = AntigravityRows.Empty;
     (long, DateTime, long, DateTime)? _seen;
 
-    public IReadOnlyList<AntigravitySummary> Read()
+    public AntigravityRows Read()
     {
+        (long, DateTime, long, DateTime)? stamp = null;
         try
         {
             var db = new FileInfo(path);
             if (!db.Exists)
             {
-                _rows = [];
+                _rows = AntigravityRows.Empty;
                 _seen = null;
                 return _rows;
             }
 
             var wal = new FileInfo(path + "-wal");
-            var stamp = (db.Length, db.LastWriteTimeUtc, wal.Exists ? wal.Length : -1, wal.Exists ? wal.LastWriteTimeUtc : default);
+            stamp = (db.Length, db.LastWriteTimeUtc, wal.Exists ? wal.Length : -1, wal.Exists ? wal.LastWriteTimeUtc : default);
             if (stamp == _seen)
             {
                 return _rows;
@@ -34,21 +37,38 @@ sealed class AntigravitySummaryDb(string path, Func<bool> ownerRunning)
             _rows = Query();
             _seen = stamp;
         }
-        catch (SqliteException)
+        catch (SqliteException error)
         {
-            // locked, not a db, or the table is gone. keep the last good rows and retry next scan
+            switch (SqliteFailure.Of(error))
+            {
+                case SqliteFailureKind.Transient:
+                    // locked or busy: keep the last rows and count, and retry next scan
+                    break;
+                case SqliteFailureKind.Corrupt:
+                    // one lost source of conversations, same as cursor and opencode. not retried until the file changes
+                    _rows = BROKEN;
+                    _seen = stamp;
+                    break;
+                default:
+                    // a db without our table (an older build) has no conversations to lose
+                    _rows = AntigravityRows.Empty;
+                    _seen = stamp;
+                    break;
+            }
         }
         catch (IOException)
         {
+            // a sharing violation: keep the last rows and count, and retry next scan
         }
         catch (UnauthorizedAccessException)
         {
+            _rows = BROKEN;
         }
 
         return _rows;
     }
 
-    List<AntigravitySummary> Query()
+    AntigravityRows Query()
     {
         using var connection = ReadOnlySqlite.Open(path, ownerRunning());
         using var command = connection.CreateCommand();

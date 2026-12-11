@@ -204,9 +204,9 @@ public class ClaudeTranscriptTests
         fx.Registry(100, "busy");
         fx.Append(ClaudeFixture.AssistantText("a", at: ClaudeFixture.Now.AddSeconds(-5)));
         var source = fx.Source();
-        await Assert.That(source.Scan(ClaudeFixture.Now).Single().Pulse[29]).IsEqualTo(1);
+        await Assert.That(source.Scan(ClaudeFixture.Now).Sessions.Single().Pulse[29]).IsEqualTo(1);
 
-        var later = source.Scan(ClaudeFixture.Now.AddMinutes(10)).Single().Pulse;
+        var later = source.Scan(ClaudeFixture.Now.AddMinutes(10)).Sessions.Single().Pulse;
 
         await Assert.That(later[29]).IsEqualTo(0);
         await Assert.That(later[19]).IsEqualTo(1);
@@ -239,11 +239,11 @@ public class ClaudeTranscriptTests
         var source = fx.Source();
         var full = ClaudeFixture.AssistantText("half written line");
         fx.AppendRaw(ClaudeFixture.AssistantText("first") + "\n" + full[..40]);
-        await Assert.That(source.Scan(ClaudeFixture.Now).Single().Activity).IsEqualTo("first");
+        await Assert.That(source.Scan(ClaudeFixture.Now).Sessions.Single().Activity).IsEqualTo("first");
 
         fx.AppendRaw(full[40..] + "\n");
 
-        await Assert.That(source.Scan(ClaudeFixture.Now).Single().Activity).IsEqualTo("half written line");
+        await Assert.That(source.Scan(ClaudeFixture.Now).Sessions.Single().Activity).IsEqualTo("half written line");
     }
 
     [Test]
@@ -253,12 +253,12 @@ public class ClaudeTranscriptTests
         fx.Registry(100, "busy");
         fx.Append(ClaudeFixture.AssistantText("one", at: ClaudeFixture.Now.AddSeconds(-3)));
         var source = fx.Source();
-        await Assert.That(source.Scan(ClaudeFixture.Now).Single().Pulse.Sum()).IsEqualTo(1);
+        await Assert.That(source.Scan(ClaudeFixture.Now).Sessions.Single().Pulse.Sum()).IsEqualTo(1);
 
         fx.Append(ClaudeFixture.AssistantText("two", at: ClaudeFixture.Now.AddSeconds(-2)));
-        var again = source.Scan(ClaudeFixture.Now).Single();
+        var again = source.Scan(ClaudeFixture.Now).Sessions.Single();
         // an unchanged file is not re-read, so nothing is counted twice
-        var third = source.Scan(ClaudeFixture.Now).Single();
+        var third = source.Scan(ClaudeFixture.Now).Sessions.Single();
 
         await Assert.That(again.Activity).IsEqualTo("two");
         await Assert.That(again.Pulse.Sum()).IsEqualTo(2);
@@ -272,10 +272,10 @@ public class ClaudeTranscriptTests
         fx.Registry(100, "busy");
         fx.AppendRaw(Line(ClaudeFixture.AssistantText("a long first line to make the file big"), ClaudeFixture.AssistantText("second")));
         var source = fx.Source();
-        await Assert.That(source.Scan(ClaudeFixture.Now).Single().Pulse.Sum()).IsEqualTo(2);
+        await Assert.That(source.Scan(ClaudeFixture.Now).Sessions.Single().Pulse.Sum()).IsEqualTo(2);
 
         fx.Overwrite(ClaudeFixture.ToolUse("Bash", """{"command":"x"}""") + "\n");
-        var session = source.Scan(ClaudeFixture.Now).Single();
+        var session = source.Scan(ClaudeFixture.Now).Sessions.Single();
 
         await Assert.That(session.Activity).IsEqualTo("Bash: x");
         await Assert.That(session.Pulse.Sum()).IsEqualTo(1);
@@ -334,11 +334,11 @@ public class ClaudeTranscriptTests
         using var fx = new ClaudeFixture();
         fx.Registry(100, "busy");
         var source = fx.Source();
-        await Assert.That(source.Scan(ClaudeFixture.Now).Single().Activity).IsNull();
+        await Assert.That(source.Scan(ClaudeFixture.Now).Sessions.Single().Activity).IsNull();
 
         fx.Append(ClaudeFixture.AssistantText("hello"));
 
         // the lookup retry waits a few seconds of scan time
-        await Assert.That(source.Scan(ClaudeFixture.Now.AddSeconds(10)).Single().Activity).IsEqualTo("hello");
+        await Assert.That(source.Scan(ClaudeFixture.Now.AddSeconds(10)).Sessions.Single().Activity).IsEqualTo("hello");
     }
 }

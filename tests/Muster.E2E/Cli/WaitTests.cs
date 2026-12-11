@@ -121,7 +121,7 @@ public class WaitTests
         var sources = JsonDocument.Parse(run.Lines[0]).RootElement.GetProperty("sources").EnumerateArray().ToArray();
         await Assert.That(sources.Select(s => s.GetProperty("agent").GetString()!)).IsEquivalentTo(
             ["claude", "codex", "antigravity", "opencode", "cursor", "grok"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
-        await Assert.That(sources.All(s => s.GetProperty("status").GetString() == "ok" && s.GetProperty("sessions").GetInt32() == 0)).IsTrue();
-        await Assert.That(sources.All(s => s.EnumerateObject().Count() == 3)).IsTrue();
+        await Assert.That(sources.All(s => s.GetProperty("status").GetString() == "ok" && s.GetProperty("sessions").GetInt32() == 0 && s.GetProperty("skipped").GetInt32() == 0)).IsTrue();
+        await Assert.That(sources.All(s => s.EnumerateObject().Count() == 4)).IsTrue();
     }
 }

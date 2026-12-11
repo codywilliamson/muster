@@ -2,6 +2,21 @@
 
 Newest first. Each entry says what was decided, why, and the evidence. Superseded entries stay, marked as such.
 
+## 2026-12-11: a source reports degraded when it skipped files it could stat but not read
+
+`sources[].status` was `failing` only when `Scan` threw, so a source that couldn't open or parse a file skipped it and said `ok`. `ok` with 0 sessions could mean an empty machine or a fully unreadable one, and the spec admitted it. This entry settles the contract; each source starts counting in a later change (all six return `Skipped: 0` for now).
+
+- **`Scan` returns `ScanResult(Sessions, Skipped)`.** `ISessionSource.Scan` no longer returns a bare list, so a source can't forget to say what it skipped.
+- **New status `degraded`.** Precedence in `SessionRoster.Statuses()`: `absent`, then `failing`, then `degraded` (the latest successful scan had `Skipped > 0`), then `ok`. A failing source's skipped count is not shown, because its scan didn't finish.
+- **Count files, not lines.** A bad line inside a transcript is normal (half-written tail, a format we don't read) and would make every live session look degraded. A file muster could stat but not open or parse is the case where a whole session may be missing.
+- **Transient locks don't count.** A file busy for a moment (a sqlite writer, a half-flushed rollout) is retried next poll and is not a reason to warn. Counting it would flap the status every few seconds.
+- **Transient means a lock or a writer still going.** A busy, locked or cantopen sqlite code (5, 6, 14) or an `IOException` keeps the last good result and count. Only `SQLITE_CORRUPT` (11), `SQLITE_NOTADB` (26) and `UnauthorizedAccessException` count as a lost source (Cursor, Opencode and Antigravity alike). Any other sqlite error, such as a missing table from an older app build, reads as zero sessions and skipped 0. Antigravity rows with a missing or year-1 time are conversations that never ran, so only a row with no id or an unparseable time counts.
+- **A 5 second grace window for half-written files.** A file written within `WriteGrace.WINDOW` (age from the scan's clock and the file's last write time) that is empty, truncated or lacks its identity (Claude registry file, Grok `summary.json` with no `info.id`, Codex rollout head with no `session_meta`) doesn't count yet. Past the window it counts as before, even if the file never changes again. Whitespace-only Claude registry files are empty, not malformed. A Claude registry directory that can't be listed for permission counts 1; an `IOException` there stays transient.
+- **No reason text on the wire.** `skipped` is a number, always emitted. No error string, no path, same rule as `failing`. A reason would carry paths onto a dashboard that may be shown on a shared screen.
+- **Plain output gets a new value, not a new field.** The `source` line kind now also prints for `degraded`; its fields are unchanged (`source <status> <agent> <sessions>`). Pretty adds `N unreadable`. A status or `skipped` change alone is a roster change.
+
+Evidence: unit tests for precedence, recovery and change signals in `SourceStatusTests`, exact wire strings in `RosterJsonTests`, and the mock round trip with a degraded entry.
+
 ## 2026-12-10: one thing travels per change, and what you did yourself lands at once
 
 An independent review and a design critique of the motion work below found no blockers and a list of faults. This entry records what changed and corrects two claims the entry below made that were not true.

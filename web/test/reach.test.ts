@@ -66,19 +66,23 @@ describe("roster parser: reach fields", () => {
     assert.equal(roster.sessions[0]?.resume_command, "claude --resume 0b1c2d3e-0000-4000-8000-000000000001");
     assert.equal(roster.sessions.find((s) => s.agent === "cursor")?.resume_command, null);
     assert.equal(roster.sources.length, 6);
-    assert.deepEqual(roster.sources[0], { agent: "claude", status: "ok", sessions: 3 });
+    assert.deepEqual(roster.sources[0], { agent: "claude", status: "ok", sessions: 3, skipped: 0 });
+    assert.deepEqual(roster.sources[5], { agent: "grok", status: "degraded", sessions: 1, skipped: 2 });
   });
 
   it("drops malformed sources and non-string resume commands instead of failing", () => {
     const roster = parseRoster(
       JSON.stringify({
         generated_at: T0,
-        sources: [{ agent: "codex", status: "failing", sessions: 0 }, { agent: "x", status: "exploded" }, 7, { status: "ok" }],
+        sources: [{ agent: "codex", status: "failing", sessions: 0 }, { agent: "x", status: "exploded" }, 7, { status: "ok" }, { agent: "grok", status: "degraded", sessions: 1, skipped: 2 }],
         sessions: [{ id: "a", agent: "claude", state: "idle", project: "p", state_since: T0, pulse: [], resume_command: 12 }],
       }),
     );
     assert.ok(roster);
-    assert.deepEqual(roster.sources, [{ agent: "codex", status: "failing", sessions: 0 }]);
+    assert.deepEqual(roster.sources, [
+      { agent: "codex", status: "failing", sessions: 0, skipped: 0 },
+      { agent: "grok", status: "degraded", sessions: 1, skipped: 2 },
+    ]);
     assert.equal(roster.sessions[0]?.resume_command, null);
   });
 
@@ -268,30 +272,42 @@ describe("source health", () => {
     assert.equal(sourceWarning([]), null);
     assert.equal(
       sourceWarning([
-        { agent: "claude", status: "ok", sessions: 3 },
-        { agent: "grok", status: "absent", sessions: 0 },
+        { agent: "claude", status: "ok", sessions: 3, skipped: 0 },
+        { agent: "grok", status: "absent", sessions: 0, skipped: 0 },
       ]),
       null,
     );
   });
 
   it("names the failing readers", () => {
-    assert.equal(sourceWarning([{ agent: "cursor", status: "failing", sessions: 0 }]), "cursor reader failing");
+    assert.equal(sourceWarning([{ agent: "cursor", status: "failing", sessions: 0, skipped: 0 }]), "cursor reader failing");
     assert.equal(
       sourceWarning([
-        { agent: "claude", status: "ok", sessions: 1 },
-        { agent: "cursor", status: "failing", sessions: 1 },
-        { agent: "grok", status: "failing", sessions: 0 },
+        { agent: "claude", status: "ok", sessions: 1, skipped: 0 },
+        { agent: "cursor", status: "failing", sessions: 1, skipped: 0 },
+        { agent: "grok", status: "failing", sessions: 0, skipped: 0 },
       ]),
       "cursor, grok readers failing",
     );
   });
 
+  it("words degraded softer than failing and after it", () => {
+    assert.equal(sourceWarning([{ agent: "grok", status: "degraded", sessions: 1, skipped: 2 }]), "grok could not read some files");
+    assert.equal(
+      sourceWarning([
+        { agent: "grok", status: "degraded", sessions: 1, skipped: 2 },
+        { agent: "cursor", status: "failing", sessions: 0, skipped: 0 },
+      ]),
+      "cursor reader failing; grok could not read some files",
+    );
+  });
+
   it("describes one source for the list", () => {
-    assert.equal(sourceLine({ agent: "claude", status: "ok", sessions: 3 }), "3 sessions");
-    assert.equal(sourceLine({ agent: "codex", status: "ok", sessions: 1 }), "1 session");
-    assert.equal(sourceLine({ agent: "grok", status: "absent", sessions: 0 }), "not found");
-    assert.equal(sourceLine({ agent: "cursor", status: "failing", sessions: 2 }), "failing · 2 sessions kept");
+    assert.equal(sourceLine({ agent: "claude", status: "ok", sessions: 3, skipped: 0 }), "3 sessions");
+    assert.equal(sourceLine({ agent: "codex", status: "ok", sessions: 1, skipped: 0 }), "1 session");
+    assert.equal(sourceLine({ agent: "grok", status: "absent", sessions: 0, skipped: 0 }), "not found");
+    assert.equal(sourceLine({ agent: "cursor", status: "failing", sessions: 2, skipped: 0 }), "failing · 2 sessions kept");
+    assert.equal(sourceLine({ agent: "grok", status: "degraded", sessions: 1, skipped: 2 }), "1 session · 2 unreadable");
   });
 });
 

@@ -26,7 +26,7 @@ public class CursorTrailTests
         using var dir = TempDir.Create();
         var data = CursorUserData.Create(dir);
         data.Add(composer);
-        return new CursorSessionSource(data.Root, WINDOW, Owner.RUNNING).Scan(NOW).Single();
+        return new CursorSessionSource(data.Root, WINDOW, Owner.RUNNING).Scan(NOW).Sessions.Single();
     }
 
     [Test]
@@ -66,7 +66,7 @@ public class CursorTrailTests
         data.Add(new FakeComposer("c1", Ago(5)) { Status = "generating", Bubbles = bubbles });
         data.Run("DELETE FROM cursorDiskKV WHERE key = $a", "bubbleId:c1:c1-b2");
 
-        var session = new CursorSessionSource(data.Root, WINDOW, Owner.RUNNING).Scan(NOW).Single();
+        var session = new CursorSessionSource(data.Root, WINDOW, Owner.RUNNING).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.Trail).IsEquivalentTo([Step(1), Step(4)], CollectionOrdering.Matching);
     }

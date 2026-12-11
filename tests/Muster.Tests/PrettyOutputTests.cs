@@ -37,12 +37,28 @@ public class PrettyOutputTests
     {
         using var terminal = FakeTerminal.Open(80);
 
-        Write(Sample with { Sessions = [Sample.Sessions[2]], Sources = [new(AgentKind.Claude, SourceHealth.Ok, 1), new(AgentKind.Codex, SourceHealth.Failing, 0), new(AgentKind.Grok, SourceHealth.Absent, 0)] });
+        Write(Sample with { Sessions = [Sample.Sessions[2]], Sources = [new(AgentKind.Claude, SourceHealth.Ok, 1, 0), new(AgentKind.Codex, SourceHealth.Failing, 0, 0), new(AgentKind.Grok, SourceHealth.Absent, 0, 0)] });
 
         await Assert.That(string.Join('\n', terminal.Out.Split('\n').Select(l => l.TrimEnd()))).IsEqualTo("""
             state        project  branch  agent    age  activity
             ○ idle       infra    -       claude    3h  tidy dns records
             ! codex scans are failing, its rows are the last good ones
+
+            """.Lf());
+    }
+
+    [Test, NotInParallel(InProcess.CONSOLE)]
+    public async Task Ls_names_a_degraded_source_and_how_many_files_it_could_not_read()
+    {
+        using var terminal = FakeTerminal.Open(80);
+
+        Write(Sample with { Sessions = [Sample.Sessions[2]], Sources = [new(AgentKind.Codex, SourceHealth.Degraded, 1, 2), new(AgentKind.Grok, SourceHealth.Degraded, 1, 1)] });
+
+        await Assert.That(string.Join('\n', terminal.Out.Split('\n').Select(l => l.TrimEnd()))).IsEqualTo("""
+            state        project  branch  agent    age  activity
+            ○ idle       infra    -       claude    3h  tidy dns records
+            ! codex has 2 unreadable files, some sessions may be missing
+            ! grok has 1 unreadable file, some sessions may be missing
 
             """.Lf());
     }

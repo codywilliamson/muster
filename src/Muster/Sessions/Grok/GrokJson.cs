@@ -11,25 +11,34 @@ static class GrokJson
     // parses a whole small json file into an object document, or null for missing, locked, huge or broken
     public static JsonDocument? ReadObjectFile(string path)
     {
+        TryReadObjectFile(path, out var document);
+        return document;
+    }
+
+    // same read, but says whether a null document was a transient failure or a file that is not an object
+    public static GrokFileRead TryReadObjectFile(string path, out JsonDocument? document)
+    {
+        document = null;
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             if (stream.Length > MAX_FILE_BYTES)
             {
-                return null;
+                return GrokFileRead.Broken;
             }
 
             var bytes = new byte[stream.Length];
             stream.ReadExactly(bytes);
-            return ParseObject(bytes);
+            document = ParseObject(bytes);
+            return document is null ? GrokFileRead.Broken : GrokFileRead.Ok;
         }
         catch (IOException)
         {
-            return null;
+            return GrokFileRead.Busy;
         }
         catch (UnauthorizedAccessException)
         {
-            return null;
+            return GrokFileRead.Busy;
         }
     }
 

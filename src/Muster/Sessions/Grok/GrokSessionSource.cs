@@ -19,7 +19,7 @@ public sealed class GrokSessionSource : ISessionSource
 
     public AgentKind Agent => AgentKind.Grok;
 
-    public IReadOnlyList<SessionSnapshot> Scan(DateTimeOffset now)
+    public ScanResult Scan(DateTimeOffset now)
     {
         var cutoff = now - _activeWindow;
         // dirs already followed are re-checked even when the listing skipped them, so a session
@@ -28,6 +28,7 @@ public sealed class GrokSessionSource : ISessionSource
         candidates.UnionWith(_trackers.Keys);
 
         var live = new List<(GrokSessionState State, DateTimeOffset WrittenAt)>();
+        var skipped = 0;
         foreach (var directory in candidates)
         {
             if (!_trackers.TryGetValue(directory, out var tracker))
@@ -35,8 +36,16 @@ public sealed class GrokSessionSource : ISessionSource
                 tracker = new GrokSessionTracker(directory);
             }
 
-            tracker.Refresh();
+            tracker.Refresh(now);
             var writtenAt = tracker.WrittenAt;
+            if (tracker.Unreadable && writtenAt >= cutoff)
+            {
+                // a summary.json we can't read is a session we can't list. kept so an unchanged file isn't re-read every scan
+                skipped++;
+                _trackers[directory] = tracker;
+                continue;
+            }
+
             if (!tracker.IsSession || writtenAt < cutoff)
             {
                 _trackers.Remove(directory);
@@ -52,7 +61,7 @@ public sealed class GrokSessionSource : ISessionSource
             }
         }
 
-        return Snapshots(live, now);
+        return new ScanResult(Snapshots(live, now), skipped);
     }
 
     List<SessionSnapshot> Snapshots(List<(GrokSessionState State, DateTimeOffset WrittenAt)> live, DateTimeOffset now)

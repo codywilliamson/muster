@@ -11,15 +11,17 @@ sealed class FakeSource(AgentKind agent) : ISessionSource
 
     public bool Fail { get; set; }
 
+    public int Skipped { get; set; }
+
     public int Scans { get; private set; }
 
-    public IReadOnlyList<SessionSnapshot> Scan(DateTimeOffset now)
+    public ScanResult Scan(DateTimeOffset now)
     {
         Scans++;
         if (Fail)
         {
             throw new IOException("disk went away");
         }
-        return [.. Sessions];
+        return new ScanResult([.. Sessions], Skipped);
     }
 }

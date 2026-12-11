@@ -12,9 +12,6 @@ sealed class CursorDatabase(string path, Func<bool> ownerRunning)
     const int BUSY_TIMEOUT_MS = 250;
     const string COMPOSER_KEY_PREFIX = "composerData:";
     const string BUBBLE_KEY_PREFIX = "bubbleId:";
-    // sqlite primary codes: busy, locked, cantopen
-    static readonly int[] TRANSIENT_CODES = [5, 6, 14];
-    const int PRIMARY_CODE_MASK = 0xFF;
 
     public CursorReadResult Read(long cutoffMs, IReadOnlyDictionary<string, CursorComposer> cache)
     {
@@ -33,9 +30,19 @@ sealed class CursorDatabase(string path, Func<bool> ownerRunning)
         }
         catch (SqliteException error)
         {
-            return CursorReadResult.Failed(IsTransient(error) ? CursorReadStatus.Busy : CursorReadStatus.Broken);
+            return SqliteFailure.Of(error) switch
+            {
+                SqliteFailureKind.Transient => CursorReadResult.Failed(CursorReadStatus.Busy),
+                SqliteFailureKind.Corrupt => CursorReadResult.Failed(CursorReadStatus.Broken),
+                // a missing table is an older build: no sessions, nothing lost
+                _ => CursorReadResult.Failed(CursorReadStatus.Ok),
+            };
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (UnauthorizedAccessException)
+        {
+            return CursorReadResult.Failed(CursorReadStatus.Broken);
+        }
+        catch (Exception error) when (error is IOException or InvalidOperationException)
         {
             return CursorReadResult.Failed(CursorReadStatus.Busy);
         }
@@ -96,7 +103,7 @@ sealed class CursorDatabase(string path, Func<bool> ownerRunning)
         {
             return ReadDetail(connection, header);
         }
-        catch (SqliteException error) when (!IsTransient(error))
+        catch (SqliteException error) when (!SqliteFailure.IsTransient(error))
         {
             return null;
         }
@@ -165,7 +172,4 @@ sealed class CursorDatabase(string path, Func<bool> ownerRunning)
 
     static long? LongOrNull(SqliteDataReader reader, int column) =>
         !reader.IsDBNull(column) && reader.GetValue(column) is long value ? value : null;
-
-    static bool IsTransient(SqliteException error) =>
-        TRANSIENT_CODES.Contains(error.SqliteErrorCode & PRIMARY_CODE_MASK);
 }

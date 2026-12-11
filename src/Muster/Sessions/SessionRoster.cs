@@ -13,6 +13,8 @@ public sealed class SessionRoster(IReadOnlyList<ISessionSource> sources, TimePro
 
     readonly IReadOnlyList<SessionSnapshot>[] _lastGood = [.. sources.Select(_ => (IReadOnlyList<SessionSnapshot>)[])];
     readonly int[] _failuresInARow = new int[sources.Count];
+    // files each source skipped on its latest successful scan
+    readonly int[] _skipped = new int[sources.Count];
     volatile Roster _current = new(clock.GetUtcNow(), [], []);
     TaskCompletionSource _next = NewSignal();
 
@@ -32,7 +34,9 @@ public sealed class SessionRoster(IReadOnlyList<ISessionSource> sources, TimePro
         {
             try
             {
-                _lastGood[i] = sources[i].Scan(now);
+                var scan = sources[i].Scan(now);
+                _lastGood[i] = scan.Sessions;
+                _skipped[i] = scan.Skipped;
                 _failuresInARow[i] = 0;
             }
             catch (Exception)
@@ -57,7 +61,7 @@ public sealed class SessionRoster(IReadOnlyList<ISessionSource> sources, TimePro
         return changed;
     }
 
-    // a missing directory wins over a failing scan: there is nothing to scan
+    // a missing directory wins over a failing scan: there is nothing to scan. failing wins over degraded, which needs a good scan that skipped files
     SourceStatus[] Statuses()
     {
         var statuses = new SourceStatus[sources.Count];
@@ -66,8 +70,9 @@ public sealed class SessionRoster(IReadOnlyList<ISessionSource> sources, TimePro
             var agent = sources[i].Agent;
             var health = directoryFound is not null && !directoryFound(agent) ? SourceHealth.Absent
                 : _failuresInARow[i] > 0 ? SourceHealth.Failing
+                : _skipped[i] > 0 ? SourceHealth.Degraded
                 : SourceHealth.Ok;
-            statuses[i] = new SourceStatus(agent, health, _lastGood[i].Count);
+            statuses[i] = new SourceStatus(agent, health, _lastGood[i].Count, _skipped[i]);
         }
         return statuses;
     }

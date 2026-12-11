@@ -14,7 +14,7 @@ public class AntigravityScanTests
     {
         using var dir = TempDir.Create();
 
-        await Assert.That(new AntigravitySessionSource(Path.Combine(dir.Path, "nope"), WINDOW, Owner.RUNNING).Scan(NOW)).IsEmpty();
+        await Assert.That(new AntigravitySessionSource(Path.Combine(dir.Path, "nope"), WINDOW, Owner.RUNNING).Scan(NOW).Sessions).IsEmpty();
     }
 
     [Test]
@@ -24,8 +24,8 @@ public class AntigravityScanTests
         dir.Write("conversation_summaries.db", "this is not a sqlite database, just some text that goes on for a while");
         var source = Source(dir);
 
-        await Assert.That(source.Scan(NOW)).IsEmpty();
-        await Assert.That(source.Scan(NOW)).IsEmpty();
+        await Assert.That(source.Scan(NOW).Sessions).IsEmpty();
+        await Assert.That(source.Scan(NOW).Sessions).IsEmpty();
     }
 
     [Test]
@@ -34,7 +34,7 @@ public class AntigravityScanTests
         using var dir = TempDir.Create();
         new SummaryDbFile(dir).Execute("DROP TABLE conversation_summaries; CREATE TABLE other (x text)");
 
-        await Assert.That(Source(dir).Scan(NOW)).IsEmpty();
+        await Assert.That(Source(dir).Scan(NOW).Sessions).IsEmpty();
     }
 
     [Test]
@@ -48,7 +48,7 @@ public class AntigravityScanTests
             INSERT INTO conversation_summaries VALUES ('c1', '2026-03-10 11:58:00+00:00');
             """);
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.Id).IsEqualTo("c1");
         await Assert.That(session.Title).IsEqualTo("");
@@ -68,7 +68,7 @@ public class AntigravityScanTests
             ('', '2026-03-10 11:59:00+00:00', '[]', '0001-01-01 00:00:00+00:00')
             """);
 
-        var ids = Source(dir).Scan(NOW).Select(s => s.Id).ToList();
+        var ids = Source(dir).Scan(NOW).Sessions.Select(s => s.Id).ToList();
 
         await Assert.That(ids).IsEquivalentTo(["good"]);
     }
@@ -79,7 +79,7 @@ public class AntigravityScanTests
         using var dir = TempDir.Create();
         new SummaryDbFile(dir).Row("fresh", Ago(60)).Row("stale", Ago(TimeSpan.FromHours(7)));
 
-        await Assert.That(Source(dir).Scan(NOW).Select(s => s.Id)).IsEquivalentTo(["fresh"]);
+        await Assert.That(Source(dir).Scan(NOW).Sessions.Select(s => s.Id)).IsEquivalentTo(["fresh"]);
     }
 
     [Test]
@@ -88,7 +88,7 @@ public class AntigravityScanTests
         using var dir = TempDir.Create();
         new SummaryDbFile(dir).Row("older", Ago(600)).Row("newer", Ago(60));
 
-        await Assert.That(string.Join(",", Source(dir).Scan(NOW).Select(s => s.Id))).IsEqualTo("newer,older");
+        await Assert.That(string.Join(",", Source(dir).Scan(NOW).Sessions.Select(s => s.Id))).IsEqualTo("newer,older");
     }
 
     [Test]
@@ -98,10 +98,10 @@ public class AntigravityScanTests
         var db = new SummaryDbFile(dir).Row("c1", Ago(30), SummaryDbFile.RUNNING);
         var source = Source(dir);
 
-        await Assert.That(source.Scan(Ago(20)).Single().State).IsEqualTo(SessionState.Working);
+        await Assert.That(source.Scan(Ago(20)).Sessions.Single().State).IsEqualTo(SessionState.Working);
 
         db.Row("c1", Ago(10)).Row("c2", Ago(10), title: "Second one");
-        var after = source.Scan(Ago(5));
+        var after = source.Scan(Ago(5)).Sessions;
 
         await Assert.That(after.Select(s => s.State)).IsEquivalentTo([SessionState.Idle, SessionState.Idle]);
         await Assert.That(after.Select(s => s.Title)).Contains("Second one");
@@ -119,18 +119,18 @@ public class AntigravityScanTests
             var swap = new SummaryDbFile(other).Row("c1", Ago(60), title: "bbbb");
             var source = Source(dir);
 
-            await Assert.That(source.Scan(NOW).Single().Title).IsEqualTo("aaaa");
+            await Assert.That(source.Scan(NOW).Sessions.Single().Title).IsEqualTo("aaaa");
 
             var writtenAt = File.GetLastWriteTimeUtc(db.FullPath);
             await Assert.That(new FileInfo(swap.FullPath).Length).IsEqualTo(new FileInfo(db.FullPath).Length);
             File.Copy(swap.FullPath, db.FullPath, overwrite: true);
             File.SetLastWriteTimeUtc(db.FullPath, writtenAt);
 
-            await Assert.That(source.Scan(NOW).Single().Title).IsEqualTo("aaaa");
+            await Assert.That(source.Scan(NOW).Sessions.Single().Title).IsEqualTo("aaaa");
 
             File.SetLastWriteTimeUtc(db.FullPath, writtenAt.AddSeconds(1));
 
-            await Assert.That(source.Scan(NOW).Single().Title).IsEqualTo("bbbb");
+            await Assert.That(source.Scan(NOW).Sessions.Single().Title).IsEqualTo("bbbb");
         }
         finally
         {
@@ -167,7 +167,7 @@ public class AntigravityScanTests
         db.Row("c1", Ago(5), SummaryDbFile.RUNNING);
         await Assert.That(File.Exists(db.FullPath + "-wal")).IsTrue();
 
-        var session = Source(dir).Scan(NOW).Single();
+        var session = Source(dir).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.State).IsEqualTo(SessionState.Working);
     }
@@ -179,10 +179,10 @@ public class AntigravityScanTests
         var db = new SummaryDbFile(dir).Row("c1", Ago(60));
         var source = Source(dir);
 
-        await Assert.That(source.Scan(NOW)).Count().IsEqualTo(1);
+        await Assert.That(source.Scan(NOW).Sessions).Count().IsEqualTo(1);
 
         File.Delete(db.FullPath);
 
-        await Assert.That(source.Scan(NOW)).IsEmpty();
+        await Assert.That(source.Scan(NOW).Sessions).IsEmpty();
     }
 }

@@ -1,7 +1,7 @@
 // dev server: serves dist/ plus a mock /api/roster and /api/events (SSE)
 // fed by a simulated fleet. scenario switches for screenshots and testing:
 //   GET /__mock/scenario?name=live|empty|down
-//   GET /__mock/source?agent=cursor&status=ok|failing|absent
+//   GET /__mock/source?agent=cursor&status=ok|failing|degraded|absent
 // hooks for measuring and filming motion (dev server only):
 //   GET /__mock/freeze?on=1|0     stop or resume the simulated changes
 //   GET /__mock/shuffle           every session changes state and order at once
@@ -35,7 +35,7 @@ const crowd = Number(flag("crowd") ?? 0);
 if (crowd > 0) world.crowd(crowd);
 const SESSION_STATES = ["working", "needs_you", "idle"] as const;
 let scenario: Scenario = SCENARIOS.find((s) => s === flag("scenario")) ?? "live";
-const SOURCE_STATUSES = ["ok", "failing", "absent"] as const;
+const SOURCE_STATUSES = ["ok", "failing", "degraded", "absent"] as const;
 const streams = new Set<ServerResponse>();
 
 const TYPES: Record<string, string> = {

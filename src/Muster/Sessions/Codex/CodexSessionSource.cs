@@ -23,10 +23,11 @@ public sealed class CodexSessionSource : ISessionSource
     // for tests: what every followed rollout holds right now
     internal IEnumerable<CodexRolloutState> TrackedStates() => _trackers.Values.Select(t => t.State);
 
-    public IReadOnlyList<SessionSnapshot> Scan(DateTimeOffset now)
+    public ScanResult Scan(DateTimeOffset now)
     {
         var live = new List<(CodexRolloutState State, DateTimeOffset WrittenAt)>();
         var seen = new HashSet<string>();
+        var skipped = 0;
         var cutoff = now - _activeWindow;
         foreach (var file in _finder.Find(now))
         {
@@ -42,7 +43,12 @@ public sealed class CodexSessionSource : ISessionSource
                 _trackers[file.FullName] = tracker = new CodexRolloutTracker(file.FullName);
             }
 
-            tracker.Refresh(file);
+            tracker.Refresh(file, now);
+            if (tracker.Unreadable)
+            {
+                skipped++;
+            }
+
             // children never build a snapshot, so their line times are pruned here with everyone's
             PulseBuckets.Prune(tracker.State.LineSeconds, now);
             if (tracker.State.Id is not null)
@@ -56,7 +62,7 @@ public sealed class CodexSessionSource : ISessionSource
             _trackers.Remove(gone);
         }
 
-        return Snapshots(live, now);
+        return new ScanResult(Snapshots(live, now), skipped);
     }
 
     List<SessionSnapshot> Snapshots(List<(CodexRolloutState State, DateTimeOffset WrittenAt)> live, DateTimeOffset now)

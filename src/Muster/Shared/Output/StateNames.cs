@@ -25,6 +25,7 @@ public static class StateNames
     public static string Wire(SourceHealth health) => health switch
     {
         SourceHealth.Failing => "failing",
+        SourceHealth.Degraded => "degraded",
         SourceHealth.Absent => "absent",
         _ => "ok",
     };

@@ -19,7 +19,7 @@ public class CodexPulseTests
             .Reasoning(Ago(TimeSpan.FromMinutes(31)))
             .Touch(Ago(10));
 
-        var pulse = new CodexSessionSource(dir.Path, WINDOW).Scan(NOW).Single().Pulse;
+        var pulse = new CodexSessionSource(dir.Path, WINDOW).Scan(NOW).Sessions.Single().Pulse;
 
         await Assert.That(pulse.Count).IsEqualTo(SessionSnapshot.PULSE_MINUTES);
         await Assert.That(pulse[29]).IsEqualTo(2);
@@ -37,9 +37,9 @@ public class CodexPulseTests
         new RolloutFile(dir, Ago(TimeSpan.FromMinutes(40)), "s1").Reasoning(Ago(30)).Touch(Ago(30));
         var source = new CodexSessionSource(dir.Path, WINDOW);
 
-        await Assert.That(source.Scan(NOW).Single().Pulse[29]).IsEqualTo(1);
+        await Assert.That(source.Scan(NOW).Sessions.Single().Pulse[29]).IsEqualTo(1);
 
-        var later = source.Scan(NOW + TimeSpan.FromMinutes(5)).Single().Pulse;
+        var later = source.Scan(NOW + TimeSpan.FromMinutes(5)).Sessions.Single().Pulse;
 
         await Assert.That(later[29]).IsEqualTo(0);
         await Assert.That(later[24]).IsEqualTo(1);

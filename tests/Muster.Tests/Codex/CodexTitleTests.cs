@@ -5,7 +5,7 @@ namespace Muster.Tests.Codex;
 
 public class CodexTitleTests
 {
-    static string TitleOf(TempDir dir) => new CodexSessionSource(dir.Path, WINDOW).Scan(NOW).Single().Title;
+    static string TitleOf(TempDir dir) => new CodexSessionSource(dir.Path, WINDOW).Scan(NOW).Sessions.Single().Title;
 
     [Test]
     public async Task Index_name_wins()
@@ -31,10 +31,10 @@ public class CodexTitleTests
 
         using (new FileStream(index, FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            await Assert.That(source.Scan(NOW).Single().Title).IsEqualTo("fix the thing");
+            await Assert.That(source.Scan(NOW).Sessions.Single().Title).IsEqualTo("fix the thing");
         }
 
-        await Assert.That(source.Scan(NOW).Single().Title).IsEqualTo("Named thread");
+        await Assert.That(source.Scan(NOW).Sessions.Single().Title).IsEqualTo("Named thread");
     }
 
     [Test]
@@ -81,7 +81,7 @@ public class CodexTitleTests
         new RolloutFile(dir, Ago(300), "s1").AssistantMessage(Ago(20), "done \u001b[31m\u202Ered").Touch(Ago(30));
         dir.Write("session_index.jsonl", """{"id":"s1","thread_name":"\u001b[1mbold\u001b[0m \u2066name"}""" + "\n");
 
-        var session = new CodexSessionSource(dir.Path, WINDOW).Scan(NOW).Single();
+        var session = new CodexSessionSource(dir.Path, WINDOW).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.Title).IsEqualTo("[1mbold[0m name");
         await Assert.That(DisplayTextTests.IsSafe(session.Activity ?? "")).IsTrue();
@@ -109,7 +109,7 @@ public class CodexTitleTests
 
         file.TaskStarted(Ago(100)).Touch(Ago(30));
 
-        var session = new CodexSessionSource(dir.Path, WINDOW).Scan(NOW).Single();
+        var session = new CodexSessionSource(dir.Path, WINDOW).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.Title).IsEqualTo("head prompt survives");
         await Assert.That(session.State).IsEqualTo(Muster.Sessions.SessionState.Working);

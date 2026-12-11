@@ -55,7 +55,7 @@ Keys, when you are not typing in a field:
 
 Search matches title, project, branch, agent, model and activity. Every word has to match, case ignored, and it stacks with the agent filter in both views. The tab title, favicon, tally and notifications always count the whole roster, whatever is filtered.
 
-A strip whose context window is 85% full or more says so in words (`context 91%`). If one agent's reader keeps failing on the server, the header shows a chip naming it (`cursor reader failing`); the `?` panel lists every reader with its status and session count.
+A strip whose context window is 85% full or more says so in words (`context 91%`). If one agent's reader keeps failing on the server, or skips files it can't read, the header shows a chip naming it (`cursor reader failing`, `grok could not read some files`); the `?` panel lists every reader with its status and session count.
 
 Chromium browsers offer to install the page as an app (the install icon in the address bar), which gives it its own window and taskbar entry. It still needs `muster` running: there is no offline mode.
 

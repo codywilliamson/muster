@@ -17,7 +17,7 @@ public class GrokPulseTests
             .AgentMessage(Ago(20), "b")
             .Touch(Ago(20));
 
-        var pulse = new GrokSessionSource(dir.Path, WINDOW).Scan(NOW).Single().Pulse;
+        var pulse = new GrokSessionSource(dir.Path, WINDOW).Scan(NOW).Sessions.Single().Pulse;
 
         await Assert.That(pulse.Count).IsEqualTo(SessionSnapshot.PULSE_MINUTES);
         await Assert.That(pulse[^1]).IsEqualTo(2);

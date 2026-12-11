@@ -44,7 +44,7 @@ public class CursorReadOnlyTests
 
         var before = DirSnapshot.Of(dir.Path);
 
-        var snapshots = new CursorSessionSource(dir.Path, WINDOW, Owner.CLOSED).Scan(NOW);
+        var snapshots = new CursorSessionSource(dir.Path, WINDOW, Owner.CLOSED).Scan(NOW).Sessions;
 
         await Assert.That(snapshots.Select(s => s.Id)).IsEquivalentTo(["in-db"]);
         await Assert.That(DirSnapshot.Of(dir.Path)).IsEquivalentTo(before);
@@ -60,7 +60,7 @@ public class CursorReadOnlyTests
         using var writer = data.Hold();
         data.Add(new FakeComposer("in-wal", Ago(5)));
 
-        var snapshots = new CursorSessionSource(data.Root, WINDOW, Owner.RUNNING).Scan(NOW);
+        var snapshots = new CursorSessionSource(data.Root, WINDOW, Owner.RUNNING).Scan(NOW).Sessions;
 
         await Assert.That(snapshots.Select(s => s.Id)).IsEquivalentTo(["in-wal", "in-db"]);
     }
@@ -72,7 +72,7 @@ public class CursorReadOnlyTests
         var before = DirSnapshot.Of(data.Root);
         var source = new CursorSessionSource(data.Root, WINDOW, Owner.RUNNING);
 
-        await Assert.That(source.Scan(NOW).Count).IsEqualTo(1);
+        await Assert.That(source.Scan(NOW).Sessions.Count).IsEqualTo(1);
         source.Scan(NOW + TimeSpan.FromSeconds(1));
 
         await Assert.That(DirSnapshot.Of(data.Root)).IsEquivalentTo(before);

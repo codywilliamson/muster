@@ -21,7 +21,7 @@ public class AntigravityFieldTests
         using var dir = TempDir.Create();
         new SummaryDbFile(dir).Row("c1", Ago(60), workspaces: workspaces);
 
-        var session = new AntigravitySessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW).Single();
+        var session = new AntigravitySessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.Cwd).IsEqualTo(cwd);
         await Assert.That(session.Project).IsEqualTo(project);
@@ -43,7 +43,7 @@ public class AntigravityFieldTests
         using var dir = TempDir.Create();
         new SummaryDbFile(dir).Row("c1", Ago(60), title: "\u001b[2Jwipe \u202Eevil\u0000");
 
-        var session = new AntigravitySessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW).Single();
+        var session = new AntigravitySessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW).Sessions.Single();
 
         await Assert.That(session.Title).IsEqualTo("[2Jwipe evil");
     }

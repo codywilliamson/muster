@@ -12,7 +12,7 @@ public class CodexActivityTests
         var file = new RolloutFile(dir, Ago(300), "s1").TaskStarted(Ago(200));
         write(file);
         file.Touch(Ago(10));
-        return new CodexSessionSource(dir.Path, WINDOW).Scan(NOW).Single().Activity;
+        return new CodexSessionSource(dir.Path, WINDOW).Scan(NOW).Sessions.Single().Activity;
     }
 
     [Test]
@@ -92,6 +92,6 @@ public class CodexActivityTests
         using var dir = TempDir.Create();
         new RolloutFile(dir, Ago(300), "s1").TaskStarted(Ago(200)).TaskComplete(Ago(100)).Touch(Ago(100));
 
-        await Assert.That(new CodexSessionSource(dir.Path, WINDOW).Scan(NOW).Single().Activity).IsNull();
+        await Assert.That(new CodexSessionSource(dir.Path, WINDOW).Scan(NOW).Sessions.Single().Activity).IsNull();
     }
 }

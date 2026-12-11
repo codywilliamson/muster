@@ -4,32 +4,38 @@
     {
       "agent": "claude",
       "status": "ok",
-      "sessions": 3
+      "sessions": 3,
+      "skipped": 0
     },
     {
       "agent": "codex",
       "status": "ok",
-      "sessions": 1
+      "sessions": 1,
+      "skipped": 0
     },
     {
       "agent": "antigravity",
       "status": "ok",
-      "sessions": 1
+      "sessions": 1,
+      "skipped": 0
     },
     {
       "agent": "opencode",
       "status": "ok",
-      "sessions": 1
+      "sessions": 1,
+      "skipped": 0
     },
     {
       "agent": "cursor",
       "status": "ok",
-      "sessions": 1
+      "sessions": 1,
+      "skipped": 0
     },
     {
       "agent": "grok",
-      "status": "ok",
-      "sessions": 1
+      "status": "degraded",
+      "sessions": 1,
+      "skipped": 2
     }
   ],
   "sessions": [

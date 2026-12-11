@@ -21,7 +21,7 @@ public class ReadOnlySqliteTests
         db.Run("PRAGMA journal_mode=WAL");
         db.Session("s1", NOW.AddMinutes(-1));
 
-        await AssertScanWritesNothing(db.DbPath, () => new OpencodeSessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW));
+        await AssertScanWritesNothing(db.DbPath, () => new OpencodeSessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW).Sessions);
     }
 
     [Test]
@@ -30,7 +30,7 @@ public class ReadOnlySqliteTests
         using var dir = TempDir.Create();
         var db = new SummaryDbFile(dir).Row("c1", NOW.AddMinutes(-1));
 
-        await AssertScanWritesNothing(db.FullPath, () => new AntigravitySessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW));
+        await AssertScanWritesNothing(db.FullPath, () => new AntigravitySessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW).Sessions);
     }
 
     [Test]
@@ -49,7 +49,7 @@ public class ReadOnlySqliteTests
 
         var before = DirSnapshot.Of(dir.Path);
 
-        var sessions = new OpencodeSessionSource(dir.Path, WINDOW, Owner.CLOSED).Scan(NOW);
+        var sessions = new OpencodeSessionSource(dir.Path, WINDOW, Owner.CLOSED).Scan(NOW).Sessions;
 
         await Assert.That(sessions.Select(s => s.Id)).IsEquivalentTo(["in-db"]);
         await Assert.That(DirSnapshot.Of(dir.Path)).IsEquivalentTo(before);
@@ -65,7 +65,7 @@ public class ReadOnlySqliteTests
         using var writer = db.Hold();
         db.Session("in-wal", NOW.AddMinutes(-5));
 
-        var sessions = new OpencodeSessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW);
+        var sessions = new OpencodeSessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW).Sessions;
 
         await Assert.That(sessions.Select(s => s.Id)).IsEquivalentTo(["in-wal", "in-db"]);
     }
@@ -84,7 +84,7 @@ public class ReadOnlySqliteTests
 
         var before = DirSnapshot.Of(dir.Path);
 
-        var sessions = new AntigravitySessionSource(dir.Path, WINDOW, Owner.CLOSED).Scan(NOW);
+        var sessions = new AntigravitySessionSource(dir.Path, WINDOW, Owner.CLOSED).Scan(NOW).Sessions;
 
         await Assert.That(sessions.Select(s => s.Id)).IsEquivalentTo(["in-db"]);
         await Assert.That(DirSnapshot.Of(dir.Path)).IsEquivalentTo(before);
@@ -98,7 +98,7 @@ public class ReadOnlySqliteTests
         using var writer = db.Hold();
         db.Row("in-wal", NOW.AddMinutes(-5));
 
-        var sessions = new AntigravitySessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW);
+        var sessions = new AntigravitySessionSource(dir.Path, WINDOW, Owner.RUNNING).Scan(NOW).Sessions;
 
         await Assert.That(sessions.Select(s => s.Id)).IsEquivalentTo(["in-wal", "in-db"]);
     }

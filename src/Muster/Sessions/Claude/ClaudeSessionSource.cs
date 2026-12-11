@@ -31,11 +31,13 @@ public sealed class ClaudeSessionSource : ISessionSource
 
     public AgentKind Agent => AgentKind.Claude;
 
-    public IReadOnlyList<SessionSnapshot> Scan(DateTimeOffset now)
+    public ScanResult Scan(DateTimeOffset now)
     {
         var snapshots = new List<SessionSnapshot>();
         var live = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var entry in _registry.Read())
+        var entries = _registry.Read(now);
+        var skipped = _registry.Skipped;
+        foreach (var entry in entries)
         {
             if (live.Contains(entry.SessionId))
             {
@@ -54,7 +56,8 @@ public sealed class ClaudeSessionSource : ISessionSource
             }
             catch (Exception)
             {
-                // one broken session never takes the others down
+                // one broken session never takes the others down, but it is missing, so it is counted
+                skipped++;
             }
         }
 
@@ -65,7 +68,7 @@ public sealed class ClaudeSessionSource : ISessionSource
         }
 
         snapshots.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
-        return snapshots;
+        return new ScanResult(snapshots, skipped);
     }
 
     SessionSnapshot Build(RegistryEntry entry, DateTimeOffset now)

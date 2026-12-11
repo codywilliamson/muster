@@ -6,7 +6,10 @@ static class CodexRolloutHead
     const int HEAD_MAX_BYTES = 1024 * 1024;
     const byte NEWLINE = (byte)'\n';
 
-    public static void Read(string path, CodexRolloutState state)
+    // true when the file is unreadable, or has complete lines but none of them is a session_meta, and null when a
+    // transient failure (a lock) means this read says nothing. an empty file or a half-written first line is a
+    // writer still going, not a failure
+    public static bool? Read(string path, CodexRolloutState state)
     {
         try
         {
@@ -20,6 +23,7 @@ static class CodexRolloutHead
             }
 
             var rest = buffer.AsSpan(0, filled);
+            var sawCompleteLine = false;
             while (state.Id is null || state.FirstUserText is null)
             {
                 var end = rest.IndexOf(NEWLINE);
@@ -29,6 +33,7 @@ static class CodexRolloutHead
                     break;
                 }
 
+                sawCompleteLine = true;
                 var line = rest[..end].TrimEnd((byte)'\r');
                 if (!line.IsEmpty)
                 {
@@ -37,12 +42,16 @@ static class CodexRolloutHead
 
                 rest = rest[(end + 1)..];
             }
+
+            return sawCompleteLine && state.Id is null;
         }
         catch (IOException)
         {
+            return null;
         }
         catch (UnauthorizedAccessException)
         {
+            return true;
         }
     }
 }
