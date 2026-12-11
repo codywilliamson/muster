@@ -191,15 +191,6 @@
     inline-size: 100%;
   }
 
-  .search {
-    order: 4;
-    max-inline-size: none;
-  }
-
-  .tools {
-    order: 4;
-  }
-
   .filter {
     order: 5;
   }
@@ -384,4 +375,16 @@
 
 .bell[data-state="blocked"] .bell-strike {
   display: inline;
+}
+
+/* narrow: the search takes the row it shares with the tools */
+@media (max-width: 40rem) {
+  .search {
+    order: 4;
+    max-inline-size: none;
+  }
+
+  .tools {
+    order: 4;
+  }
 }
