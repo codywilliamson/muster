@@ -8,9 +8,6 @@ sealed class OpencodeDatabase(string path, Func<bool> ownerRunning)
     const int MAX_SESSIONS = 300;
     const int BUSY_TIMEOUT_MS = 250;
     const long MS_PER_MINUTE = 60_000;
-    // sqlite primary codes: busy, locked, cantopen
-    static readonly int[] TRANSIENT_CODES = [5, 6, 14];
-    const int PRIMARY_CODE_MASK = 0xFF;
 
     public OpencodeReadResult Read(DateTimeOffset now, TimeSpan window, IReadOnlyDictionary<string, OpencodeSessionData> cache)
     {
@@ -33,9 +30,19 @@ sealed class OpencodeDatabase(string path, Func<bool> ownerRunning)
         }
         catch (SqliteException error)
         {
-            return OpencodeReadResult.Failed(IsTransient(error) ? OpencodeReadStatus.Busy : OpencodeReadStatus.Broken);
+            return SqliteFailure.Of(error) switch
+            {
+                SqliteFailureKind.Transient => OpencodeReadResult.Failed(OpencodeReadStatus.Busy),
+                SqliteFailureKind.Corrupt => OpencodeReadResult.Failed(OpencodeReadStatus.Broken),
+                // a missing table is an older build: no sessions, nothing lost
+                _ => OpencodeReadResult.Failed(OpencodeReadStatus.Ok),
+            };
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (UnauthorizedAccessException)
+        {
+            return OpencodeReadResult.Failed(OpencodeReadStatus.Broken);
+        }
+        catch (Exception error) when (error is IOException or InvalidOperationException)
         {
             return OpencodeReadResult.Failed(OpencodeReadStatus.Busy);
         }
@@ -63,7 +70,7 @@ sealed class OpencodeDatabase(string path, Func<bool> ownerRunning)
                 OpencodeTurnReader.ReadPartTimes(connection, row.Id, pulseFromMs),
                 OpencodeTrailReader.Read(connection, messages));
         }
-        catch (SqliteException error) when (!IsTransient(error))
+        catch (SqliteException error) when (!SqliteFailure.IsTransient(error))
         {
             return new OpencodeSessionData(row, branch, OpencodeTurn.Empty(row.UpdatedMs), [], []);
         }
@@ -112,14 +119,11 @@ sealed class OpencodeDatabase(string path, Func<bool> ownerRunning)
                 branches[reader.GetString(0)] = reader.GetString(1);
             }
         }
-        catch (SqliteException error) when (!IsTransient(error))
+        catch (SqliteException error) when (!SqliteFailure.IsTransient(error))
         {
             branches.Clear();
         }
 
         return branches;
     }
-
-    public static bool IsTransient(SqliteException error) =>
-        TRANSIENT_CODES.Contains(error.SqliteErrorCode & PRIMARY_CODE_MASK);
 }

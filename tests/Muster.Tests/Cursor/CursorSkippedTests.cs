@@ -70,4 +70,16 @@ public class CursorSkippedTests
         await Assert.That(result.Sessions).Count().IsEqualTo(1);
         await Assert.That(result.Skipped).IsEqualTo(0);
     }
+
+    [Test]
+    public async Task Db_without_the_composer_tables_reads_as_empty_and_not_skipped()
+    {
+        using var dir = TempDir.Create();
+        CursorUserData.Create(dir, schema: "CREATE TABLE ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB);");
+
+        var result = Source(dir).Scan(NOW);
+
+        await Assert.That(result.Sessions).IsEmpty();
+        await Assert.That(result.Skipped).IsEqualTo(0);
+    }
 }

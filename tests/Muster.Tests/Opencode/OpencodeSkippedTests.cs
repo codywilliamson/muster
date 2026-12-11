@@ -72,4 +72,16 @@ public class OpencodeSkippedTests
         await Assert.That(result.Sessions).Count().IsEqualTo(1);
         await Assert.That(result.Skipped).IsEqualTo(0);
     }
+
+    [Test]
+    public async Task Db_without_the_session_table_reads_as_empty_and_not_skipped()
+    {
+        using var dir = TempDir.Create();
+        OpencodeDb.Create(dir, schema: "CREATE TABLE workspace (id text PRIMARY KEY, branch text);");
+
+        var result = Source(dir).Scan(NOW);
+
+        await Assert.That(result.Sessions).IsEmpty();
+        await Assert.That(result.Skipped).IsEqualTo(0);
+    }
 }

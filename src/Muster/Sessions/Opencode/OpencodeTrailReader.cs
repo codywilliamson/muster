@@ -56,7 +56,7 @@ static class OpencodeTrailReader
 
             return OldestFirst(newestFirst);
         }
-        catch (SqliteException error) when (!OpencodeDatabase.IsTransient(error))
+        catch (SqliteException error) when (!SqliteFailure.IsTransient(error))
         {
             return [];
         }
