@@ -14,7 +14,7 @@ What goes in differs per agent, on purpose:
 | Codex | every activity set: tool calls and replies, at the line's timestamp | the last 4 MB of the rollout |
 | Grok Build | tool calls and each turn's `agent_result` | the last 4 MB of `updates.jsonl` |
 | opencode | tool parts, at the part's `time_created` | the tool parts of the session's 20 newest messages (`MESSAGE_LOOKBACK`), read from the db, so the same on every start |
-| Cursor | the chat's last 8 bubbles that have a `createdAt`, plus the newest bubble at the chat's `lastUpdatedAt` | the same, read from the store |
+| Cursor | the chat's last 8 bubbles that carry a time (`createdAt`, or `timingInfo.clientStartTime`), plus the newest bubble at the chat's `lastUpdatedAt`. In a real store checked on 2026-12-10, 0 of 363 bubbles had `createdAt` and 26 had `timingInfo.clientStartTime`, so Cursor trails are usually short | the same, read from the store |
 | Antigravity | none | - |
 
 - Claude leaves reply text out. It narrates a sentence before nearly every call, so text would take half of 8 slots and say less than the call next to it. The turn's last text is still `activity` once the session is idle.

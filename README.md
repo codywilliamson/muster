@@ -120,7 +120,7 @@ The full command, flag and output spec is in [docs/specs/cli.md](docs/specs/cli.
 - Cursor is the IDE only. Chats from the `cursor-agent` CLI, cloud background agents, and Cursor builds older than the `composerHeaders` table don't show. Its working and needs you states haven't been observed live.
 - The Grok Build reader was built from xAI's source code, not from real session files. Grok Bot, the desktop app in `~/.grokbot`, is a different product and isn't read.
 - With Antigravity, opencode or Cursor closed, rows still in their database's WAL aren't seen until the app runs again (see What it reads).
-- The activity line can hold the command lines your agents run, including any secret typed into one. Anyone who can open the dashboard can read it.
+- The activity line and the trail (the last 8 of those lines per session) can hold the command lines your agents run, including any secret typed into one. Anyone who can open the dashboard can read it.
 - States are as fresh as the files. An agent that crashes without writing anything stays in its last state until its process or file says otherwise.
 - It sees the machine it runs on. Agents on another machine or in a container need their folders mounted and pointed at with the overrides above.
 
