@@ -55,13 +55,15 @@ export interface Session {
   trail: TrailStep[];
 }
 
-export type SourceStatus = "ok" | "failing" | "absent";
+export type SourceStatus = "ok" | "failing" | "degraded" | "absent";
 
 /** how one agent's reader is doing on the server */
 export interface SourceHealth {
   agent: AgentKind;
   status: SourceStatus;
   sessions: number;
+  /** files the reader could stat but not read; 0 from an older server */
+  skipped: number;
 }
 
 export interface Roster {
@@ -117,7 +119,7 @@ function readTrail(value: unknown): TrailStep[] {
 
 type WireSession = Omit<Session, "children" | "resume_command" | "trail"> & { children?: unknown; resume_command?: unknown; trail?: unknown };
 
-const SOURCE_STATUSES: readonly string[] = ["ok", "failing", "absent"];
+const SOURCE_STATUSES: readonly string[] = ["ok", "failing", "degraded", "absent"];
 
 function isSource(value: unknown): value is SourceHealth {
   if (!isRecord(value)) return false;
@@ -132,7 +134,7 @@ function isSource(value: unknown): value is SourceHealth {
 
 function readSources(value: unknown): SourceHealth[] {
   if (!Array.isArray(value)) return [];
-  return value.filter(isSource).map((s) => ({ agent: s.agent, status: s.status, sessions: s.sessions }));
+  return value.filter(isSource).map((s) => ({ agent: s.agent, status: s.status, sessions: s.sessions, skipped: typeof s.skipped === "number" ? s.skipped : 0 }));
 }
 
 const readResume = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value : null);

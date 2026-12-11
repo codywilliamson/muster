@@ -275,6 +275,7 @@ export function createMockWorld(rosterPath: string, withExtras: boolean): MockWo
       agent: source.agent,
       status: overrides.get(source.agent) ?? source.status,
       sessions: sessions.filter((s) => s.agent === source.agent).length,
+      skipped: source.skipped,
     }));
   }
 
