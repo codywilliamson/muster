@@ -16,6 +16,7 @@ sealed class ListPrettyWriter(TimeProvider clock) : IResultWriter<Roster>
     const string PROJECT = "project";
     const string BRANCH = "branch";
     const string AGENT = "agent";
+    const string RESUME_PREFIX = "  └ resume: ";
 
     public void Write(Roster result, TimeSpan elapsed)
     {
@@ -38,20 +39,28 @@ sealed class ListPrettyWriter(TimeProvider clock) : IResultWriter<Roster>
         {
             var cells = Cells(StateNames.Human(s.State), STATE_WIDTH - 2, Fit(s.Project, project), project, Fit(s.Branch ?? NO_BRANCH, branch), branch,
                 StateNames.Wire(s.Agent), agent, Durations.Short(now - s.StateSince));
-            Line($"{Glyph(s.State)} {cells}{GAP}{Activity(s, activity)}");
+            Line($"{StateGlyph.Markup(s.State)} {cells}{GAP}{Activity(s, activity)}");
             ListChildLines.Write(s.Children, Terminal.Size.Columns - 1);
+            WriteResume(s, Terminal.Size.Columns - 1);
+        }
+
+        foreach (var source in result.Sources.Where(source => source.Status == SourceHealth.Failing))
+        {
+            Line($"[yellow]![/] [dim]{StateNames.Wire(source.Agent)} scans are failing, its rows are the last good ones[/]");
+        }
+    }
+
+    // only where the human has to go back to the session, and only whole: a cut command is worse than none
+    static void WriteResume(SessionSnapshot s, int width)
+    {
+        if (s.State == SessionState.NeedsYou && s.ResumeCommand is { } command && RESUME_PREFIX.Length + command.Length <= width)
+        {
+            Line($"[dim]{RESUME_PREFIX}{MarkupText.Escape(command)}[/]");
         }
     }
 
     static string Cells(string state, int stateWidth, string project, int projectWidth, string branch, int branchWidth, string agent, int agentWidth, string age) =>
         MarkupText.Escape($"{state.PadRight(stateWidth)}{GAP}{project.PadRight(projectWidth)}{GAP}{branch.PadRight(branchWidth)}{GAP}{agent.PadRight(agentWidth)}{GAP}{age,AGE_WIDTH}");
-
-    public static string Glyph(SessionState state) => state switch
-    {
-        SessionState.NeedsYou => "[bold yellow]●[/]",
-        SessionState.Working => "[green]●[/]",
-        _ => "[dim]○[/]",
-    };
 
     static string Activity(SessionSnapshot s, int width)
     {

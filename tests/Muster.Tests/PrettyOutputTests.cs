@@ -6,7 +6,7 @@ namespace Muster.Tests;
 // pretty ls rendered into a fixed-width buffer
 public class PrettyOutputTests
 {
-    static readonly Roster Sample = new(Sessions.T0,
+    static readonly Roster Sample = new(Sessions.T0, [],
     [
         Sessions.Make("n", SessionState.NeedsYou, stateMinutesAgo: 2, project: "relay") with { Branch = "fix/relay", Activity = "Bash: git push" },
         Sessions.Make("w", SessionState.Working, stateMinutesAgo: 0, agent: AgentKind.Codex, project: "ranker") with { Branch = "perf/bench", Activity = "Edit: Ranker.cs" },
@@ -25,8 +25,24 @@ public class PrettyOutputTests
         await Assert.That(string.Join('\n', terminal.Out.Split('\n').Select(l => l.TrimEnd()))).IsEqualTo("""
             state        project  branch      agent    age  activity
             ● needs you  relay    fix/relay   claude    2m  Bash: git push
+              └ resume: claude --resume n
             ● working    ranker   perf/bench  codex     0s  Edit: Ranker.cs
             ○ idle       infra    -           claude    3h  tidy dns records
+
+            """.Lf());
+    }
+
+    [Test, NotInParallel(InProcess.CONSOLE)]
+    public async Task Ls_names_a_failing_source_under_the_table()
+    {
+        using var terminal = FakeTerminal.Open(80);
+
+        Write(Sample with { Sessions = [Sample.Sessions[2]], Sources = [new(AgentKind.Claude, SourceHealth.Ok, 1), new(AgentKind.Codex, SourceHealth.Failing, 0), new(AgentKind.Grok, SourceHealth.Absent, 0)] });
+
+        await Assert.That(string.Join('\n', terminal.Out.Split('\n').Select(l => l.TrimEnd()))).IsEqualTo("""
+            state        project  branch  agent    age  activity
+            ○ idle       infra    -       claude    3h  tidy dns records
+            ! codex scans are failing, its rows are the last good ones
 
             """.Lf());
     }
@@ -65,7 +81,7 @@ public class PrettyOutputTests
 
         var lines = terminal.Out.Split('\n');
         await Assert.That(lines[0]).Contains("agent         age");
-        await Assert.That(lines[4]).Contains("antigravity    5h");
+        await Assert.That(lines[5]).Contains("antigravity    5h");
     }
 
     [Test, NotInParallel(InProcess.CONSOLE)]
@@ -96,7 +112,7 @@ public class PrettyOutputTests
     {
         using var terminal = FakeTerminal.Open(80);
 
-        Write(new Roster(Sessions.T0, []));
+        Write(new Roster(Sessions.T0, [], []));
 
         await Assert.That(terminal.Out.Lf()).IsEqualTo("no live agent sessions right now\n");
     }
