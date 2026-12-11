@@ -32,6 +32,8 @@ Each archive has a `.sha256` file and a build provenance attestation, checked wi
 
 The board racks every session as a strip, loudest first: needs you, just finished, working, standing by. The Map view draws the same roster grouped by project. Clicking a strip copies its folder path. When the agent has a resume command, the `resume` button on the strip (and in a map node's detail card) copies that instead, so you can paste it into a terminal and land back in the session.
 
+A strip whose agent reports a trail has a small `trail` button at the end of its activity line. It opens a drawer under the strip with the session's last steps, up to 8, newest first, each with its age (`2m ago`). The step a working session is on right now is marked, so a build that has sat at `6m ago` reads as stuck without opening its terminal. The `+N sub` button opens the same drawer, which lists the subagents under the trail. The drawer stays open while the board updates. In the Map view a node's detail card shows the last three steps. A session with no trail has no button and looks as it did before.
+
 Muster can reach you when the tab is in the background, and none of it is on until you ask. The bell in the header turns on desktop notifications: the browser asks for permission on that click, and from then on a session that starts needing you sends one notification. Clicking it brings the tab forward and jumps to that strip. The `?` panel has two more switches, one to also alert when a turn finishes and one for a soft chime. Nothing fires while the dashboard is the tab you are looking at, and nothing fires for sessions that were already waiting when you opened it. The settings live in the browser's localStorage. Browsers only allow notifications on `localhost`, `127.0.0.1` or https, so on a plain-http LAN address the bell shows as unavailable and says why. A notification carries the session title, agent, project and activity line, so it can show a command line on your lock screen.
 
 Keys, when you are not typing in a field:
@@ -42,6 +44,7 @@ Keys, when you are not typing in a field:
 | `j` `k` or arrows | move between sessions in display order |
 | `c` | copy the focused session's resume command, or its path when it has none |
 | `Enter` | copy the focused session's folder path |
+| `.` | open or close the focused session's trail and subagents |
 | `Esc` | clear the search, close the `?` panel |
 | `?` | keys, alert switches and reader status |
 
