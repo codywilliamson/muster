@@ -21,6 +21,8 @@ sealed class CodexRolloutState
     public DateTimeOffset? StateSince { get; set; }
     public string? Activity { get; set; }
     public string? FirstUserText { get; set; }
+    // every activity set so far, newest last. it outlives the turn, unlike Activity
+    public ActivityTrail Trail { get; } = new();
 
     // unix seconds of every line seen, pruned to the pulse window when a snapshot is built
     public Queue<long> LineSeconds { get; } = new();

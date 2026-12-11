@@ -94,7 +94,7 @@ static class CodexLineReader
                     ApplyEvent(state, payload, kind, stamp);
                     break;
                 case TYPE_RESPONSE:
-                    ApplyResponse(state, payload, kind);
+                    ApplyResponse(state, payload, kind, stamp);
                     break;
             }
 
@@ -121,7 +121,7 @@ static class CodexLineReader
                 ApplyTokens(state, payload);
                 break;
             case EVENT_AGENT_MESSAGE:
-                SetActivity(state, CodexActivityText.Snippet(CodexJson.String(payload, "message")));
+                SetActivity(state, CodexActivityText.Snippet(CodexJson.String(payload, "message")), stamp);
                 break;
         }
     }
@@ -131,6 +131,7 @@ static class CodexLineReader
         state.TurnActive = false;
         state.StateSince = stamp ?? state.StateSince;
         state.Activity = string.IsNullOrEmpty(lastMessage) ? null : lastMessage;
+        AddToTrail(state, lastMessage, stamp);
     }
 
     static void ApplyTokens(CodexRolloutState state, JsonElement payload)
@@ -147,31 +148,42 @@ static class CodexLineReader
         state.ContextWindow = CodexJson.Long(info, "model_context_window") ?? state.ContextWindow;
     }
 
-    static void ApplyResponse(CodexRolloutState state, JsonElement payload, string? kind)
+    static void ApplyResponse(CodexRolloutState state, JsonElement payload, string? kind, DateTimeOffset? stamp)
     {
         switch (kind)
         {
             case ITEM_FUNCTION_CALL:
                 SetActivity(state, CodexActivityText.FunctionCall(
                     CodexJson.String(payload, "name") ?? "tool",
-                    CodexJson.String(payload, "arguments")));
+                    CodexJson.String(payload, "arguments")), stamp);
                 break;
             case ITEM_CUSTOM_CALL:
                 SetActivity(state, CodexActivityText.CustomCall(
                     CodexJson.String(payload, "name") ?? "tool",
-                    CodexJson.String(payload, "input")));
+                    CodexJson.String(payload, "input")), stamp);
                 break;
             case ITEM_MESSAGE when CodexJson.String(payload, "role") == ROLE_ASSISTANT:
-                SetActivity(state, CodexActivityText.Snippet(MessageText(payload)));
+                SetActivity(state, CodexActivityText.Snippet(MessageText(payload)), stamp);
                 break;
         }
     }
 
-    static void SetActivity(CodexRolloutState state, string text)
+    static void SetActivity(CodexRolloutState state, string text, DateTimeOffset? stamp)
     {
         if (text.Length > 0)
         {
             state.Activity = text;
+            AddToTrail(state, text, stamp);
+        }
+    }
+
+    // a line with no timestamp can't be placed, so it is left out. codex writes a reply as an event, a response
+    // item and the turn's last message: the trail folds the repeats into one step
+    static void AddToTrail(CodexRolloutState state, string? text, DateTimeOffset? stamp)
+    {
+        if (stamp is { } at)
+        {
+            state.Trail.Add(at, text);
         }
     }
 
