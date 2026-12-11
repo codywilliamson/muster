@@ -252,4 +252,21 @@ public class CursorRunMarkerTests
         await Assert.That(snapshot.State).IsEqualTo(SessionState.Working);
         await Assert.That(snapshot.Stale).IsFalse();
     }
+
+    [Test]
+    public async Task Marked_growing_run_created_before_the_window_is_not_dropped()
+    {
+        var created = (NOW - TimeSpan.FromHours(8)).ToUnixTimeMilliseconds();
+        static CursorDetail Detail(long length) => new(null, false, null, null, null, 0, null, [], UnfinishedRun: true, StateLength: length);
+        CursorComposer Composer(string id, string? parent, long length) => new(
+            new CursorHeader(id, null, null, null, parent, created, created, false, null, true, false, false, null), Detail(length));
+        var builder = new CursorSnapshotBuilder(new CursorWorkspaceFolders(Path.Combine(Path.GetTempPath(), "muster-no-such-dir")));
+        builder.Build([Composer("p1", null, 900), Composer("k1", "p1", 6013)], NOW, WINDOW);
+
+        var later = NOW + TimeSpan.FromMinutes(1);
+        var snapshot = builder.Build([Composer("p1", null, 900), Composer("k1", "p1", 6200)], later, WINDOW).Single();
+
+        await Assert.That(snapshot.Subagents).IsEqualTo(1);
+        await Assert.That(snapshot.State).IsEqualTo(SessionState.Working);
+    }
 }

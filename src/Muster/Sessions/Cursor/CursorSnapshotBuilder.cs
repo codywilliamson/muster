@@ -16,9 +16,17 @@ sealed class CursorSnapshotBuilder(CursorWorkspaceFolders folders)
 
     public List<SessionSnapshot> Build(IReadOnlyList<CursorComposer> composers, DateTimeOffset now, TimeSpan window)
     {
-        var cutoffMs = (now - window).ToUnixTimeMilliseconds();
-        var live = composers.Where(c => c.Header.UpdatedMs >= cutoffMs).ToList();
-        ForgetMissing(live);
+        var cutoff = now - window;
+        // a marked run with no lastUpdatedAt can be older than the window and still growing, so it is watched
+        // (and its growth seen) before the window decides. createdAt alone never drops it
+        var watched = composers.Where(c => c.Header.UpdatedMs >= cutoff.ToUnixTimeMilliseconds() || NoStoredWriteTime(c)).ToList();
+        foreach (var composer in watched)
+        {
+            Observe(composer, now);
+        }
+
+        var live = InWindow(watched, cutoff);
+        ForgetMissing(watched);
         var readings = new Dictionary<string, CursorReading>();
         // children first: a working subagent keeps the parent that waits on it from going quiet
         foreach (var child in live.Where(c => c.Header.ParentId is not null))
@@ -77,7 +85,23 @@ sealed class CursorSnapshotBuilder(CursorWorkspaceFolders folders)
         return track.StateChangedAt is { } grew && grew > checkpoint ? grew : checkpoint;
     }
 
-    CursorReading Track(CursorComposer composer, DateTimeOffset now, bool childWorking)
+    static bool NoStoredWriteTime(CursorComposer c) => !c.Header.UpdatedKnown && (c.Generating || c.Blocking);
+
+    // a composer is in the window by its freshest sign of life. a root that waits on one in the window stays with it
+    List<CursorComposer> InWindow(List<CursorComposer> watched, DateTimeOffset cutoff)
+    {
+        var recent = watched.Where(c => Recency(c, _tracks[c.Header.Id]) >= cutoff).ToList();
+        var parentOf = watched.ToDictionary(c => c.Header.Id, c => c.Header.ParentId);
+        var waiting = recent
+            .Where(c => c.Header.ParentId is not null)
+            .Select(c => ParentChain.Root(c.Header.ParentId!, parentOf))
+            .ToHashSet();
+        return watched
+            .Where(c => recent.Contains(c) || (waiting.Contains(c.Header.Id) && NoStoredWriteTime(c)))
+            .ToList();
+    }
+
+    void Observe(CursorComposer composer, DateTimeOffset now)
     {
         if (!_tracks.TryGetValue(composer.Header.Id, out var track))
         {
@@ -85,6 +109,11 @@ sealed class CursorSnapshotBuilder(CursorWorkspaceFolders folders)
         }
 
         track.Observe(composer.Detail?.BubbleCount ?? 0, composer.Header.UpdatedMs, composer.Detail?.StateLength, now);
+    }
+
+    CursorReading Track(CursorComposer composer, DateTimeOffset now, bool childWorking)
+    {
+        var track = _tracks[composer.Header.Id];
         var reading = Read(composer, track, now, childWorking);
         track.SetState(reading.State, reading.RecencyAt);
         return reading;
