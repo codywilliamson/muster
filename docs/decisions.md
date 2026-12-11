@@ -2,6 +2,41 @@
 
 Newest first. Each entry says what was decided, why, and the evidence. Superseded entries stay, marked as such.
 
+## 2026-12-10: the board moves only when something changed, on one set of motion tokens
+
+The dashboard now animates, and the rule is narrow: something moves only because it changed, so the eye can land on the change without reading. A strip that changes bay travels there, the strips in between slide over, a new session fades in, a gone one fades out, and nothing else moves. If the tab is hidden nothing animates and the strips that changed bay are tagged `changed while away` for 8 seconds on return. With `prefers-reduced-motion` nothing travels and the same facts show as fades and rings that don't grow.
+
+- **FLIP on the Web Animations API for the board, View Transitions only for Board/Map.** A view transition snapshots the page into images and lays them over it: strips would stop updating and stop taking clicks for the length of every reorder, a second roster mid-flight would skip the first transition, and each change would capture every named strip. FLIP animates the real strips with `transform`, so they stay live, a new roster can interrupt a flight from where the strip is, and only the strips that moved are touched. Switching views is the opposite case, one deliberate whole-page change, so it uses `document.startViewTransition` with the session you were on as the shared element, and falls back to a fade where the api is missing.
+- **Measure only when the shape changed.** `boardShape` is a string of bay order plus the row count of each open drawer. `Board.render` reads boxes only when that string differs from last time, the board is shown and the tab is visible. A tick where nothing moved costs one string comparison. A strip whose session object is the same as last tick skips its update and only moves its clocks.
+- **Transform and opacity only, with one exception.** Travel, arrive, leave, signals, rolling counts, the meter (now `scaleX`, it was `inline-size`), the focus ring's flight and the sparkline's advance all run on the compositor. The drawer is the exception the brief asked for: its grid row runs from `0fr` to `1fr`, which is layout on every frame for 340 ms, bounded to one strip and started by a click.
+- **State colors on strips no longer fade.** They used to transition over 300 ms, which repaints every changed strip on every frame. The travel and the signal carry the change now.
+- **Strips hold their own layers for one reorder and release them together afterwards** (`.board.is-moving`, cleared after the travel plus the signal). Released one by one mid-flight, each release repainted under strips that were still moving.
+- **`Element.moveBefore` is not used.** It keeps a moved node's focus and animations, but in Chromium a `data-bay` written just before the move was not restyled: strips kept the old bay's colors under the new bay's label. `insertBefore` plus putting focus back is the safe path.
+- **One-shot signals differ by shape.** Needs you: a ring leaves the strip outward twice and the glyph knocks twice. Turn done: a ring closes inward once and the check settles. Direction and count, so they read in grayscale. The old `summon` keyframes animated `box-shadow` twice and are gone.
+- **Tokens.** Durations, easings and distances are custom properties in `tokens.css` (`--dur-*`, `--ease-*`, `--shift-*`), read by CSS and, once, by `motion/tokens.ts` for the animations script starts. Reduced motion sets the three `--shift-*` distances to 0, so every token-driven slide becomes a fade without a second code path.
+- **Command palette on `Ctrl+K` / `Cmd+K`.** A native `<dialog>` with a combobox over a listbox. It is the page's one modal, because typing needs the keyboard to itself. The chord is the only key that works while typing in a field. Matching is a small subsequence matcher (`palette/fuzzy.ts`); results are rebuilt inside the input event.
+- **Not animated, on purpose:** text changing in place (titles, activity lines, ages), the sparkline's last bucket rising within a minute, strips reflowing on a window resize, whole map clusters arriving or leaving, the fleet band, and state colors. No skeleton on first load: on loopback the roster arrives before a skeleton could be seen, so the first board staggers in once instead.
+
+Evidence, headless Chrome at 1440x900, the built dashboard against the mock with 20 sessions (`web/scripts/dev.ts --crowd 20 --still`), baseline and after run alternately three times each on the same machine:
+
+| | before | after |
+|---|---|---|
+| main-thread task time over 10 idle seconds, median of 3 | 111.3 ms | 86.8 ms |
+| of which script | 24.4 ms | 7.1 ms |
+| of which layout | 14.3 ms | 13.2 ms |
+| of which style | 3.4 ms | 3.8 ms |
+| forced 20-session reorder at 4x CPU throttle, 12 warm runs: the frame that applies the roster, median | 180.6 ms | 145.8 ms |
+| same, long tasks per reorder, median total | 185 ms | 149 ms |
+| animation frames over 32 ms after that frame, of 480 | 7 | 4 |
+| worst animation frame per run, median | 24.4 ms | 13.9 ms |
+| worst animation frame in the first reorder after load, 3 runs | 153 to 160 ms | 56 to 77 ms |
+| `app.js` unminified | 89.5 KB | 133.9 KB |
+| `app.css` | 39.4 KB | 48.0 KB |
+
+"No frame over 32 ms" is not met in two places and both are stated here rather than hidden. The frame that applies a 20-session roster costs about 146 ms at 4x throttle (it was 181 ms before any of this): it is the restyle, layout and paint of twenty re-inserted strips, and it is one frame before anything moves. After it, 10 of 12 warm runs had no frame over 14 ms, one peaked at 27.9 ms and one at 69.4 ms. Frame times come from a `requestAnimationFrame` probe, which forces a main-thread frame per refresh; the travel itself runs on the compositor and does not wait for those frames. The 44 KB of script is, in roughly equal halves, the palette (matcher, items, actions, dialog) and the motion code (flip, signals, drawer, roller, focus flight, view switch), plus their wiring in `main.ts`. No dependency was added.
+
+Checked in a browser (headless Chrome, 1440 and 375 wide, both themes, reduced motion on and off, 133 assertions): reorder, enter, exit, drawer height, copy confirmation, the focus ring's flight, the palette by keyboard and by mouse, the view switch, search exits, the `?` panel, link drop and recovery, the away tag, no horizontal overflow, zero console errors. Unchecked: Firefox and Safari were not run (the view switch falls back to a fade where `startViewTransition` is missing, and that fallback was not exercised); no screen reader was run against the palette, only its roles and `aria-activedescendant` were asserted; the away tag passed at 1440 and was not confirmed at 375, where the unfocused emulated page received the roster only after it came back; and nothing was measured on a real GPU or a 60 Hz panel.
+
 ## 2026-12-10: each session carries a trail, filled from what the sources already read
 
 `trail` is the last 8 `activity` lines of a session with the time of each, oldest first (`ActivityTrail`, `TrailStep`). Every step is the text the source's own activity formatter produced, so nothing reaches the wire that `activity` could not already carry, and there is no second formatter. It is history: a source that nulls `activity` on idle or on a new prompt leaves the trail alone. A step with no timestamp is left out, because it can't be placed.

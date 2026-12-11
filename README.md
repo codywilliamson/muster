@@ -36,10 +36,15 @@ A strip whose agent reports a trail has a small `trail` button at the end of its
 
 Muster can reach you when the tab is in the background, and none of it is on until you ask. The bell in the header turns on desktop notifications: the browser asks for permission on that click, and from then on a session that starts needing you sends one notification. Clicking it brings the tab forward and jumps to that strip. The `?` panel has two more switches, one to also alert when a turn finishes and one for a soft chime. Nothing fires while the dashboard is the tab you are looking at, and nothing fires for sessions that were already waiting when you opened it. The settings live in the browser's localStorage. Browsers only allow notifications on `localhost`, `127.0.0.1` or https, so on a plain-http LAN address the bell shows as unavailable and says why. A notification carries the session title, agent, project and activity line, so it can show a command line on your lock screen.
 
+The board moves only when something changed, so the movement is the news. A session that starts needing you travels to the top bay and rings twice; a finished turn settles into its bay once; a new session fades in and a gone one fades out; the strips in between slide over to make room. Counts in the header roll to their new value. Nothing else animates except the breathing mark on a working session. While the tab is hidden nothing animates at all, and when you come back each strip that changed bay carries a `changed while away` tag for a few seconds. With reduced motion turned on in your system, nothing travels: changes fade in place and the ring appears without growing.
+
+`Ctrl+K` (`Cmd+K` on a Mac), or the prompt button in the header, opens the command palette. Type part of a title, project, branch or agent name, letters in order is enough, and `Enter` jumps to that session and rings it. The same list runs commands: copy the resume command or the path, open the trail, switch between Board and Map, turn notifications or the chime on and off, clear the search. The session commands act on the session you were on when you opened it, or on the one that has waited longest for you.
+
 Keys, when you are not typing in a field:
 
 | key | does |
 |---|---|
+| `Ctrl+K` / `Cmd+K` | command palette: jump to a session or run a command (works while typing too) |
 | `/` | focus the search box |
 | `j` `k` or arrows | move between sessions in display order |
 | `c` | copy the focused session's resume command, or its path when it has none |
