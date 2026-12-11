@@ -32,10 +32,13 @@ function isPaletteChord(press: KeyPress): boolean {
   return press.key.toLowerCase() === PALETTE_KEY && press.ctrlKey !== press.metaKey && !press.altKey && press.shiftKey !== true;
 }
 
-/** `typing` is true while focus is in a text field: every key but the palette chord belongs to the field then */
-export function keyAction(press: KeyPress, typing: boolean): KeyAction | null {
+/**
+ * `typing` is true while focus is in a text field: every key but the palette chord belongs to the field then.
+ * `modal` is true while the palette is open: the page behind it takes no keys at all
+ */
+export function keyAction(press: KeyPress, typing: boolean, modal = false): KeyAction | null {
   if (isPaletteChord(press)) return "palette";
-  if (typing || press.ctrlKey || press.metaKey || press.altKey) return null;
+  if (modal || typing || press.ctrlKey || press.metaKey || press.altKey) return null;
   return ACTIONS[press.key] ?? null;
 }
 

@@ -293,7 +293,8 @@ function start(): void {
   }
 
   window.addEventListener("keydown", (event) => {
-    const action = keyAction(event, isTyping(event.target));
+    // while the palette is open the page behind it takes no keys, wherever focus has ended up
+    const action = keyAction(event, isTyping(event.target), palette.isOpen());
     if (action === null) return;
     switch (action) {
       case "palette":

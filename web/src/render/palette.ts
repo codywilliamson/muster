@@ -32,6 +32,9 @@ export interface Palette {
 const LIST_ID = "palette-list";
 const OPTION_ID = "palette-option-";
 const GROUPS = { session: "Sessions", action: "Commands" } as const;
+const GROUP_ORDER = ["session", "action"] as const;
+/** what a keydown reports while an input method is still composing, where isComposing is not set */
+const IME_KEYCODE = 229;
 const IS_MAC = /mac|iphone|ipad/i.test(navigator.platform);
 const CHORD = IS_MAC ? "Cmd+K" : "Ctrl+K";
 
@@ -196,6 +199,8 @@ export function createPalette(deps: PaletteDeps): Palette {
   button.addEventListener("click", open);
   input.addEventListener("input", () => draw(false));
   input.addEventListener("keydown", (event) => {
+    // enter and the arrows belong to the input method while it is composing
+    if (event.isComposing || event.keyCode === IME_KEYCODE) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       setActive(stepIndex(rows.length, active, event.key === "ArrowDown" ? 1 : -1), true);
@@ -212,8 +217,12 @@ export function createPalette(deps: PaletteDeps): Palette {
   root.addEventListener("click", (event) => {
     if (event.target === root) dismiss();
   });
-  // the pointer picks a row without taking focus from the field
-  list.addEventListener("pointerdown", (event) => event.preventDefault());
+  // the field is the only place focus can be: a press on a row, the hints or the backdrop leaves it there
+  root.addEventListener("mousedown", (event) => {
+    if (event.target === input) return;
+    event.preventDefault();
+    input.focus();
+  });
   list.addEventListener("pointermove", (event) => {
     const index = rows.indexOf((event.target as Element).closest<HTMLElement>(".palette-option") ?? list);
     if (index >= 0 && index !== active) setActive(index, false);

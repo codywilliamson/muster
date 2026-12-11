@@ -152,6 +152,13 @@ describe("palette key", () => {
     assert.equal(keyAction(press("K", { ctrlKey: true }), true), "palette");
   });
 
+  it("gives every key but the chord to an open modal", () => {
+    assert.equal(keyAction(press("j"), false, true), null);
+    assert.equal(keyAction(press("Escape"), false, true), null);
+    assert.equal(keyAction(press("/"), false, true), null);
+    assert.equal(keyAction(press("k", { ctrlKey: true }), false, true), "palette");
+  });
+
   it("leaves bare k, and chords with alt or shift, alone", () => {
     assert.equal(keyAction(press("k"), false), "previous");
     assert.equal(keyAction(press("k"), true), null);
