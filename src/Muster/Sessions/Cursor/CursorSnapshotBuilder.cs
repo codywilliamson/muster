@@ -31,7 +31,7 @@ sealed class CursorSnapshotBuilder(CursorWorkspaceFolders folders)
         // children first: a working subagent keeps the parent that waits on it from going quiet
         foreach (var child in live.Where(c => c.Header.ParentId is not null))
         {
-            readings[child.Header.Id] = Track(child, now, childWorking: false);
+            readings[child.Header.Id] = Track(child, now, workingChildAt: null);
         }
 
         var parentOf = live.ToDictionary(c => c.Header.Id, c => c.Header.ParentId);
@@ -40,10 +40,13 @@ sealed class CursorSnapshotBuilder(CursorWorkspaceFolders folders)
             .GroupBy(c => ParentChain.Root(c.Header.ParentId!, parentOf))
             .ToDictionary(g => g.Key, g => ChildList.From(g.Select(c => (Child(c, readings[c.Header.Id]), readings[c.Header.Id].RecencyAt))));
 
+        var newestWorkingChild = live
+            .Where(c => c.Header.ParentId is not null && readings[c.Header.Id].State == SessionState.Working)
+            .GroupBy(c => ParentChain.Root(c.Header.ParentId!, parentOf))
+            .ToDictionary(g => g.Key, g => g.Max(c => readings[c.Header.Id].RecencyAt));
         foreach (var root in live.Where(c => c.Header.ParentId is null))
         {
-            var kids = children.GetValueOrDefault(root.Header.Id) ?? ChildList.Empty;
-            readings[root.Header.Id] = Track(root, now, childWorking: kids.Working > 0);
+            readings[root.Header.Id] = Track(root, now, newestWorkingChild.TryGetValue(root.Header.Id, out var at) ? at : null);
         }
 
         return live
@@ -56,12 +59,18 @@ sealed class CursorSnapshotBuilder(CursorWorkspaceFolders folders)
 
     // quiet is measured from the freshest sign of life: a stored write time, else the later of a checkpoint and the last scan
     // that saw conversationState change, else createdAt (a row that stores no lastUpdatedAt). a first sighting adds nothing
-    static CursorReading Read(CursorComposer composer, CursorTrack track, DateTimeOffset now, bool childWorking)
+    static CursorReading Read(CursorComposer composer, CursorTrack track, DateTimeOffset now, DateTimeOffset? workingChildAt)
     {
         var header = composer.Header;
         var marked = composer.Generating;
+        // a parent waiting on a working subagent is as fresh as that subagent's last growth
         var recency = Recency(composer, track);
-        var quiet = childWorking ? TimeSpan.Zero : now - recency;
+        if (composer.Generating && workingChildAt is { } childAt && childAt > recency)
+        {
+            recency = childAt;
+        }
+
+        var quiet = now - recency;
         if (composer.Blocking && quiet <= APPROVAL_STALE_AFTER)
         {
             return new CursorReading(SessionState.NeedsYou, recency, false);
@@ -111,10 +120,10 @@ sealed class CursorSnapshotBuilder(CursorWorkspaceFolders folders)
         track.Observe(composer.Detail?.BubbleCount ?? 0, composer.Header.UpdatedMs, composer.Detail?.StateLength, now);
     }
 
-    CursorReading Track(CursorComposer composer, DateTimeOffset now, bool childWorking)
+    CursorReading Track(CursorComposer composer, DateTimeOffset now, DateTimeOffset? workingChildAt)
     {
         var track = _tracks[composer.Header.Id];
-        var reading = Read(composer, track, now, childWorking);
+        var reading = Read(composer, track, now, workingChildAt);
         track.SetState(reading.State, reading.RecencyAt);
         return reading;
     }

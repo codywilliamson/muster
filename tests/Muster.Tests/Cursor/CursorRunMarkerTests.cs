@@ -191,6 +191,8 @@ public class CursorRunMarkerTests
         await Assert.That(snapshot.State).IsEqualTo(SessionState.Working);
         await Assert.That(snapshot.Subagents).IsEqualTo(1);
         await Assert.That(snapshot.Children.Single().State).IsEqualTo(SessionState.Working);
+        await Assert.That(snapshot.LastActivityAt).IsEqualTo(later);
+        await Assert.That(snapshot.StateSince).IsEqualTo(later);
     }
 
     [Test]
