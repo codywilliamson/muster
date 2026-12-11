@@ -37,9 +37,17 @@ export function createAlerts(onChange: () => void, onOpen: (key: string) => void
     onChange();
   }
 
+  const open = new Map<string, Notification>();
+
   function show(notice: Notice): void {
     try {
+      // a same-tag replacement doesn't alert again, so close the old one first
+      open.get(notice.tag)?.close();
       const popup = new Notification(notice.title, { body: notice.body, tag: notice.tag, icon: ICON_URL });
+      open.set(notice.tag, popup);
+      popup.onclose = () => {
+        if (open.get(notice.tag) === popup) open.delete(notice.tag);
+      };
       popup.onclick = () => {
         window.focus();
         popup.close();
@@ -68,8 +76,12 @@ export function createAlerts(onChange: () => void, onOpen: (key: string) => void
       }
       if (blocked() !== null) return;
       // the permission prompt only ever comes from this click
-      const permission = await Notification.requestPermission();
-      update({ notify: permission === "granted" });
+      try {
+        const permission = await Notification.requestPermission();
+        update({ notify: permission === "granted" });
+      } catch {
+        update({ notify: false });
+      }
     },
     set(patch) {
       if (patch.chime) chime.arm();
