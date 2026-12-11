@@ -70,4 +70,22 @@ public class CursorTrailTests
 
         await Assert.That(session.Trail).IsEquivalentTo([Step(1), Step(4)], CollectionOrdering.Matching);
     }
+
+    [Test]
+    public async Task A_bubble_with_only_a_client_start_time_is_placed_by_it()
+    {
+        var started = At(1).ToUnixTimeMilliseconds();
+        string?[] bubbles =
+        [
+            """{"text":"reading the parser","timingInfo":{"clientStartTime":""" + started + ".25}}",
+            """{"text":"no time on this one"}""",
+            """{"text":"done"}""",
+        ];
+
+        var read = CursorTrail.From(bubbles, Ago(5).ToUnixTimeMilliseconds());
+
+        await Assert.That(read.Steps).IsEquivalentTo(
+            [new TrailStep(DateTimeOffset.FromUnixTimeMilliseconds(started), "reading the parser"), new TrailStep(Ago(5), "done")],
+            CollectionOrdering.Matching);
+    }
 }
