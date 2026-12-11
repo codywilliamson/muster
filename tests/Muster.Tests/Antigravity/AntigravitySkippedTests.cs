@@ -21,17 +21,35 @@ public class AntigravitySkippedTests
     }
 
     [Test]
-    public async Task Row_with_no_usable_time_counts_as_skipped()
+    public async Task Row_with_an_unparseable_time_counts_as_skipped()
+    {
+        using var dir = TempDir.Create();
+        var db = new SummaryDbFile(dir).Row("good", Ago(60));
+        db.Execute("""
+            INSERT INTO conversation_summaries (conversation_id, last_modified_time, workspace_uris, last_user_input_time) VALUES
+            ('junk', 'yesterday-ish', 'not json', 'nope'),
+            ('junk2', 'also-junk', '[]', '0001-01-01 00:00:00+00:00')
+            """);
+
+        await Assert.That(Source(dir).Scan(NOW).Skipped).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task Never_run_and_blank_time_rows_are_not_skipped()
     {
         using var dir = TempDir.Create();
         var db = new SummaryDbFile(dir).Row("good", Ago(60));
         db.Execute("""
             INSERT INTO conversation_summaries (conversation_id, last_modified_time, workspace_uris, last_user_input_time) VALUES
             ('never', '0001-01-01 00:00:00+00:00', '[]', '0001-01-01 00:00:00+00:00'),
-            ('junk', 'yesterday-ish', 'not json', 'nope')
+            ('old', '1999-12-31 23:59:59+00:00', '[]', '0001-01-01 00:00:00+00:00'),
+            ('blank', '', '[]', '0001-01-01 00:00:00+00:00')
             """);
 
-        await Assert.That(Source(dir).Scan(NOW).Skipped).IsEqualTo(2);
+        var result = Source(dir).Scan(NOW);
+
+        await Assert.That(result.Sessions.Select(s => s.Id)).IsEquivalentTo(["good"]);
+        await Assert.That(result.Skipped).IsEqualTo(0);
     }
 
     [Test]
