@@ -10,7 +10,19 @@ It is a native binary with the sqlite library next to it. It only reads, it keep
 
 ## Run it
 
-Download the archive for your platform from the [latest release](https://github.com/codywilliamson/muster/releases/latest) and unpack it somewhere on your PATH. It is not a single file: keep the files in the archive together, because the exe loads the sqlite library (`e_sqlite3.dll`, `libe_sqlite3.so` or `libe_sqlite3.dylib`) that ships next to it.
+Install the latest release for your user, no admin or root:
+
+```powershell
+irm https://raw.githubusercontent.com/codywilliamson/muster/main/install.ps1 | iex
+```
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/codywilliamson/muster/main/install.sh | sh
+```
+
+Both look up the latest release, download the archive and its `.sha256`, refuse to install if the hash doesn't match, and print `muster --version`. On Windows it goes to `%LOCALAPPDATA%\Programs\muster` and that folder is added to your user PATH. On Linux and macOS it goes to `~/.local/share/muster` with a symlink at `~/.local/bin/muster`, and you get a hint if that folder isn't on your PATH (your shell rc files are never edited). Set `MUSTER_INSTALL_DIR` to put it elsewhere and `MUSTER_VERSION` to pin a release. If muster is already there the script stops and points you to `muster update`; `MUSTER_FORCE=1` reinstalls over it, and `MUSTER_NO_PATH=1` (Windows) skips the PATH edit. Read the scripts first if you like: [install.ps1](install.ps1), [install.sh](install.sh).
+
+To install by hand instead, download the archive for your platform from the [latest release](https://github.com/codywilliamson/muster/releases/latest) and unpack it somewhere on your PATH. It is not a single file: keep the files in the archive together, because the exe loads the sqlite library (`e_sqlite3.dll`, `libe_sqlite3.so` or `libe_sqlite3.dylib`) that ships next to it.
 
 ```sh
 muster            # dashboard at http://127.0.0.1:4590/, ctrl+c to stop
