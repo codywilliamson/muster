@@ -10,9 +10,9 @@ A fresh machine had no way in except downloading an archive by hand. `install.ps
 - **Checksum is verified and fail-closed.** The `.sha256` comes from the same release as the archive, so it catches a bad or truncated download, not a compromised release (same limit as `update`; `gh attestation verify` covers that). The archive is unpacked in a temp folder and only moved into place after the hash and the presence of the exe check out.
 - **An existing install is not touched** unless `MUSTER_FORCE` is set; the message points at `muster update`. `MUSTER_NO_PATH` exists so tests don't edit a real PATH.
 - **The zip is extracted with `System.IO.Compression.ZipFile`**, not `Expand-Archive`: the Pscx module shadows `Expand-Archive` with a different signature, and it broke the first test run on this machine.
-- **Symlink and `update`.** .NET resolves `Environment.ProcessPath` to the real file on Linux (`/proc/self/exe`) and macOS (realpath), so `update` through the `~/.local/bin/muster` symlink acts on `~/.local/share/muster`, the real install dir.
+- **Symlink and `update`.** .NET resolves `Environment.ProcessPath` to the real file on Linux (`/proc/self/exe`) and macOS (realpath), so `update` through the `~/.local/bin/muster` symlink acts on `~/.local/share/muster`, the real install dir (from the runtime's behavior, not yet run on a machine that can execute the linux binary).
 
-Evidence: PSScriptAnalyzer reports only `PSAvoidUsingWriteHost`; both scripts installed v1.6.1 from the live release into a scratch dir under pwsh 7.7 and Windows PowerShell 5.1, `muster --version` printed `1.6.1 (win-x64)`, `muster ls --plain` ran with every `MUSTER_*_DIR` on an empty dir, and a second run refused with the `muster update` hint.
+Evidence: PSScriptAnalyzer reports only `PSAvoidUsingWriteHost`; install.ps1 installed v1.6.1 from the live release into a scratch dir under pwsh 7.7 and Windows PowerShell 5.1, `muster --version` printed `1.6.1 (win-x64)`, `muster ls --plain` ran with every `MUSTER_*_DIR` on an empty dir, and a second run refused with the `muster update` hint. install.sh ran under WSL Ubuntu (download, sha256, symlink, second-run refusal), but the 1.6.1 linux binary needs glibc 2.43 and would not start there.
 
 ## 2026-12-11: `muster update` is the first network call, and only runs when asked
 
