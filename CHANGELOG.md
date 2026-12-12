@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0](https://github.com/codywilliamson/muster/compare/v1.6.1...v1.7.0) (2026-12-12)
+
+
+### Features
+
+* one-line install scripts for windows, linux and macos ([#22](https://github.com/codywilliamson/muster/issues/22)) ([d39e9c2](https://github.com/codywilliamson/muster/commit/d39e9c294fd9eaf7727accd94519ff5813e6b3a3))
+
 ## [1.6.1](https://github.com/codywilliamson/muster/compare/v1.6.0...v1.6.1) (2026-12-11)
 
 
