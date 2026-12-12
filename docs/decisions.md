@@ -2,6 +2,18 @@
 
 Newest first. Each entry says what was decided, why, and the evidence. Superseded entries stay, marked as such.
 
+## 2026-12-12: install is a pair of one-line scripts, not winget or scoop
+
+A fresh machine had no way in except downloading an archive by hand. `install.ps1` and `install.sh` at the repo root do it in one line (`irm .../install.ps1 | iex`, `curl -fsSL .../install.sh | sh`) and leave upgrades to `muster update`. Package managers need a manifest repo or a review queue per release and lag behind the tag; the scripts read the same release assets `publish.yml` already uploads, so they ship the moment a release does.
+
+- **User scope only.** Windows installs to `%LOCALAPPDATA%\Programs\muster` and edits the user Path (`SetEnvironmentVariable(..., 'User')`, only when missing). Linux and macOS install to `~/.local/share/muster` with a symlink in `~/.local/bin`; shell rc files are never edited, the script prints the `export PATH` line instead. No admin, no sudo.
+- **Checksum is verified and fail-closed.** The `.sha256` comes from the same release as the archive, so it catches a bad or truncated download, not a compromised release (same limit as `update`; `gh attestation verify` covers that). The archive is unpacked in a temp folder and only moved into place after the hash and the presence of the exe check out.
+- **An existing install is not touched** unless `MUSTER_FORCE` is set; the message points at `muster update`. `MUSTER_NO_PATH` exists so tests don't edit a real PATH.
+- **The zip is extracted with `System.IO.Compression.ZipFile`**, not `Expand-Archive`: the Pscx module shadows `Expand-Archive` with a different signature, and it broke the first test run on this machine.
+- **Symlink and `update`.** .NET resolves `Environment.ProcessPath` to the real file on Linux (`/proc/self/exe`) and macOS (realpath), so `update` through the `~/.local/bin/muster` symlink acts on `~/.local/share/muster`, the real install dir (from the runtime's behavior, not yet run on a machine that can execute the linux binary).
+
+Evidence: PSScriptAnalyzer reports only `PSAvoidUsingWriteHost`; install.ps1 installed v1.6.1 from the live release into a scratch dir under pwsh 7.7 and Windows PowerShell 5.1, `muster --version` printed `1.6.1 (win-x64)`, `muster ls --plain` ran with every `MUSTER_*_DIR` on an empty dir, and a second run refused with the `muster update` hint. install.sh ran under WSL Ubuntu (download, sha256, symlink, second-run refusal), but the 1.6.1 linux binary needs glibc 2.43 and would not start there.
+
 ## 2026-12-11: `muster update` is the first network call, and only runs when asked
 
 Updating meant downloading the archive and unpacking it by hand over the right files. `muster update` does it in one command. It is the only code in muster that opens a connection to anything but loopback, so the rules are narrow: it runs only on an explicit `muster update` (or `update --check`), never at startup, never in `serve`, `ls`, `wait` or `doctor`, and there is no background or periodic version check. A tool that only reads local files should not phone home on its own.
