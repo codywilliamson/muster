@@ -8,7 +8,19 @@ Run several Claude Code, Codex, Antigravity, opencode, Cursor or Grok Build sess
 
 It is a native binary with the sqlite library next to it. It only reads, it keeps nothing on disk, and by default it only listens on 127.0.0.1.
 
-## Run it
+## Windows desktop
+
+Muster Desktop is a native Windows x64 app built with [Microsoft.UI.Reactor](https://github.com/microsoft/microsoft-ui-reactor). It reads sessions directly, so you can close your terminal. The CLI and browser dashboard still work independently on Windows, macOS and Linux.
+
+Run `dotnet build.cs desktop` on Windows and open `artifacts/desktop/win-x64/Muster.Desktop.exe`. For a packaged build, extract the entire `muster-desktop-<version>-win-x64.zip` into its own folder first. Keep the DLLs and Assets folder alongside the executable. The app uses the Windows App Runtime 2.x installed on the machine.
+
+Click the tray icon or press Ctrl+Alt+M to bring up your sessions. Closing the window hides it. Right-click the icon to quit, opt into notifications for new requests, or start in the tray at login. The shortcut is available when another application hasn't registered it. Notifications can show session titles on the lock screen.
+
+Search by title, project, branch or agent. Copy resume and Path put text on the clipboard. Mark done clears an idle turn until it resumes or leaves the roster. Desktop keeps these marks and the notification preference in memory. The browser keeps its own choices.
+
+To replace the desktop build, quit from the tray before extracting a newer archive. `muster update` manages the CLI install.
+
+## Run the CLI
 
 Install the latest release for your user, no admin or root:
 

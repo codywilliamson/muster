@@ -68,6 +68,16 @@ jobs:
           RID: ${{ matrix.rid }}
         run: dotnet build.cs publish --rid "$RID"
 
+      - name: package Windows desktop
+        if: matrix.rid == 'win-x64'
+        run: |
+          dotnet build.cs desktop
+          name="muster-desktop-${TAG#v}-win-x64"
+          mkdir -p "stage/$name" dist
+          cp -R artifacts/desktop/win-x64/. "stage/$name/"
+          (cd stage && 7z a -tzip "../dist/$name.zip" "$name" '-xr!*.pdb' > /dev/null)
+          (cd dist && sha256sum "$name.zip" > "$name.zip.sha256")
+
       - name: archive
         env:
           RID: ${{ matrix.rid }}

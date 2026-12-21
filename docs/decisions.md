@@ -2,6 +2,16 @@
 
 Newest first. Each entry says what was decided, why, and the evidence. Superseded entries stay, marked as such.
 
+## 2026-12-21: Windows desktop with Reactor and a shared session engine
+
+Muster Desktop uses native WinUI controls through Microsoft.UI.Reactor preview 18. It starts a tray icon and polls the same in-process roster as the CLI. It opens no HTTP listener. Windows is the desktop target. The portable solution contains the CLI and shared library so Linux and macOS can still build the web dashboard without the Windows SDK. Windows CI also runs the desktop publish step.
+
+The tray owns application lifetime. A user close hides the board. Quit disposes the tray icon before calling `ReactorApp.Exit()`. Login launch passes `--tray`, deferring window creation until the first activation. Only choosing Launch at login writes the per-user Run entry. A second launch signals the first instance to show its window.
+
+With four synthetic Codex sessions on Windows x64, a NativeAOT preview exposed its first window handle in 151 ms. This measures the handle, not time to first paint. The tray-only process used 68 MiB of working set and 0.39% of one core over eight seconds before opening the board. The open board used about 118 MiB. These are single observations on a development machine. The 50 MiB target remains unmet. Removing the Windows App SDK umbrella package eliminated DirectML and ONNX Runtime from the published folder.
+
+See [Reactor investigation notes](reactor.md) for the shutdown coverage gap.
+
 ## 2026-12-21: local dashboard updates and completed turns
 
 Opening the dashboard on loopback now checks for a release. This supersedes the December 11 rule that only an explicit CLI command checks GitHub. The server caches successful checks for six hours. Installation requires confirmation in the page and uses the CLI's checksum and file swap code. A LAN bind disables the endpoint because the dashboard has no login. The server keeps running until the user restarts it, preserving the terminal that owns it.

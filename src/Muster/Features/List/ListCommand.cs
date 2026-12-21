@@ -11,7 +11,7 @@ public sealed class ListCommand(RunContext run)
 {
     public Task<ExitCode> RunAsync(ListOptions options, CancellationToken ct)
     {
-        var roster = MachineRoster.Create(run.Env);
+        var roster = CliMachineRoster.Create(run.Env);
         roster.Poll();
         var current = roster.Current;
         ListWriters.For(run.Mode, run.Env.Clock).Write(current, run.Elapsed);

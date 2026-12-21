@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- keep the library's analyzer version stable across SDK patches in locked restores.
+       the two native executables still use their own SDK's compiler and linker. -->
+  <ItemGroup>
+    <KnownILLinkPack Update="Microsoft.NET.ILLink.Tasks">
+      <ILLinkPackVersion Condition="'%(TargetFramework)' == '$(TargetFramework)'">10.0.16</ILLinkPackVersion>
+    </KnownILLinkPack>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <InternalsVisibleTo Include="Muster.Tests" />
+  </ItemGroup>
+</Project>

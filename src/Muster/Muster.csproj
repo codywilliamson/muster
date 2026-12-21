@@ -7,6 +7,7 @@
     <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\Muster.Core\Muster.Core.csproj" />
     <InternalsVisibleTo Include="Muster.Tests" />
   </ItemGroup>
   <ItemGroup>
@@ -19,7 +20,6 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="XenoAtom.CommandLine" />
     <PackageReference Include="XenoAtom.Terminal" />
     <PackageReference Include="XenoAtom.Terminal.UI" />

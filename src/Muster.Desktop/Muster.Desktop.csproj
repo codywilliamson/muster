@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PlatformTarget>x64</PlatformTarget>
+    <PublishAot>true</PublishAot>
+    <DebugType>none</DebugType>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+    <ApplicationIcon>Assets\muster.ico</ApplicationIcon>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Muster.Core\Muster.Core.csproj" />
+    <PackageReference Include="Microsoft.UI.Reactor" />
+
+    <Content Include="Assets\*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\web\public\AGENT-MARKS.txt" Link="Assets\AGENT-MARKS.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

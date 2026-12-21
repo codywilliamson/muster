@@ -12,7 +12,7 @@ public sealed class WaitCommand(RunContext run)
     public async Task<ExitCode> RunAsync(WaitOptions options, CancellationToken ct)
     {
         var clock = run.Env.Clock;
-        var roster = MachineRoster.Create(run.Env);
+        var roster = CliMachineRoster.Create(run.Env);
         var watch = new WaitWatch(options.For, options.SessionPrefix);
         var started = clock.GetTimestamp();
         while (true)

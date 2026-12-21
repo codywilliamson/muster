@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Muster.Core/Muster.Core.csproj" />
     <Project Path="src/Muster/Muster.csproj" />
   </Folder>
   <Folder Name="/tests/">
