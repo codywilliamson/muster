@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/codywilliamson/muster/compare/v1.7.0...v1.8.0) (2026-12-21)
+
+
+### Features
+
+* refresh the dashboard with harness logos, done controls and local updates ([#26](https://github.com/codywilliamson/muster/issues/26)) ([270aea9](https://github.com/codywilliamson/muster/commit/270aea974cfc31e8ff24dae7e8717bcfcbe485f7))
+
 ## [1.7.0](https://github.com/codywilliamson/muster/compare/v1.6.1...v1.7.0) (2026-12-12)
 
 
