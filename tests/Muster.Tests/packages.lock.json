@@ -165,10 +165,16 @@
       "muster": {
         "type": "Project",
         "dependencies": {
-          "Microsoft.Data.Sqlite": "[11.0.1, )",
+          "Muster.Core": "[1.8.0, )",
           "XenoAtom.CommandLine": "[2.1.0, )",
           "XenoAtom.Terminal": "[2.5.0, )",
           "XenoAtom.Terminal.UI": "[3.12.0, )"
+        }
+      },
+      "muster.core": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.Data.Sqlite": "[11.0.1, )"
         }
       },
       "Microsoft.Data.Sqlite": {

@@ -54,7 +54,7 @@ public sealed class DoctorCommand(RunContext run)
                 $"fix: set {string.Join(", ", names.Take(names.Count - 1))} or {names[^1]} to where your agent keeps its files");
         }
 
-        var roster = MachineRoster.Create(run.Env);
+        var roster = CliMachineRoster.Create(run.Env);
         roster.Poll();
         var sessions = roster.Current.Sessions;
         var perAgent = sessions.GroupBy(s => s.Agent).OrderBy(g => g.Key).Select(g => $"{g.Count()} {StateNames.Wire(g.Key)}");
