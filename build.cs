@@ -146,7 +146,7 @@ static class Targets
     const string WEB_DIR = "web";
     const string PNPM = "pnpm";
 
-    public static readonly string[] NAMES = ["web", "restore", "build", "test", "e2e", "publish", "ci"];
+    public static readonly string[] NAMES = ["web", "restore", "build", "test", "e2e", "publish", "desktop", "ci"];
 
     public static Step[]? For(Options options) => options.Target switch
     {
@@ -157,6 +157,7 @@ static class Targets
         "e2e" => [E2eTests(noBuild: false, exe: null)],
         // the dashboard is embedded at build time, so a release build needs it built first
         "publish" => [.. Web(), Publish(options.Rid)],
+        "desktop" => [Desktop()],
         "ci" => Ci(options.Rid),
         _ => null,
     };
@@ -168,9 +169,14 @@ static class Targets
         Restore(locked: true),
         Build(noRestore: true),
         Publish(rid),
+        Desktop(),
         UnitTests(noBuild: true),
         E2eTests(noBuild: true, exe: PublishedExe(rid)),
     ];
+
+    // WinUI needs Windows SDK build tools, so keep it outside the portable solution
+    static Step Desktop() => new("desktop", ["publish", "src/Muster.Desktop", "-c", CONFIGURATION, "-o", "artifacts/desktop/win-x64"],
+        SkipReason: OperatingSystem.IsWindows() ? null : "Muster Desktop requires Windows");
 
     // install + build: what a release needs to embed the dashboard
     static Step[] Web() => [WebInstall(), WebStep("web-build", "build")];

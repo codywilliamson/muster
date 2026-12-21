@@ -4,14 +4,15 @@ Muster is a NativeAOT .NET 10 tool that shows live coding-agent sessions (Claude
 
 ## Status
 
-Commands: `serve` (the default, a Kestrel server with the embedded dashboard), `ls` (one scan, a result shape), `wait` (polls until a session needs you or finishes, a result shape) and `doctor` (agent dirs and a scan, a steps shape) and `update` (replaces the install with the latest release, a result shape; the only code that touches the network). The sources under `src/Muster/Sessions/<Agent>/` each turn one agent's files into `SessionSnapshot`s; `SessionSources.ForMachine` is the one place that lists them.
+Commands: `serve` (the default, a Kestrel server with the embedded dashboard), `ls` (one scan, a result shape), `wait` (polls until a session needs you or finishes, a result shape) and `doctor` (agent dirs and a scan, a steps shape) and `update` (replaces the install with the latest release, a result shape; the only code that touches the network). The sources under `src/Muster.Core/Sessions/<Agent>/` each turn one agent's files into `SessionSnapshot`s; `SessionSources.ForMachine` is the one place that lists them.
 
 ## Layout
 
 - `src/Muster/Cli/` has the command wiring and the single error boundary. `CliEnvironment.cs` is the only file that touches `Console` and `Environment`.
 - `src/Muster/Features/<Command>/` is one vertical slice per command: `sealed class XCommand(RunContext run)` with `RunAsync(XOptions, CancellationToken)`.
-- `src/Muster/Sessions/` is the shared contract (`SessionSnapshot`, `ISessionSource`, `JsonlTail`), the sources, and `SessionRoster`, which polls every source once a second, sorts, and signals changes.
-- `src/Muster/Shared/` holds only what two or more features use: output, json (`RosterJson` is the wire contract), `MachineRoster`.
+- `src/Muster.Core/Sessions/` is the shared contract (`SessionSnapshot`, `ISessionSource`, `JsonlTail`), the sources, and `SessionRoster`, which polls every source once a second, sorts, and signals changes.
+- `src/Muster/Shared/` holds only what two or more features use: output, json (`RosterJson` is the wire contract), `CliMachineRoster`.
+- `src/Muster.Desktop/` is the Windows x64 Reactor app. It references `Muster.Core` directly. Build it with `dotnet build.cs desktop`. Windows CI publishes it separately from the cross-platform solution.
 - `web/` is the dashboard frontend. `pnpm --dir web build` writes `web/dist`, which the exe embeds at build time. `web/mock/roster.json` is the sample of the roster JSON and a unit test round-trips it.
 - `tests/Muster.Tests/` is TUnit: pure logic plus real-tool tests in temp dirs.
 - `tests/Muster.E2E/` drives the published native exe and enforces the CLI spec.
@@ -51,7 +52,7 @@ Commands: `serve` (the default, a Kestrel server with the embedded dashboard), `
 
 ## The loop
 
-`dotnet build.cs <target>` runs every step: `web`, `restore`, `build`, `test`, `e2e`, `publish`, `ci`. `web` (pnpm install, build, typecheck and test in `web/`) runs first in `ci`; `publish` runs only install + build, and `test` runs the web typecheck and tests before the unit tests. The web steps skip with a note while `web/package.json` doesn't exist. A change is done when `dotnet build.cs ci` passes against the native exe, not just the JIT build. On Windows, NativeAOT linking needs the VS C++ build tools, and `build.cs` puts `vswhere.exe` on PATH for its child processes.
+`dotnet build.cs <target>` runs every step: `web`, `restore`, `build`, `test`, `e2e`, `publish`, `desktop`, `ci`. `web` (pnpm install, build, typecheck and test in `web/`) runs first in `ci`; `publish` runs only install + build, and `test` runs the web typecheck and tests before the unit tests. The web steps skip with a note while `web/package.json` doesn't exist. A change is done when `dotnet build.cs ci` passes against the native exe, not just the JIT build. On Windows, NativeAOT linking needs the VS C++ build tools, and `build.cs` puts `vswhere.exe` on PATH for its child processes.
 
 ## Security rules
 
