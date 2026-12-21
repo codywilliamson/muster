@@ -1,4 +1,5 @@
 import type { Bay } from "../attention.ts";
+import { setAgentMark } from "../agent-mark.ts";
 import { agentLabel } from "../agents.ts";
 import { agePrefixOf, BAY_COPY, BAY_GLYPH, STALE_NOTE } from "../bays.ts";
 import { CHILD_GLYPH, CHILD_LABEL, childActivity } from "../child-state.ts";
@@ -32,8 +33,8 @@ export interface ChildNode {
   update(child: Child, parentTitle: string, now: number): void;
 }
 
-function bindDetail(node: HTMLElement, detail: MapDetail, rows: () => DetailRow[], action?: DetailActionSource): void {
-  const show = (): void => detail.show(node, rows, action);
+function bindDetail(node: HTMLElement, detail: MapDetail, rows: () => DetailRow[], action?: DetailActionSource, secondary?: DetailActionSource): void {
+  const show = (): void => detail.show(node, rows, action, secondary);
   const hide = (): void => detail.hide(node);
   node.addEventListener("mouseenter", show);
   node.addEventListener("focus", show);
@@ -102,7 +103,18 @@ export function createSessionNode(detail: MapDetail, onCopy: (text: string) => P
       run: () => void onCopy(command).then((ok) => detail.flash(root, ok ? COPY_FEEDBACK.resume : COPY_FEEDBACK.blocked)),
     };
   }
-  bindDetail(root, detail, () => (current ? sessionRows(current.session, current.bay, current.now) : []), resumeAction);
+  function doneAction(): ReturnType<DetailActionSource> {
+    if (!current || current.session.state !== "idle") return null;
+    const done = current.bay === "done";
+    const key = sessionKey(current.session);
+    return {
+      label: done ? "Undo" : "Mark done",
+      name: `${done ? "undo done for" : "mark done"} ${displayTitle(current.session)}`,
+      glyph: "",
+      run: () => root.dispatchEvent(new CustomEvent("muster-done", { bubbles: true, detail: key })),
+    };
+  }
+  bindDetail(root, detail, () => (current ? sessionRows(current.session, current.bay, current.now) : []), resumeAction, doneAction);
 
   async function copy(): Promise<void> {
     if (!current) return;
@@ -139,6 +151,7 @@ export function createSessionNode(detail: MapDetail, onCopy: (text: string) => P
       setText(title, name);
       setText(age, ageText);
       setText(crew, [agentLabel(session.agent), session.branch].filter(Boolean).join(" · "));
+      setAgentMark(crew, session.agent);
       setText(subs, session.subagents > 0 ? `+${session.subagents} sub` : "");
       subs.hidden = session.subagents <= 0;
       setAttr(

@@ -11,7 +11,7 @@ Reference for every command, flag, route and output mode. Behavior described her
 | `muster ls` | Scan once and print the live sessions. |
 | `muster wait` | Block until a session needs you or finishes its turn, print that session, exit 0. |
 | `muster doctor` | Report which agent directories exist and what one scan finds. |
-| `muster update` | Replace this install with the latest GitHub release. The only command that uses the network. |
+| `muster update` | Replace this install with the latest GitHub release. |
 | `muster skill` | Print the agent skill (`skills/muster/SKILL.md`, embedded in the exe) to stdout. |
 | `muster help [command]` | Long help: examples first, then the command's flags. |
 
@@ -154,6 +154,8 @@ Plain mode prints one line, `update <status> <current> <latest>`, where status i
 `asset` and `files` (how many files were installed) are omitted unless status is `updated`. Agent mode adds the footer `update: 1.5.1 -> 1.5.2, 2.3s`.
 
 ### serve
+
+When opened on loopback, the dashboard asks `GET /api/update` for the latest release. The server caches successful checks for six hours. To install, the page confirms the version with the user and sends `POST /api/update` with that version in `X-Muster-Update`. Both operations require a loopback bind, client and host. Installation requires a matching browser origin and returns 409 if the version changed. Successful responses use the update JSON fields. A dev build returns 204. Restart the server to run the installed version.
 
 Plain mode prints `listening <url>` on stdout as its first line, so a script can wait for it. Pretty mode prints `muster  <url>  ctrl+c to stop`. A build without the dashboard adds a note on stderr that the api still works. Ctrl+C stops the server and exits 0. A busy port exits 1 straight away:
 

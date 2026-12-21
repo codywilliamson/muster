@@ -2,6 +2,7 @@ import { agentsPresent } from "./agents.ts";
 import { createAlerts } from "./alerts.ts";
 import { countByBay, groupByAttention, type Bay } from "./attention.ts";
 import { connectRoster, type LinkStatus } from "./connection.ts";
+import { isDone, reconcileDone, setDone } from "./done.ts";
 import { COPY_FEEDBACK, quickCopyTarget } from "./copy.ts";
 import { keyAction } from "./keys.ts";
 import { bayByKey, changedSince } from "./motion/change.ts";
@@ -19,6 +20,7 @@ import { createSearchField } from "./render/search-field.ts";
 import { focusedKey, focusStep, locateSession } from "./render/session-focus.ts";
 import { createSourceChip } from "./render/source-chip.ts";
 import { createViewSwitch } from "./render/view-switch.ts";
+import { createUpdateChip } from "./render/update-chip.ts";
 import { hashForView, viewFromHash, type View } from "./view.ts";
 import { sessionKey, type Roster, type Session } from "./roster.ts";
 import { filterSessions } from "./search.ts";
@@ -87,6 +89,7 @@ function start(): void {
   }
   const views = createViewSwitch(pickView);
   required<HTMLElement>(".brand").after(views.root);
+  views.root.after(createUpdateChip());
 
   const viewHost = (): HTMLElement => (view === "map" ? mapHost : boardHost);
   const sessionNode = (key: string | null): HTMLElement | null =>
@@ -296,6 +299,14 @@ function start(): void {
     palette.refresh();
   }
 
+  for (const host of [boardHost, mapHost]) host.addEventListener("muster-done", (event) => {
+    const key = (event as CustomEvent<string>).detail;
+    const session = roster?.sessions.find((s) => sessionKey(s) === key);
+    if (!session) return;
+    setDone(session, !isDone(session));
+    render(true);
+  });
+
   function showLink(): void {
     app.dataset.link = status;
     header.setLink(status, lastFreshAt);
@@ -348,6 +359,7 @@ function start(): void {
   connectRoster({
     onRoster(next) {
       roster = next;
+      reconcileDone(next.sessions);
       lastFreshAt = Date.now();
       offset = clockOffset(next.generated_at, lastFreshAt);
       alerts.onRoster(next.sessions);

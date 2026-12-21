@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Net;
 using System.Text.Json;
 using Muster.E2E.Harness;
 
@@ -32,9 +34,9 @@ public class UpdateTests
             {
                 Directory.Delete(Dir, recursive: true);
             }
-            catch (IOException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                // a still-exiting process can hold the exe for a moment, the temp folder is not worth failing over
+                // windows can keep the renamed exe mapped briefly after the server exits
             }
         }
     }
@@ -162,4 +164,72 @@ public class UpdateTests
         await Assert.That(json.GetProperty("files").GetInt32()).IsEqualTo(2);
         await Assert.That(json.GetProperty("asset").GetString()).StartsWith("muster-99.0.0-");
     }
+
+    [Test]
+    public async Task Serve_update_requires_local_request_and_confirmed_version_then_keeps_health()
+    {
+        using var install = Install.Create();
+        using var home = FakeHome.Create();
+        using var release = FakeRelease.Start("v99.0.0");
+        var port = RunningServer.FreePort();
+        var environment = new Dictionary<string, string>(home.Environment) { [RELEASES_URL] = release.LatestUrl };
+        var psi = MusterProcess.StartInfo(["serve", "--port", port.ToString(), "--plain"], environment: environment);
+        psi.FileName = install.Exe;
+        using var process = Process.Start(psi)!;
+        using var cts = new CancellationTokenSource(MusterProcess.Timeout);
+        try
+        {
+            var listening = await process.StandardOutput.ReadLineAsync(cts.Token);
+            await Assert.That(listening).IsEqualTo($"listening http://127.0.0.1:{port}/");
+            using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}/"), Timeout = MusterProcess.Timeout };
+
+            using var check = await http.GetAsync("/api/update", cts.Token);
+            await Assert.That(check.StatusCode).IsEqualTo(HttpStatusCode.OK);
+            var available = JsonDocument.Parse(await check.Content.ReadAsStringAsync(cts.Token)).RootElement;
+            await Assert.That(available.GetProperty("status").GetString()).IsEqualTo("available");
+            await Assert.That(available.GetProperty("latest").GetString()).IsEqualTo("99.0.0");
+            var current = available.GetProperty("current").GetString();
+            await Assert.That(current).IsNotNull();
+
+            using var missing = new HttpRequestMessage(HttpMethod.Post, "/api/update");
+            missing.Headers.TryAddWithoutValidation("Origin", $"http://127.0.0.1:{port}");
+            using var missingResponse = await http.SendAsync(missing, cts.Token);
+            await Assert.That(missingResponse.IsSuccessStatusCode).IsFalse();
+
+            using var foreign = new HttpRequestMessage(HttpMethod.Post, "/api/update");
+            foreign.Headers.TryAddWithoutValidation("Origin", "http://example.com");
+            foreign.Headers.TryAddWithoutValidation("X-Muster-Update", "99.0.0");
+            using var foreignResponse = await http.SendAsync(foreign, cts.Token);
+            await Assert.That(foreignResponse.IsSuccessStatusCode).IsFalse();
+            using var stale = new HttpRequestMessage(HttpMethod.Post, "/api/update");
+            stale.Headers.TryAddWithoutValidation("Origin", $"http://127.0.0.1:{port}");
+            stale.Headers.TryAddWithoutValidation("X-Muster-Update", "98.0.0");
+            using var conflict = await http.SendAsync(stale, cts.Token);
+            await Assert.That(conflict.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
+            await Assert.That(install.Files()).IsEquivalentTo(new[] { FakeRelease.ExeName });
+
+            using var update = new HttpRequestMessage(HttpMethod.Post, "/api/update");
+            update.Headers.TryAddWithoutValidation("Origin", $"http://127.0.0.1:{port}");
+            update.Headers.TryAddWithoutValidation("X-Muster-Update", "99.0.0");
+            using var response = await http.SendAsync(update, cts.Token);
+            await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+            var result = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cts.Token)).RootElement;
+            await Assert.That(result.GetProperty("status").GetString()).IsEqualTo("updated");
+            await Assert.That(result.GetProperty("current").GetString()).IsEqualTo(current);
+            await Assert.That(result.GetProperty("latest").GetString()).IsEqualTo("99.0.0");
+            using var after = JsonDocument.Parse(await http.GetStringAsync("/api/update", cts.Token));
+            await Assert.That(after.RootElement.GetProperty("status").GetString()).IsEqualTo("updated");
+            await Assert.That((await http.GetStringAsync("/healthz", cts.Token)).Trim()).IsEqualTo("ok");
+            await Assert.That(File.ReadAllText(install.Exe)).IsEqualTo(FakeRelease.NEW_EXE);
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+            await process.WaitForExitAsync();
+        }
+    }
+
 }

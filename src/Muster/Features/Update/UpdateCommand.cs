@@ -5,7 +5,7 @@ namespace Muster.Features.Update;
 
 public sealed record UpdateOptions(bool Check, bool Yes, bool Force);
 
-// replaces the running install with the latest github release. the only command that touches the network, and only when run
+// the cli and local dashboard share release selection and checksum-verified installation
 public sealed class UpdateCommand(RunContext run)
 {
     public const string RELEASES_URL_VARIABLE = "MUSTER_RELEASES_URL";
@@ -13,18 +13,45 @@ public sealed class UpdateCommand(RunContext run)
     const string STAGE_PREFIX = ".muster-update-";
     const string EXE_STEM = "muster";
 
+    public async Task<(ReleaseInfo Release, ReleaseVersion Current, ReleaseVersion Latest)> CheckLatestAsync(CancellationToken ct)
+    {
+        using var client = Client();
+        var release = await client.LatestAsync(ct);
+        var current = ReleaseVersion.Parse(run.Env.Version) ?? new ReleaseVersion(0, 0, 0);
+        var latest = ReleaseVersion.Parse(release.TagName)
+            ?? throw new MusterException($"the latest release tag '{release.TagName}' is not a version", MANUAL);
+        return (release, current, latest);
+    }
+
+    public async Task<int> InstallPinnedAsync(ReleaseInfo release, ReleaseVersion latest, CancellationToken ct, Action<string>? confirm = null)
+    {
+        if (ReleaseVersion.Parse(release.TagName) != latest)
+        {
+            throw new MusterException("the selected release version changed", MANUAL);
+        }
+        var env = run.Env;
+        using var client = Client();
+        var installDirectory = InstallDirectory(env.ProcessPath);
+        var archiveName = ReleaseAssets.ArchiveName(env.RuntimeId, latest)
+            ?? throw new MusterException($"no release build for {env.RuntimeId}", MANUAL);
+        var archive = Asset(release, archiveName);
+        var checksum = Asset(release, ReleaseAssets.ChecksumName(archiveName));
+        confirm?.Invoke(installDirectory);
+        return await InstallAsync(client, archive, checksum, archiveName, installDirectory, ct);
+    }
+
+    ReleaseClient Client()
+    {
+        var overrideUrl = run.Env.GetVariable(RELEASES_URL_VARIABLE);
+        var testSeam = !string.IsNullOrEmpty(overrideUrl);
+        return new ReleaseClient(testSeam ? overrideUrl! : ReleaseClient.DEFAULT_LATEST_URL, testSeam, run.Env.Version);
+    }
+
     public async Task<ExitCode> RunAsync(UpdateOptions options, CancellationToken ct)
     {
         var env = run.Env;
-        var current = ReleaseVersion.Parse(env.Version) ?? new ReleaseVersion(0, 0, 0);
-        var overrideUrl = env.GetVariable(RELEASES_URL_VARIABLE);
-        var testSeam = !string.IsNullOrEmpty(overrideUrl);
-        using var client = new ReleaseClient(testSeam ? overrideUrl! : ReleaseClient.DEFAULT_LATEST_URL, testSeam, env.Version);
-
         SweepLeftovers(env.ProcessPath);
-        var release = await client.LatestAsync(ct);
-        var latest = ReleaseVersion.Parse(release.TagName)
-            ?? throw new MusterException($"the latest release tag '{release.TagName}' is not a version", MANUAL);
+        var (release, current, latest) = await CheckLatestAsync(ct);
         if (!latest.IsNewerThan(current))
         {
             return Report(UpdateStatus.UP_TO_DATE, current, latest, "up to date");
@@ -40,15 +67,10 @@ public sealed class UpdateCommand(RunContext run)
             throw MusterException.Usage("this is a dev build (0.0.0), updating would replace it", $"try: {AppInfo.NAME} update --force");
         }
 
-        var installDirectory = InstallDirectory(env.ProcessPath);
         var archiveName = ReleaseAssets.ArchiveName(env.RuntimeId, latest)
             ?? throw new MusterException($"no release build for {env.RuntimeId}", MANUAL);
-        var archive = Asset(release, archiveName);
-        var checksum = Asset(release, ReleaseAssets.ChecksumName(archiveName));
-
-        run.Confirm($"replace muster {current} with {latest} in {installDirectory}", options.Yes);
-
-        var files = await InstallAsync(client, archive, checksum, archiveName, installDirectory, ct);
+        var files = await InstallPinnedAsync(release, latest, ct,
+            directory => run.Confirm($"replace muster {current} with {latest} in {directory}", options.Yes));
 
         run.Reporter.Info($"muster {latest} is installed. a running {AppInfo.NAME} serve keeps the old version until you restart it");
         return Report(UpdateStatus.UPDATED, current, latest, $"{current} -> {latest}", archiveName, files);

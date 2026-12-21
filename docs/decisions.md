@@ -2,6 +2,14 @@
 
 Newest first. Each entry says what was decided, why, and the evidence. Superseded entries stay, marked as such.
 
+## 2026-12-21: local dashboard updates and completed turns
+
+Opening the dashboard on loopback now checks for a release. This supersedes the December 11 rule that only an explicit CLI command checks GitHub. The server caches successful checks for six hours. Installation requires confirmation in the page and uses the CLI's checksum and file swap code. A LAN bind disables the endpoint because the dashboard has no login. The server keeps running until the user restarts it, preserving the terminal that owns it.
+
+`DashboardUpdateTests` checks the request boundary. The native `UpdateTests` exercises a disposable install against a local release server, including a mismatched version and a foreign origin.
+
+Done records the browser user's decision about a single idle turn. Only the session key and state timestamp go into browser storage. A new turn can need attention again, so the dashboard discards the mark when that turn changes. The roster and agent files stay untouched. See the attention tests in `web/test/logic.test.ts`.
+
 ## 2026-12-12: install is a pair of one-line scripts, not winget or scoop
 
 A fresh machine had no way in except downloading an archive by hand. `install.ps1` and `install.sh` at the repo root do it in one line (`irm .../install.ps1 | iex`, `curl -fsSL .../install.sh | sh`) and leave upgrades to `muster update`. Package managers need a manifest repo or a review queue per release and lag behind the tag; the scripts read the same release assets `publish.yml` already uploads, so they ship the moment a release does.

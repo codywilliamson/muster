@@ -14,6 +14,7 @@ export const BAY_COPY: Record<Bay, BayCopy> = {
   needs_you: { label: "Needs you", heading: "Needs you", agePrefix: "waiting" },
   your_move: { label: "Your move", heading: "Just finished", agePrefix: "done" },
   working: { label: "Working", heading: "Working", agePrefix: "for" },
+  done: { label: "Done", heading: "Done", agePrefix: "idle" },
   standing_by: { label: "Standing by", heading: "Standing by", agePrefix: "idle" },
 };
 
@@ -44,4 +45,5 @@ export const BAY_GLYPH: Record<Bay, string> = {
   your_move: YOUR_MOVE,
   working: WORKING,
   standing_by: STANDING_BY,
+  done: `${SVG_OPEN}<circle class="glyph-ring" cx="12" cy="12" r="9" fill="none" stroke-width="2"/><path class="glyph-ring" d="m8 12 2.7 2.7L16 9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`,
 };

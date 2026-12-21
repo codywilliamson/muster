@@ -12,7 +12,7 @@ using Muster.Shared.Json;
 
 namespace Muster.Features.Serve;
 
-// kestrel with four routes and nothing else: no config files, no logging, no lifetime of its own.
+// kestrel with no config files, no logging, no lifetime of its own.
 // the empty builder matters: the slim one reads appsettings.json from the cwd, and muster is often run inside a web project
 public sealed class DashboardServer : IAsyncDisposable
 {
@@ -34,7 +34,7 @@ public sealed class DashboardServer : IAsyncDisposable
 
     public bool DashboardBuilt { get; }
 
-    public static async Task<DashboardServer> StartAsync(SessionRoster roster, IPAddress address, int port, HostGuard guard, TimeProvider clock, CancellationToken ct)
+    public static async Task<DashboardServer> StartAsync(SessionRoster roster, IPAddress address, int port, HostGuard guard, TimeProvider clock, CancellationToken ct, RunContext? run = null)
     {
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory });
         builder.WebHost.UseKestrelCore().ConfigureKestrel(options =>
@@ -57,6 +57,11 @@ public sealed class DashboardServer : IAsyncDisposable
         app.MapMethods("/healthz", GetAndHead, Healthz);
         app.MapMethods("/api/roster", GetAndHead, context => WriteRosterAsync(context, roster));
         app.MapGet("/api/events", events.HandleAsync);
+        if (run is not null)
+        {
+            var update = new DashboardUpdate(run, address, clock);
+            app.MapMethods("/api/update", [HttpMethods.Get, HttpMethods.Post], update.HandleAsync);
+        }
         // the default fallback pattern skips paths with a file extension, which is every asset
         app.MapFallback("/{**path}", context => ServeAssetAsync(context, assets));
 

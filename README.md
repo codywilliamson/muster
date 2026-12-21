@@ -39,13 +39,17 @@ muster update     # upgrade to the latest release
 | Linux x64 | `muster-<version>-linux-x64.tar.gz` |
 | macOS arm64 | `muster-<version>-osx-arm64.tar.gz` |
 
-Once it is installed, `muster update` upgrades it in place: it fetches the latest release, checks its sha256 and swaps the files next to the exe. `muster update --check` only says whether a newer one exists. It is the only thing muster does over the network, and only when you run it.
+Once it is installed, `muster update` upgrades it in place: it fetches the latest release, checks its sha256 and swaps the files next to the exe. `muster update --check` only says whether a newer one exists. The local dashboard also checks for new releases.
 
 Each archive has a `.sha256` file and a build provenance attestation, checked with `gh attestation verify <archive> --repo codywilliamson/muster`.
 
 ## The dashboard
 
-The board racks every session as a strip, loudest first: needs you, just finished, working, standing by. The Map view draws the same roster grouped by project. Clicking a strip copies its folder path. When the agent has a resume command, the `resume` button on the strip (and in a map node's detail card) copies that instead, so you can paste it into a terminal and land back in the session.
+The board groups sessions by attention, with Needs you first and Done last. The Map view draws the same roster grouped by project. Clicking a strip copies its folder path. When the agent has a resume command, the `resume` button on the strip (and in a map node's detail card) copies that instead, so you can paste it into a terminal and land back in the session.
+
+Choose **Mark done** on a Your move or Standing by session to move it to Done. On the Map, open the session's detail card for the same action. **Undo** puts it back. This browser remembers the choice for that turn, even across a reload. New activity brings the session back automatically.
+
+On a loopback-only server, opening the dashboard checks GitHub for a newer release and repeats the check every six hours. Select **Update to** and confirm to install the displayed version. Restart Muster to run it. A dashboard shared over the LAN has no update control.
 
 A strip whose agent reports a trail has a small `trail` button at the end of its activity line. It opens a drawer under the strip with the session's last steps, up to 8, newest first, each with its age (`2m ago`). The step a working session is on right now is marked, so a build that has sat at `6m ago` reads as stuck without opening its terminal. The `+N sub` button opens the same drawer, which lists the subagents under the trail. The drawer stays open while the board updates. In the Map view a node's detail card shows the last three steps. A session with no trail has no button and looks as it did before.
 

@@ -2,6 +2,7 @@ import { BAY_ORDER, type Bay, type BayCounts } from "../attention.ts";
 import { BAY_COPY, BAY_GLYPH } from "../bays.ts";
 import type { LinkStatus } from "../connection.ts";
 import { agentLabel } from "../agents.ts";
+import { setAgentMark } from "../agent-mark.ts";
 import type { AgentKind } from "../roster.ts";
 import { formatClock } from "../time.ts";
 import { motionMode } from "../motion/mode.ts";
@@ -55,6 +56,7 @@ export function createHeader(host: HTMLElement, slots: HeaderSlots, onFilter: (f
       ...options.map((value) => {
         const button = el("button", "filter-option", value === "all" ? "all" : agentLabel(value));
         button.type = "button";
+        if (value !== "all") setAgentMark(button, value);
         button.dataset.value = value;
         button.addEventListener("click", () => onFilter(value));
         return button;

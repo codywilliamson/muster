@@ -10,20 +10,20 @@ colors:
   work: "oklch(0.76 0.11 240)"
   rest: "oklch(0.62 0.012 255)"
   warn: "oklch(0.78 0.14 50)"
-  focus: "oklch(0.85 0.12 235)"
-  ground: "oklch(0.185 0.011 255)"
-  rail: "oklch(0.215 0.012 255)"
-  strip: "oklch(0.245 0.013 255)"
-  strip-hover: "oklch(0.275 0.014 255)"
-  strip-press: "oklch(0.3 0.015 255)"
-  edge: "oklch(0.33 0.014 255)"
+  focus: "oklch(0.81 0.12 285)"
+  ground: "oklch(0.155 0.018 265)"
+  rail: "oklch(0.195 0.022 265)"
+  strip: "oklch(0.225 0.023 265)"
+  strip-hover: "oklch(0.255 0.026 265)"
+  strip-press: "oklch(0.285 0.028 265)"
+  edge: "oklch(0.34 0.025 265)"
   ink: "oklch(0.96 0.004 255)"
-  ink-2: "oklch(0.82 0.01 255)"
-  ink-3: "oklch(0.7 0.012 255)"
-  light-ground: "oklch(0.945 0.005 255)"
-  light-rail: "oklch(0.975 0.003 255)"
+  ink-2: "oklch(0.84 0.012 265)"
+  ink-3: "oklch(0.73 0.015 265)"
+  light-ground: "oklch(0.945 0.009 270)"
+  light-rail: "oklch(0.975 0.006 270)"
   light-strip: "oklch(0.995 0.001 255)"
-  light-edge: "oklch(0.86 0.007 255)"
+  light-edge: "oklch(0.85 0.013 270)"
   light-ink: "oklch(0.2 0.015 255)"
   light-needs-text: "oklch(0.5 0.12 60)"
   light-move: "oklch(0.52 0.12 160)"
@@ -71,7 +71,7 @@ typography:
     fontFeature: "tabular-nums"
 rounded:
   chip: "2px"
-  strip: "3px"
+  strip: "oklch(0.225 0.023 265)"
   cluster: "4px"
   palette: "6px"
 spacing:
@@ -161,11 +161,11 @@ It is an operating surface. It lives on a second monitor in a dim room, or in a 
 Motion is part of how the board reports, and it follows one rule: if you can see it, a change the fleet made moves; if you asked for less motion, it fades in place; if the tab is hidden, nothing animates and the change is tagged when you come back. A change you made yourself by searching or filtering lands at once. Nothing loops except the breathing mark on a working session.
 
 **Key Characteristics:**
-- Four bays in a fixed order: needs you, just finished, working, standing by. Empty bays disappear.
+- Five bays in a fixed order. Needs you, Just finished, Working, Standing by, Done. Empty bays disappear.
 - One strip per session, three zones: state block, who and what, instruments.
 - State is carried three ways at once: a glyph silhouette, a word, and a color.
 - Every line on a strip is single and truncated, so live updates never change its height.
-- Flat. Depth is tone and a hairline edge; shadows are for the two things that float.
+- The folded M and selected harness use periwinkle. Harness logos sit beside names in the filter, strips and map.
 - Motion timed from one set of tokens, on transform and opacity except for three named cases (the drawer, the map links, the located ring).
 
 ## Colors
@@ -245,7 +245,7 @@ Flat by default. Layers are told apart by tone (ground, rail, strip) and a 1px e
 
 ## Shapes
 
-Low radius and hairlines: strips at 3px, chips at 2px, clusters at 4px, the palette at 6px. The only round things are glyphs, status dots and map satellites (pill-shaped, to read as smaller than a session). Borders are 1px in `edge`; a dashed edge means absent, unavailable or empty (the empty-state ghost strip, a blocked bell, the drawer's section rules, a finished subagent).
+Strips at 12px, chips at 2px, clusters at 4px, the palette at 6px. The only round things are glyphs, status dots and map satellites (pill-shaped, to read as smaller than a session). Borders are 1px in `edge`; a dashed edge means absent, unavailable or empty (the empty-state ghost strip, a blocked bell, the drawer's section rules, a finished subagent).
 
 The four glyphs are the system's signature shapes: a diamond with a bar is the one shape that points at you; a disc with a check is done; a ring with a core is working, and the core breathes; a ring with a rest bar is standing by. They are authored inline SVG in one 24px box and one weight, and they appear at every size: strip, tally, map node, palette row, favicon.
 
@@ -272,7 +272,7 @@ Small bordered buttons in mono (2px radius, 1px edge, Ink 2). Hover brightens te
 One drawer under a strip: the trail, then subagents. It opens with real height (a grid row from 0fr to 1fr, 340ms), so the strips below move with it, and its rows fade in 24ms apart. A new trail step pushes the list down one row instead of replacing it. It stays open through updates.
 
 ### Rail controls
-- **Segments** (Board/Map, agent filter): joined buttons in one bordered box. The Board/Map selection is an ink fill with ground text; the filter selection is a `strip-hover` fill with ink text at 600.
+- **Segments** use a raised selection on Board/Map and a periwinkle tint on the selected harness.
 - **Tool buttons** (palette, bell, `?`): 1.75rem squares, 1px edge, Ink 3 glyph. Hover goes to ink with an Ink 3 border. The bell fills when on, and is dashed and struck through when the browser can't notify. It swings once when turned on.
 - **Tally:** a glyph, a count and a word per bay. The first counts are written plainly. After that a count rolls 8px to its new value, up when it grew and down when it shrank; a zero drops to Ink 3.
 - **Search:** a ground-colored field with a `/` hint; focus draws the focus outline on the whole field.
@@ -328,7 +328,7 @@ All in `web/src/styles/tokens.css`, read by CSS and by `web/src/motion/tokens.ts
 - **Don't** animate anything but transform and opacity without writing it down here. Three things do, by design: the drawer's grid row (layout, one strip, 340ms, started by a click), the map's link paths (`d`, paint, only when the map's layout changed), and the located ring's `outline-offset` (paint, one element, after a jump).
 - **Don't** capture the root in a view transition. A captured element takes no clicks until the transition ends.
 - **Don't** fade state colors between states on strips: twenty blocks repainting every frame is what the travel and the signal replaced.
-- **Don't** raise things on hover, add shadows to strips, or round corners past 6px.
+- **Don't** shift strips on hover. Use a stronger edge and shadow.
 - **Don't** put a thick colored border on one side of a card, row or callout.
 - **Don't** set labels or headings in mono, or in uppercase.
 - **Don't** make a strip taller at rest. New information goes in the drawer, a panel or the palette.
