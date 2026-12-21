@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/codywilliamson/muster/compare/v1.8.0...v1.9.0) (2026-12-21)
+
+
+### Features
+
+* add Muster Desktop for Windows with a native Reactor session board and tray controls ([#28](https://github.com/codywilliamson/muster/issues/28)) ([3cb5795](https://github.com/codywilliamson/muster/commit/3cb5795ee15056b638ec597dd0b7d1a4e62127d8))
+
 ## [1.8.0](https://github.com/codywilliamson/muster/compare/v1.7.0...v1.8.0) (2026-12-21)
 
 
