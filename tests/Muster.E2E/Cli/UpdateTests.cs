@@ -34,9 +34,9 @@ public class UpdateTests
             {
                 Directory.Delete(Dir, recursive: true);
             }
-            catch (IOException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                // a still-exiting process can hold the exe for a moment, the temp folder is not worth failing over
+                // windows can keep the renamed exe mapped briefly after the server exits
             }
         }
     }
