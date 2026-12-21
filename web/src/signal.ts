@@ -6,7 +6,7 @@ export const APP_NAME = "muster";
 
 export function documentTitle(counts: BayCounts): string {
   if (counts.needs_you > 0) return `(${counts.needs_you}) ${APP_NAME}`;
-  if (counts.your_move > 0) return `${APP_NAME} · ${counts.your_move} done`;
+  if (counts.your_move > 0) return `${APP_NAME} · ${counts.your_move} your move`;
   return APP_NAME;
 }
 
@@ -15,6 +15,7 @@ export function loudestBay(counts: BayCounts): Bay | null {
   if (counts.your_move > 0) return "your_move";
   if (counts.working > 0) return "working";
   if (counts.standing_by > 0) return "standing_by";
+  if (counts.done > 0) return "done";
   return null;
 }
 
@@ -24,6 +25,7 @@ const FAVICON_COLORS: Record<Bay | "none", string> = {
   your_move: "#3dbb84",
   working: "#4f9be8",
   standing_by: "#8a94a3",
+  done: "#687683",
   none: "#8a94a3",
 };
 
@@ -44,6 +46,9 @@ export function faviconSvg(bay: Bay | null, offline: boolean): string {
 export function applySignal(counts: BayCounts, offline: boolean, icon: HTMLLinkElement): void {
   const title = documentTitle(counts);
   if (document.title !== title) document.title = title;
-  const href = `data:image/svg+xml,${encodeURIComponent(faviconSvg(loudestBay(counts), offline))}`;
+  const bay = loudestBay(counts);
+  const href = !offline && (!bay || bay === "done" || bay === "standing_by")
+    ? "favicon.svg"
+    : `data:image/svg+xml,${encodeURIComponent(faviconSvg(bay, offline))}`;
   if (icon.getAttribute("href") !== href) icon.setAttribute("href", href);
 }

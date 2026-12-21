@@ -1,0 +1,49 @@
+.strip[data-bay="done"] .strip-state,
+.strip[data-bay="done"] .strip-title,
+.map-node[data-bay="done"] .map-node-head,
+.tally-item[data-bay="done"] .tally-glyph {
+  color: var(--ink-3);
+}
+
+.done-action {
+  flex: none;
+  padding: .22rem .35rem;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 5px;
+  background: transparent;
+  font-size: .75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.done-action:hover, .done-action:focus-visible {
+  background: var(--strip-hover);
+  color: var(--ink);
+}
+
+@media (width > 36rem) {
+  .strip-state:has(.done-action:not([hidden])) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    align-content: center;
+    column-gap: .25rem;
+  }
+
+  .done-action {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+
+  .strip-state-label, .strip-age {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 36rem) {
+  .strip-state:has(.done-action:not([hidden])) {
+    flex-wrap: wrap;
+  }
+  .done-action { margin-inline-start: auto; }
+}

@@ -26,7 +26,7 @@ export type DetailActionSource = () => DetailAction | null;
 
 export interface MapDetail {
   root: HTMLElement;
-  show(anchor: HTMLElement, source: DetailSource, action?: DetailActionSource): void;
+  show(anchor: HTMLElement, source: DetailSource, action?: DetailActionSource, secondary?: DetailActionSource): void;
   /** asks to close the card; it stays while the pointer or focus is on the anchor or the card */
   hide(anchor: HTMLElement): void;
   /** re-reads the current source so durations keep ticking */
@@ -52,15 +52,20 @@ export function createMapDetail(host: HTMLElement): MapDetail {
   button.append(buttonGlyph, buttonText);
   const flashLine = el("p", "map-detail-flash");
   flashLine.setAttribute("aria-hidden", "true");
-  root.append(rowsHost, button, flashLine);
+  const secondaryButton = el("button", "map-detail-action");
+  secondaryButton.type = "button";
+  root.append(rowsHost, button, secondaryButton, flashLine);
   setHidden(root, true);
   setHidden(button, true);
+  setHidden(secondaryButton, true);
   setHidden(flashLine, true);
 
   let anchor: HTMLElement | null = null;
   let source: DetailSource | null = null;
   let actionSource: DetailActionSource | null = null;
   let action: DetailAction | null = null;
+  let secondarySource: DetailActionSource | null = null;
+  let secondaryAction: DetailAction | null = null;
   let flashTimer = 0;
   let hideTimer = 0;
 
@@ -69,6 +74,12 @@ export function createMapDetail(host: HTMLElement): MapDetail {
     rowsHost.replaceChildren(...source().map((row) => el("p", row.className ?? "map-detail-row", row.text)));
     action = actionSource?.() ?? null;
     setHidden(button, action === null);
+    secondaryAction = secondarySource?.() ?? null;
+    setHidden(secondaryButton, secondaryAction === null);
+    if (secondaryAction) {
+      setText(secondaryButton, secondaryAction.label);
+      setAttr(secondaryButton, "aria-label", secondaryAction.name);
+    }
     if (action) {
       if (buttonGlyph.dataset.glyph !== action.glyph) {
         buttonGlyph.dataset.glyph = action.glyph;
@@ -96,6 +107,8 @@ export function createMapDetail(host: HTMLElement): MapDetail {
     anchor = null;
     source = null;
     actionSource = null;
+    secondarySource = null;
+    secondaryAction = null;
     action = null;
     setHidden(root, true);
     setHidden(flashLine, true);
@@ -115,22 +128,30 @@ export function createMapDetail(host: HTMLElement): MapDetail {
   root.addEventListener("mouseleave", closeSoon);
   root.addEventListener("focusout", closeSoon);
   button.addEventListener("click", () => action?.run());
+  secondaryButton.addEventListener("click", () => secondaryAction?.run());
+  secondaryButton.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab" || !anchor) return;
+    (event.shiftKey && action ? button : anchor).focus({ preventScroll: true });
+    if (event.shiftKey) event.preventDefault();
+  });
   // the card sits at the end of the map, so tab order is put right by hand:
   // both directions land back on the node, and tab then carries on from there
   button.addEventListener("keydown", (event) => {
     if (event.key !== "Tab" || !anchor) return;
+    if (!event.shiftKey && secondaryAction) return;
     anchor.focus({ preventScroll: true });
     if (event.shiftKey) event.preventDefault();
   });
 
   return {
     root,
-    show(next, nextSource, nextAction) {
+    show(next, nextSource, nextAction, nextSecondary) {
       window.clearTimeout(hideTimer);
       if (anchor !== next) setHidden(flashLine, true);
       anchor = next;
       source = nextSource;
       actionSource = nextAction ?? null;
+      secondarySource = nextSecondary ?? null;
       draw();
       setHidden(root, false);
       place();
@@ -159,8 +180,8 @@ export function createMapDetail(host: HTMLElement): MapDetail {
       }, FLASH_MS);
     },
     focusAction(from) {
-      if (anchor !== from || action === null) return false;
-      button.focus({ preventScroll: true });
+      if (anchor !== from || (action === null && secondaryAction === null)) return false;
+      (action ? button : secondaryButton).focus({ preventScroll: true });
       return true;
     },
   };

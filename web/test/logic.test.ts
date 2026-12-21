@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { agentLabel, agentsPresent } from "../src/agents.ts";
 import { agePrefixOf, STALE_NOTE } from "../src/bays.ts";
 import { bayOf, countByBay, FRESH_IDLE_MS, groupByAttention } from "../src/attention.ts";
+import { isDone, reconcileDone, setDone } from "../src/done.ts";
 import { nextBackoff } from "../src/connection.ts";
 import { compactModel, compactTokens, contextFill, displayTitle } from "../src/labels.ts";
 import { pulsePaths, pulseTotal } from "../src/pulse.ts";
@@ -133,8 +134,23 @@ describe("attention order", () => {
     assert.equal(bayOf(ended, NOW), "your_move");
   });
 
+  it("moves a handled idle turn into done, then clears on a new turn", () => {
+    const ended = session({ state: "idle", state_since: new Date(NOW).toISOString() });
+    setDone(ended, true);
+    assert.equal(isDone(ended), true);
+    assert.equal(bayOf(ended, NOW), "done");
+    assert.equal(countByBay([ended], NOW).done, 1);
+    const restarted = { ...ended, state: "working" as const, state_since: new Date(NOW + 1000).toISOString() };
+    reconcileDone([restarted]);
+    assert.equal(isDone(ended), false);
+    assert.equal(bayOf(restarted, NOW), "working");
+    setDone(ended, true);
+    setDone(ended, false);
+    assert.equal(isDone(ended), false);
+  });
+
   it("counts every bay", () => {
-    assert.deepEqual(countByBay(mock.sessions, NOW), { needs_you: 1, your_move: 2, working: 3, standing_by: 2 });
+    assert.deepEqual(countByBay(mock.sessions, NOW), { needs_you: 1, your_move: 2, working: 3, standing_by: 2, done: 0 });
   });
 });
 
@@ -236,9 +252,9 @@ describe("wire parsing and signals", () => {
   });
 
   it("titles the tab by the loudest bay", () => {
-    assert.equal(documentTitle({ needs_you: 2, your_move: 1, working: 0, standing_by: 0 }), "(2) muster");
-    assert.equal(documentTitle({ needs_you: 0, your_move: 1, working: 3, standing_by: 0 }), "muster · 1 done");
-    assert.equal(documentTitle({ needs_you: 0, your_move: 0, working: 3, standing_by: 0 }), "muster");
+    assert.equal(documentTitle({ needs_you: 2, your_move: 1, working: 0, standing_by: 0, done: 0 }), "(2) muster");
+    assert.equal(documentTitle({ needs_you: 0, your_move: 1, working: 3, standing_by: 0, done: 0 }), "muster · 1 your move");
+    assert.equal(documentTitle({ needs_you: 0, your_move: 0, working: 3, standing_by: 0, done: 0 }), "muster");
   });
 
   it("backs off exponentially up to a cap", () => {

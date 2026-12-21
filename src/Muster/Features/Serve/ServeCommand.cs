@@ -31,7 +31,7 @@ public sealed class ServeCommand(RunContext run)
 
         var roster = MachineRoster.Create(run.Env);
         roster.Poll();
-        await using var server = await DashboardServer.StartAsync(roster, address, options.Port, HostGuard.For(run.Env.MachineName, options.AllowHosts), run.Env.Clock, ct);
+        await using var server = await DashboardServer.StartAsync(roster, address, options.Port, HostGuard.For(run.Env.MachineName, options.AllowHosts), run.Env.Clock, ct, run);
         PrintUrl(server.Url);
         if (!server.DashboardBuilt)
         {

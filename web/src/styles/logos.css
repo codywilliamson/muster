@@ -1,0 +1,22 @@
+.agent-mark {
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: none;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+  opacity: .84;
+}
+.strip-agent, .filter-option {
+  display: inline-flex;
+  align-items: center;
+  gap: .38rem;
+}
+.map-node-crew .agent-mark { vertical-align: middle; margin-inline-end: .3rem; }
+@media (prefers-color-scheme: light) {
+  .agent-mark { filter: brightness(0); }
+}
+.filter-option .agent-mark { inline-size: .85rem; block-size: .85rem; }
+.brand-mark { fill: none; flex: none; }
+.brand-mark .brand-ribbon-back { fill: #6673cd; }
+.brand-mark .brand-ribbon-front { fill: #a7b1ff; }
+.brand-mark .brand-ribbon-edge { fill: #d4d9ff; }

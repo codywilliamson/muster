@@ -1,4 +1,5 @@
 import type { Bay } from "../attention.ts";
+import { setAgentMark } from "../agent-mark.ts";
 import { agentLabel } from "../agents.ts";
 import { agePrefixOf, BAY_COPY, BAY_GLYPH, STALE_NOTE } from "../bays.ts";
 import { COPIED_GLYPH, COPY_FEEDBACK, RESUME_GLYPH } from "../copy.ts";
@@ -30,6 +31,7 @@ const QUIET_ACTIVITY: Record<Bay, string> = {
   your_move: "turn ended",
   working: "thinking",
   standing_by: "turn ended",
+  done: "handled",
 };
 
 export interface StripView {
@@ -62,7 +64,13 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys
   const agePrefix = el("span", "strip-age-prefix");
   const ageValue = el("span", "strip-age-value");
   age.append(agePrefix, ageValue);
-  state.append(glyph, stateLabel, age);
+  const doneAction = el("button", "done-action");
+  doneAction.type = "button";
+  state.append(glyph, stateLabel, age, doneAction);
+  doneAction.addEventListener("click", (event) => {
+    event.stopPropagation();
+    if (current) root.dispatchEvent(new CustomEvent("muster-done", { bubbles: true, detail: sessionKey(current) }));
+  });
 
   const body = el("div", "strip-body");
   const title = el("h3", "strip-title");
@@ -275,6 +283,9 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys
       root.dataset.key = sessionKey(session);
 
       const name = displayTitle(session);
+      setHidden(doneAction, session.state !== "idle");
+      setText(doneAction, bay === "done" ? "Undo" : "Mark done");
+      setAttr(doneAction, "aria-label", `${bay === "done" ? "Undo done for" : "Mark done"} ${name}`);
       setText(title, name);
       setAttr(title, "title", name);
       root.classList.toggle("is-untitled", !hasOwnTitle(session));
@@ -293,6 +304,7 @@ export function createStrip(onCopy: (text: string) => Promise<boolean>, openKeys
       activity.classList.toggle("is-quiet", session.stale || session.activity === null);
 
       setText(agent, agentLabel(session.agent));
+      setAgentMark(agent, session.agent);
       setAttr(agent, "title", session.agent);
       const modelText = compactModel(session.model);
       setText(model, modelText ?? "");

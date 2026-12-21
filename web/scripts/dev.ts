@@ -25,6 +25,8 @@ function flag(name: string): string | undefined {
 }
 
 const PORT = Number(flag("port") ?? 5178);
+const MOCK_UPDATE = process.argv.includes("--update");
+let updateInstalled = false;
 const STEP_MS = 2000;
 const HEARTBEAT_MS = 15_000;
 const SCENARIOS: readonly Scenario[] = ["live", "empty", "down"];
@@ -126,6 +128,23 @@ const server = createServer(async (req, res) => {
     return;
   }
 
+  if (url.pathname === "/api/update") {
+    if (!MOCK_UPDATE) {
+      res.writeHead(204).end();
+      return;
+    }
+    if (req.method === "POST") {
+      if (req.headers["x-muster-update"] !== "0.99.0") {
+        res.writeHead(409, { "content-type": "application/json" }).end(JSON.stringify({ error: "version changed" }));
+        return;
+      }
+      updateInstalled = true;
+    }
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({
+      status: updateInstalled ? "updated" : "available", current: "0.98.0", latest: "0.99.0",
+    }));
+    return;
+  }
   if (url.pathname === "/api/roster") {
     res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(currentJson());
     return;

@@ -1,7 +1,7 @@
 /* bays stack loudest first; strips flow into as many columns as fit */
 
 .board-wrap {
-  padding: var(--space-5);
+  padding: clamp(1.25rem, 2.5vw, 2.5rem);
   max-inline-size: 120rem;
   margin-inline: auto;
 }
@@ -11,7 +11,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: 2rem;
   transition: opacity var(--dur-slow) var(--ease-out), filter var(--dur-slow) var(--ease-out);
 }
 
@@ -26,9 +26,11 @@
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
-  margin-block-end: var(--space-2);
-  font-size: 0.8125rem;
-  font-weight: 650;
+  margin-block-end: 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 750;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
   color: var(--ink-3);
 }
 
@@ -45,7 +47,7 @@
 .bay-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--strip-min)), 1fr));
-  gap: var(--space-3);
+  gap: 0.85rem;
   /* an expanded strip grows alone instead of stretching its row neighbour */
   align-items: start;
 }

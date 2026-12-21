@@ -6,19 +6,21 @@
   position: relative;
   display: grid;
   grid-template-columns: var(--state-col) minmax(0, 1fr) var(--side-col);
-  min-block-size: 6.25rem;
+  min-block-size: 6.5rem;
   background: var(--strip);
   border: 1px solid var(--edge);
   border-radius: var(--radius-strip);
-  box-shadow: 0 1px 2px oklch(0 0 0 / 0.18);
+  box-shadow: 0 4px 14px oklch(0 0 0 / 0.13);
   cursor: copy;
   /* hover only. a change of state is carried by the strip's travel and its signal,
      both on the compositor; fading twenty state blocks would repaint every frame */
-  transition: background-color var(--dur-fast) var(--ease-out);
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .strip:hover {
   background: var(--strip-hover);
+  border-color: var(--ink-3);
+  box-shadow: 0 8px 22px oklch(0 0 0 / 0.18);
 }
 
 .strip:focus-visible {
@@ -89,8 +91,8 @@
 .strip-age-value {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 1rem;
-  font-weight: 650;
+  font-size: .875rem;
+  font-weight: 700;
 }
 
 /* body: what and where */
@@ -128,7 +130,9 @@
 
 .strip-project {
   font-weight: 600;
-  flex: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 0 1 auto;
 }
 
 .is-untitled .strip-project {
@@ -668,7 +672,7 @@
 
 /* narrow: head becomes a band across the top, instruments a row below */
 
-@media (max-width: 30rem) {
+@media (max-width: 36rem) {
   .strip {
     grid-template-columns: minmax(0, 1fr);
     min-block-size: 0;
